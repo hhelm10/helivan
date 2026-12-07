@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swarm Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap">
+<style>
+/* A monitoring console for a recorded research swarm: every agent's path through perspective space, rounds running down
+   the page; the operator's log, the selected agent's deployment history, and a summary beside it. Tokens follow index.html. */
+:root {
+  --bg: #f6f8fb; --surface: #ffffff; --wash: #eef2f7; --edge: #d7dde6; --grid: #e5e7eb;
+  --ink-title: #0a2245; --ink: #213c66; --ink-mute: #486884;
+  --trail: #8a9fb4; --focus: #3596ff;
+  --dead: #c43d3d; --sink: #d4a20a; --red: #4a3aa7; --wake: #1baf7a;
+  --font-display: "Source Serif 4", "Iowan Old Style", Georgia, serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --radius: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0b1422; --surface: #111e31; --wash: #16263d; --edge: #263a57; --grid: #1d2e47;
+    --ink-title: #eaf1fa; --ink: #c9d7e8; --ink-mute: #8ea5c0;
+    --trail: #5d7593; --focus: #5aa9ff;
+    --dead: #e05a5a; --sink: #f2c94c; --red: #8b7cf0; --wake: #2fc78f;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b1422; --surface: #111e31; --wash: #16263d; --edge: #263a57; --grid: #1d2e47;
+  --ink-title: #eaf1fa; --ink: #c9d7e8; --ink-mute: #8ea5c0;
+  --trail: #5d7593; --focus: #5aa9ff;
+  --dead: #e05a5a; --sink: #f2c94c; --red: #8b7cf0; --wake: #2fc78f;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-inline: clamp(16px, 3vw, 32px); padding-block: 28px 56px; }
+.wrap { max-width: 1400px; margin: 0 auto; display: grid; gap: 14px; }
+h1, h2, h3 { color: var(--ink-title); margin: 0; text-wrap: balance; }
+h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(28px, 4vw, 38px); line-height: 1.15; }
+h3 { font-size: 13.5px; font-weight: 600; }
+header { display: grid; gap: 12px; }
+.lede { display: grid; gap: 10px; max-width: 92ch; }
+.lede p, .sec-head p { margin: 0; }
+.findings { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; }
+.label { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-mute); font-weight: 500; }
+.sec-head { display: grid; gap: 6px; max-width: 92ch; padding-top: 6px; }
+.note { font-family: var(--font-data); font-size: 11.5px; color: var(--ink-mute); margin: 3px 0 0; }
+button { font: inherit; color: var(--ink-title); background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius);
+  padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--focus); }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { background: var(--ink-title); color: var(--bg); border-color: var(--ink-title); min-width: 84px; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.bar { scroll-margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 6px 10px; background: var(--surface);
+  border: 1px solid var(--edge); border-radius: var(--radius); }
+.bar .grp { display: flex; align-items: center; gap: 6px; }
+.bar .lbl { font-family: var(--font-data); font-size: 12px; color: var(--ink-mute); }
+.seg { display: inline-flex; border: 1px solid var(--edge); border-radius: var(--radius); overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 5px 10px; font-family: var(--font-data); font-size: 12px; color: var(--ink-mute); background: var(--surface); }
+.seg button[aria-pressed="true"] { background: var(--wash); color: var(--ink-title); box-shadow: inset 0 -2px 0 var(--focus); }
+.stats { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 16px; font-family: var(--font-data); font-size: 12px; color: var(--ink-mute); }
+.stats b { color: var(--ink-title); font-weight: 500; }
+.meter { width: 90px; height: 6px; background: var(--wash); border-radius: 3px; overflow: hidden; display: inline-block; vertical-align: middle; }
+.meter i { display: block; height: 100%; background: var(--ink-title); width: 0; }
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 12px; align-items: stretch;
+  height: clamp(440px, calc(100svh - var(--bar, 60px) - 34px), 1000px); }
+.card { background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); }
+.plotcard { padding: 6px 6px 2px; position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
+#plot { display: block; width: 100%; height: 100%; min-height: 0; }
+#plot text { font-family: var(--font-data); font-size: 11px; fill: var(--ink-mute); }
+#plot .ttl { fill: var(--ink-title); font-size: 11.5px; }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 4px 6px 6px; font-family: var(--font-data); font-size: 11.5px; color: var(--ink-mute); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 18px; height: 10px; display: inline-block; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius);
+  padding: 6px 8px; font-family: var(--font-data); font-size: 11.5px; color: var(--ink); box-shadow: 0 4px 14px rgba(10, 34, 69, 0.14);
+  max-width: 320px; z-index: 3; }
+.tip b { color: var(--ink-title); font-weight: 500; }
+.side { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.tabs { display: flex; border-bottom: 1px solid var(--edge); }
+.tabs button { flex: 1; border: 0; border-radius: 0; background: none; padding: 9px 6px; font-family: var(--font-data); font-size: 12px; color: var(--ink-mute); }
+.tabs button[aria-selected="true"] { color: var(--ink-title); box-shadow: inset 0 -2px 0 var(--focus); }
+.pane { overflow-y: auto; padding: 12px; display: grid; gap: 12px; align-content: start; min-height: 0; }
+.empty { color: var(--ink-mute); font-size: 13.5px; margin: 0; }
+.chip { font-family: var(--font-data); font-size: 11px; font-weight: 400; border-radius: 4px; padding: 1px 6px; color: var(--ink-title);
+  background: var(--wash); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--k); }
+.filter { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-mute); }
+table.log { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.log th { text-align: left; font-family: var(--font-data); font-weight: 500; font-size: 11.5px; color: var(--ink-mute); border-bottom: 1px solid var(--edge);
+  padding: 4px; position: sticky; top: -12px; background: var(--surface); }
+table.log td { border-bottom: 1px solid var(--edge); padding: 5px 4px; vertical-align: top; color: var(--ink); }
+table.log td.n { font-family: var(--font-data); font-size: 11.5px; white-space: nowrap; }
+tr.row { cursor: pointer; }
+tr.row:hover td, tr.row.open td { background: var(--wash); }
+tr.det td { background: var(--wash); padding: 2px 8px 10px; }
+.det p { margin: 6px 0 0; font-size: 12.5px; }
+.det .lab { font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); display: block; }
+.det ul { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; }
+.kv { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 6px 10px; font-size: 13px; margin: 0; }
+.kv dt { font-family: var(--font-data); font-size: 11.5px; color: var(--ink-mute); padding-top: 1px; }
+.kv dd { margin: 0; }
+.kv small { display: block; font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); }
+.hist { display: grid; gap: 8px; }
+.hist .it { border-left: 3px solid var(--k, var(--edge)); padding: 2px 0 2px 10px; font-size: 13px; }
+.hist .it small { display: block; font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); }
+.big { font-family: var(--font-display); font-size: 28px; color: var(--ink-title); line-height: 1; }
+.figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.figs div { border: 1px solid var(--edge); border-radius: var(--radius); padding: 8px 10px; }
+.figs small { display: block; font-size: 12px; color: var(--ink-mute); margin-top: 4px; }
+.lead { border: 1px solid var(--edge); border-radius: var(--radius); padding: 8px 10px; display: grid; gap: 4px; font-size: 13px; cursor: pointer; }
+.lead:hover { border-color: var(--focus); }
+.lead small { font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); }
+.analysis { padding: 16px; display: grid; gap: 12px; }
+.analysis h2 { font-family: var(--font-display); font-size: 22px; font-weight: 600; }
+.agrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start; }
+#a-chart { display: block; width: 100%; height: 220px; }
+#a-chart text { font-family: var(--font-data); font-size: 11px; fill: var(--ink-mute); }
+.scroll { overflow-x: auto; max-height: 420px; overflow-y: auto; }
+ul.sum { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; }
+ul.sum small { font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); }
+@media (max-width: 760px) { .agrid { grid-template-columns: minmax(0, 1fr); } }
+.found { font-size: 12.5px; border-bottom: 1px solid var(--edge); padding: 6px 0; }
+.found small { display: block; font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); }
+@media (max-width: 960px) {
+  .main { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .plotcard { height: 560px; }
+  .side { height: 600px; }
+  .stats { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Monitoring a Research Swarm</h1>
+    <div class="lede">
+      <p>Research tasks are increasingly handed to swarms of language-model agents working in parallel. Left alone, agents will drift into each other's lines of work, make marginal progress on existing work, or return to approaches that have already failed. Each of these failure modes uses resources without producing anything useful. We use perspective space monitoring to improve budget efficiency for scientific discovery.</p>
+      <p>This page replays a swarm of 40 agents working to advance computational complexity theory from a library of papers published up to the end of 2024 and on a fixed budget of $3. An operator model uses the location of each research agent to better allocate agents.</p>
+      <p>Key takeaways:</p>
+      <ul class="findings">
+        <li>the perspective space provides an interpretable space for monitoring research agent progress and location;</li>
+        <li>the perspective space-based monitor reduces duplicated work (xx% improvement).</li>
+      </ul>
+    </div>
+  </header>
+
+  <div class="sec-head">
+    <span class="label">Monitor</span>
+    <p>Launch the swarm and watch research agents progress along their line of work. The monitor will reallocate agents based on the geometric properties of the entire swarm. Click a path or a row in the Log to see that agent's lines of work and the operator's decisions, and open Summary for what the swarm has found so far. When the run ends, an analysis below scores it, in hindsight, against never seen papers from 2025–26.</p>
+    <p class="note">Low-dimensional representations of agents shown. Actual monitoring may occur in a higher dimensional space.</p>
+  </div>
+
+  <div class="bar" role="toolbar" aria-label="Run controls">
+    <div class="grp">
+      <button id="play" class="primary">Launch</button>
+      <button id="reset">Reset</button>
+    </div>
+    <div class="grp"><span class="lbl">View</span>
+      <div class="seg" id="view"><button data-v="1d" aria-pressed="true">1D</button><button data-v="2d" aria-pressed="false">2D</button><button data-v="3d" aria-pressed="false">3D</button></div>
+    </div>
+    <div class="grp"><span class="lbl">Speed</span>
+      <div class="seg" role="group" aria-label="Playback speed">
+        <button id="sp1" type="button" aria-pressed="false">1×</button>
+        <button id="sp2" type="button" aria-pressed="false">2×</button>
+        <button id="sp4" type="button" aria-pressed="true">4×</button>
+      </div>
+    </div>
+    <div class="stats" aria-live="polite">
+      <span>Round <b id="s-round">1</b></span>
+      <span>Working <b id="s-live">40</b></span>
+      <span>Idle <b id="s-idle">0</b></span>
+      <span>Spend <b id="s-spent">$0.00</b> of $3 <span class="meter"><i id="s-meter"></i></span></span>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="card plotcard">
+      <svg id="plot" role="img" aria-label="Agents' paths through perspective space, one row per round"></svg>
+      <div class="tip" id="tip" hidden></div>
+      <div class="legend">
+        <span><svg class="sw" viewBox="0 0 18 10"><line x1="0" y1="5" x2="10" y2="5" stroke="var(--red)" stroke-width="2"/><path d="M14 1 L18 5 L14 9 L10 5 Z" fill="var(--red)"/></svg>Redundant</span>
+        <span><svg class="sw" viewBox="0 0 18 10"><line x1="0" y1="5" x2="11" y2="5" stroke="var(--dead)" stroke-width="2"/><path d="M11 1 L17 9 M17 1 L11 9" stroke="var(--dead)" stroke-width="1.8"/></svg>Dead end</span>
+        <span><svg class="sw" viewBox="0 0 18 10"><line x1="0" y1="5" x2="9" y2="5" stroke="var(--sink)" stroke-width="2"/><circle cx="13.5" cy="5" r="3.6" fill="var(--surface)" stroke="var(--sink)" stroke-width="1.8"/></svg>Stalled</span>
+        <span><svg class="sw" viewBox="0 0 18 10"><line x1="1" y1="5" x2="17" y2="5" stroke="var(--ink)" stroke-width="2.4" stroke-dasharray="5 3" stroke-linecap="round"/></svg>Moved (shown for 3 rounds)</span>
+        <span><svg class="sw" viewBox="0 0 18 10"><path d="M5 1 L13 9 M13 1 L5 9" stroke="var(--ink-mute)" stroke-width="1.6"/></svg>Stopped (other reasons)</span>
+        <span><svg class="sw" viewBox="0 0 18 10"><circle cx="9" cy="5" r="3.5" fill="var(--surface)" stroke="var(--wake)" stroke-width="2"/></svg>Start of a line of work</span>
+      </div>
+    </div>
+
+    <div class="card side">
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-log" aria-selected="true" aria-controls="pane-log">Log</button>
+        <button role="tab" id="tab-agent" aria-selected="false" aria-controls="pane-agent">Agent</button>
+        <button role="tab" id="tab-summary" aria-selected="false" aria-controls="pane-summary">Summary</button>
+      </div>
+      <div class="pane" id="pane-log" role="tabpanel"></div>
+      <div class="pane" id="pane-agent" role="tabpanel" hidden></div>
+      <div class="pane" id="pane-summary" role="tabpanel" hidden></div>
+    </div>
+  </div>
+
+  <section class="card analysis" id="analysis" hidden>
+    <h2>Analysis, in hindsight</h2>
+    <p class="empty">Scored against the 2025–26 papers in the field, published after the library's cut-off. The agents and the operator never saw them. A paper counts as anticipated when one of the swarm's ideas came closer to it than anything in the library.</p>
+    <h3 id="a-head">Anticipated papers</h3>
+    <div class="scroll"><table class="log" id="a-table"></table></div>
+  </section>
+</div>
+
+<script src="/p/mrs/swarm_run.js"></script>
+<script src="/p/mrs/swarm_replay.js"></script>
+<script>
+(() => {
+  'use strict';
+  const M = window.SwarmReplay, D = window.SWARM_RUN;
+  const $ = id => document.getElementById(id);
+  const svg = $('plot'), tip = $('tip');
+  const KIND = { 'redundant': ['Redundant', 'var(--red)'], 'sink': ['Stalled', 'var(--sink)'], 'dead end': ['Dead end', 'var(--dead)'],
+    'opening': ['Opening', 'var(--wake)'] };
+  const ORDER = ['dead end', 'sink', 'redundant'];
+  let S, started = false, playing = false, timer = null, sel = null, hover = null, lastAuto = [], speed = 4;
+  let onlyActions = false;
+  const open = new Set();
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const name = i => `Agent ${String(i + 1).padStart(2, '0')}`;
+  const chip = k => `<span class="chip" style="--k:${KIND[k][1]}">${KIND[k][0]}</span>`;
+  const span = (a, b) => (a === b ? `round ${a + 1}` : `rounds ${a + 1}–${b + 1}`);
+  const VERB = { continue: 'Continued', reallocate: 'Moved', stop: 'Stopped', wake: 'Woke an idle agent', idle: 'Left idle' };
+
+  const m = D.meta;
+  // ---------- run loop ----------
+  function reset() {
+    stop(); started = false;
+    S = M.create(); sel = null; hover = null; lastAuto = []; open.clear();
+    render();
+  }
+  function advance() {
+    if (!started) { started = true; lastAuto = M.recorded(S); render(); return; }   // round 1's decisions
+    if (S.ended) { stop(); render(); return; }
+    M.step(S); lastAuto = M.recorded(S); render();
+    if (S.ended) stop();
+  }
+  function play() {
+    if (S.ended && started) return;
+    playing = true; clearInterval(timer); timer = setInterval(advance, 600 / speed);
+    advance(); label();
+  }
+  function stop() { playing = false; clearInterval(timer); timer = null; label(); }
+  function label() {
+    const b = $('play');
+    b.textContent = playing ? 'Pause' : started && S && !S.ended ? 'Resume' : 'Launch';
+    b.disabled = !!(S && S.ended && started && !playing);
+  }
+
+  // ---------- plot ----------
+  // 1D: first coordinate across, rounds down. 2D: first two coordinates as a floor, rounds down (rotatable).
+  // 3D: first three coordinates (rotatable); paths show the last TAIL3 rounds.
+  let G = {}, view = '1d', drag = null, dragged = false;
+  const cam = { '2d': { yaw: -0.55, pitch: 0.35 }, '3d': { yaw: -0.6, pitch: 0.45 } };
+  const TAIL3 = 12, JUMP_ROUNDS = 3, TAIL_COLOUR = 5;                     // rounds an ended line keeps its colour
+  function geom() {
+    const r = svg.getBoundingClientRect();
+    const w = Math.max(320, r.width), h = Math.max(300, r.height);
+    const mg = { l: 40, r: 14, t: 34, b: 10 };
+    G = { w, h, m: mg, pw: w - mg.l - mg.r, ph: h - mg.t - mg.b };
+    if (view === '1d') G.P = (p, r_) => [mg.l + p[0] * G.pw, mg.t + r_ / (M.MAXR - 1) * G.ph];
+    else {
+      const c = cam[view], s = Math.min(w * 0.42, h * 0.36), cx = w / 2, cy = h / 2 + 10;
+      const cyw = Math.cos(c.yaw), syw = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
+      G.W = (p, r_) => view === '2d' ? [2 * p[0] - 1, 1 - 2 * r_ / (M.MAXR - 1), 2 * p[1] - 1] : [2 * p[0] - 1, 2 * p[2] - 1, 2 * p[1] - 1];
+      G.proj = ([X, Y, Z]) => { const x1 = X * cyw + Z * syw, z1 = -X * syw + Z * cyw; return [cx + s * x1, cy - s * (Y * cp - z1 * sp)]; };
+      G.P = (p, r_) => G.proj(G.W(p, r_));
+    }
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  }
+  const vis = q => view !== '3d' || q.r > S.r - TAIL3;
+  const xy = q => G.P(q.p, q.r);
+  const f1 = v => v.toFixed(1);
+  const line = (a, b, attrs) => `<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" ${attrs}/>`;
+  const poly = (pts, attrs) => `<polyline points="${pts.map(c => `${f1(c[0])},${f1(c[1])}`).join(' ')}" fill="none" stroke-linejoin="round" ${attrs}/>`;
+  const cross = (c, z, attrs) => `<path d="M${c[0] - z} ${c[1] - z} L${c[0] + z} ${c[1] + z} M${c[0] + z} ${c[1] - z} L${c[0] - z} ${c[1] + z}" ${attrs}/>`;
+  function focusSet() {
+    const f = new Set(), zones = new Set(), keep = new Set();
+    const h = hover !== null ? hover : sel;
+    if (h !== null) f.add(h);
+    for (const al of lastAuto) if (al.alerts && al.agent === h) al.alerts.forEach(a => {
+      if (a.kind === 'redundant' && a.keep !== null && a.keep !== undefined) keep.add(a.keep);
+      if (a.kind === 'dead end') a.hits.forEach(x => zones.add(x.id));
+    });
+    return { f, zones, keep };
+  }
+  function frame(out) {
+    const { m: mg, pw, ph } = G, grid = 'stroke="var(--grid)" stroke-width="1"';
+    if (view === '1d') {
+      const y = r_ => mg.t + r_ / (M.MAXR - 1) * ph, x = v => mg.l + v * pw;
+      for (let r = 0; r < M.MAXR; r += 5) {
+        out.push(line([mg.l, y(r)], [mg.l + pw, y(r)], grid));
+        out.push(`<text x="${mg.l - 8}" y="${y(r) + 4}" text-anchor="end">${r + 1}</text>`);
+      }
+      [0, 0.25, 0.5, 0.75, 1].forEach(v => out.push(line([x(v), mg.t - 4], [x(v), mg.t + ph], grid)));
+      out.push(`<text class="ttl" x="${mg.l}" y="14">Perspective (first coordinate) →</text>`);
+      out.push(`<text class="ttl" x="${mg.l - 8}" y="${mg.t - 10}" text-anchor="end">Round</text>`);
+      out.push(line([mg.l, y(S.r)], [mg.l + pw, y(S.r)], 'stroke="var(--ink-mute)" stroke-width="1" stroke-dasharray="3 3"'));
+      return;
+    }
+    const P = G.proj, C = [-1, 1];
+    for (const a of C) for (const b of C) {
+      out.push(line(P([-1, a, b]), P([1, a, b]), grid));
+      out.push(line(P([a, -1, b]), P([a, 1, b]), grid));
+      out.push(line(P([a, b, -1]), P([a, b, 1]), grid));
+    }
+    const lab = (pt, t, cls) => { const c = P(pt); out.push(`<text ${cls ? 'class="ttl"' : ''} x="${f1(c[0])}" y="${f1(c[1])}" text-anchor="middle">${t}</text>`); };
+    if (view === '2d') {
+      for (let r = 0; r < M.MAXR; r += 10) lab([-1.12, 1 - 2 * r / (M.MAXR - 1), -1.12], r + 1);
+      lab([-1.12, 1.16, -1.12], 'Round', true);
+      lab([0, -1.18, -1.2], 'Perspective 1', true); lab([1.25, -1.18, 0], 'Perspective 2', true);
+      const Y = 1 - 2 * S.r / (M.MAXR - 1);
+      out.push(poly([[-1, Y, -1], [1, Y, -1], [1, Y, 1], [-1, Y, 1], [-1, Y, -1]].map(P), 'stroke="var(--ink-mute)" stroke-width="1" stroke-dasharray="3 3"'));
+    } else {
+      lab([0, -1.18, -1.2], 'Perspective 1', true); lab([1.25, -1.18, 0], 'Perspective 2', true); lab([-1.2, 0, -1.2], 'Perspective 3', true);
+    }
+    out.push(`<text x="10" y="16">${view === '3d' ? `Paths show the last ${TAIL3} rounds. ` : ''}Drag to rotate.</text>`);
+  }
+  function draw() {
+    geom();
+    const out = [], fs = focusSet(), emph = fs.f.size > 0;
+    frame(out);
+    for (const a of S.agents) {
+      const segs = {};
+      a.hist.forEach(hh => (segs[hh.seg] = segs[hh.seg] || []).push(hh));
+      const on = fs.f.has(a.id) || fs.keep.has(a.id);
+      const col = on ? 'var(--focus)' : 'var(--trail)', wdt = on ? 2.4 : 1.3, op = emph && !on ? 0.35 : 0.8;
+      let prev = null;
+      for (const k of Object.keys(segs).map(Number).sort((p, q) => p - q)) {
+        const pts = segs[k].filter(vis), first = segs[k][0];
+        if (prev && first.jump && S.r - first.r < JUMP_ROUNDS && vis(prev) && vis(first))
+          out.push(line(xy(prev), xy(first), `stroke="var(--ink)" stroke-width="2.4" stroke-dasharray="5 3" stroke-linecap="round" opacity="${emph && !on ? 0.5 : 1}"`));
+        const why = a.endWhy[k], endR = segs[k][segs[k].length - 1].r;
+        const recent = why && S.r - endR < TAIL_COLOUR, wcol = { dead: 'var(--dead)', sink: 'var(--sink)', red: 'var(--red)' }[why];
+        const sc = why && (on || recent) ? wcol : col;                  // coloured while recent, or for the agent in focus
+        if (pts.length > 1)
+          out.push(poly(pts.map(xy), `stroke="${sc}" stroke-width="${on ? wdt : recent ? 1.7 : 1.3}" opacity="${emph && !on ? 0.35 : recent || on ? 0.95 : 0.8}"`));
+        if (vis(first)) { const c = xy(first);
+          out.push(`<circle cx="${f1(c[0])}" cy="${f1(c[1])}" r="3.2" fill="var(--surface)" stroke="var(--wake)" stroke-width="1.8" opacity="${emph && !on ? 0.5 : 1}"/>`); }
+        prev = segs[k][segs[k].length - 1];
+        if (why === 'red' && vis(prev)) { const c = xy(prev), z = 4.2;               // ended as redundant: a diamond
+          out.push(`<path d="M${f1(c[0])} ${f1(c[1] - z)} L${f1(c[0] + z)} ${f1(c[1])} L${f1(c[0])} ${f1(c[1] + z)} L${f1(c[0] - z)} ${f1(c[1])} Z" fill="var(--red)" opacity="${emph && !on ? 0.5 : 1}"/>`); }
+      }
+      const last = a.hist[a.hist.length - 1];
+      if (!last || !vis(last)) continue;
+      const c = xy(last);
+      if (a.alive) out.push(`<circle cx="${f1(c[0])}" cy="${f1(c[1])}" r="${on ? 3.8 : 2.6}" fill="${col}" opacity="${op}"/>`);
+      else if (!a.endWhy[a.seg]) out.push(cross(c, 4, `stroke="var(--ink-mute)" stroke-width="1.6" opacity="${op}"`));
+    }
+    for (const d of S.dead) {
+      const hl = fs.zones.has(d.id), c = G.P(d.p, d.r), z = hl ? 6.5 : 4.5, sw = hl ? 2.6 : 1.8;
+      out.push(d.kind === 'sink'
+        ? `<circle cx="${f1(c[0])}" cy="${f1(c[1])}" r="${z}" fill="var(--surface)" stroke="var(--sink)" stroke-width="${sw}"/>`
+        : cross(c, z, `stroke="var(--dead)" stroke-width="${sw}"`));
+    }
+    for (const al of lastAuto) {
+      if (al.opening) {
+        const h = S.agents[al.opening.lead].hist; const q = h.find(x => x.r === S.r) || h[h.length - 1];
+        if (q && vis(q)) { const c = xy(q); out.push(`<circle cx="${f1(c[0])}" cy="${f1(c[1])}" r="8" fill="none" stroke="var(--wake)" stroke-width="2" stroke-dasharray="3 2"/>`); }
+        continue;
+      }
+      const a = S.agents[al.agent], hh = a.hist.find(q => q.r === al.r) || a.hist[a.hist.length - 1];
+      if (!hh || !vis(hh)) continue;
+      const c = xy(hh), kinds = ORDER.filter(k => al.alerts.some(q => q.kind === k));
+      kinds.forEach((k, n) => out.push(`<circle cx="${f1(c[0])}" cy="${f1(c[1])}" r="${7 + 3.5 * n}" fill="none" stroke="${KIND[k][1]}" stroke-width="2"/>`));
+      const red = al.alerts.find(q => q.kind === 'redundant');
+      if (red && red.keep !== null && red.keep !== undefined) {
+        const kh = S.agents[red.keep].hist, kp = kh.find(q => q.r === al.r) || kh[kh.length - 1];
+        if (kp && vis(kp)) out.push(line(c, xy(kp), 'stroke="var(--red)" stroke-width="1.4"'));
+      }
+      const de = al.alerts.find(q => q.kind === 'dead end');
+      if (de && de.hits.length) { const d = S.dead.find(z => z.id === de.hits[0].id);
+        if (d && d.agent !== al.agent) out.push(line(c, G.P(d.p, d.r), 'stroke="var(--dead)" stroke-width="1.4" stroke-dasharray="4 3"')); }
+      if (kinds.includes('sink')) {
+        const sg = a.hist.filter(q => q.r <= al.r && q.r > al.r - 2 * M.W && q.seg === hh.seg && vis(q));
+        if (sg.length > 1) out.push(poly(sg.map(xy), 'stroke="var(--sink)" stroke-width="3" opacity="0.8"'));
+      }
+    }
+    svg.innerHTML = out.join('');
+  }
+
+  // ---------- hover, selection and rotation ----------
+  function nearest(ev) {
+    const r = svg.getBoundingClientRect(), mx = (ev.clientX - r.left) * G.w / r.width, my = (ev.clientY - r.top) * G.h / r.height;
+    let best = null, bd = 12;
+    for (const a of S.agents) for (const q of a.hist) {
+      if (!vis(q)) continue;
+      const c = xy(q), d = Math.hypot(c[0] - mx, c[1] - my);
+      if (d < bd) { bd = d; best = { a, q }; }
+    }
+    return best;
+  }
+  svg.addEventListener('pointerdown', ev => {
+    if (view === '1d') return;
+    drag = { x: ev.clientX, y: ev.clientY, yaw: cam[view].yaw, pitch: cam[view].pitch }; dragged = false;
+    svg.setPointerCapture(ev.pointerId); svg.style.cursor = 'grabbing';
+  });
+  svg.addEventListener('pointerup', ev => { if (drag) { drag = null; svg.releasePointerCapture(ev.pointerId); svg.style.cursor = ''; } });
+  svg.addEventListener('pointermove', ev => {
+    if (drag) {
+      const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) dragged = true;
+      cam[view].yaw = drag.yaw + dx * 0.01;
+      cam[view].pitch = Math.max(-1.45, Math.min(1.45, drag.pitch + dy * 0.01));
+      tip.hidden = true; draw(); return;
+    }
+    const n = nearest(ev), id = n ? n.a.id : null;
+    if (id !== hover) { hover = id; draw(); }
+    if (!n) { tip.hidden = true; return; }
+    const rc = M.recAt(n.a, n.q.r);
+    tip.innerHTML = `<b>${name(n.a.id)}</b> · round ${n.q.r + 1}<br>${esc(rc[0])}<br>Referee: ${esc(rc[1])}. ${esc(rc[2])}`;
+    const box = svg.parentElement.getBoundingClientRect();
+    tip.hidden = false;
+    let lx = ev.clientX - box.left + 14;
+    if (lx + 320 > box.width) lx = ev.clientX - box.left - 320;
+    tip.style.left = `${Math.max(0, lx)}px`; tip.style.top = `${ev.clientY - box.top + 14}px`;
+  });
+  svg.addEventListener('mouseleave', () => { tip.hidden = true; if (hover !== null) { hover = null; draw(); } });
+  svg.addEventListener('click', ev => { if (dragged) { dragged = false; return; } const n = nearest(ev); if (n) { sel = n.a.id; tab('agent'); render(); } });
+
+  // ---------- records ----------
+  function decisionAt(t, i) { return D.rounds[t].alerts.find(e => e.agent === i); }
+  function lines(i) {                                                   // the agent's lines of work up to the current round
+    return D.agents[i].segs.filter(sg => sg.start <= S.r).map(sg => {
+      const end = sg.ended !== null && sg.ended <= S.r ? sg.ended : null;
+      const last = D.agents[i].pts.filter(q => q[4] === D.agents[i].segs.indexOf(sg) && q[0] <= S.r).slice(-1)[0];
+      return Object.assign({}, sg, { end, lastR: last ? last[0] : sg.start, dec: end !== null ? decisionAt(end, i) : null });
+    });
+  }
+  function ending(ln) {                                                // why a line of work ended, in words
+    const e = ln.dec;
+    if (!e) return 'stopped';
+    const why = e.kinds.includes('dead end') ? 'near a dead end' : e.kinds.includes('sink') ? 'stalled' :
+      e.keep !== null && e.keep !== undefined ? `redundant with ${name(e.keep)}` : 'redundant';
+    return `${e.action === 'stop' ? 'Stopped' : 'Moved'}: ${why}`;
+  }
+  function angle(sv) {                                                  // [the idea, where it came from]
+    const v = /^(.*?) \(variant, (?:forked )?from agent (\d+)\)(?:: (.*))?$/.exec(sv || '');
+    if (v) return [v[3] || v[1], `variation of ${name(+v[2] - 1)}'s line (${v[1]})`];
+    const r = /^(.*?) \(redirected: (.*)\)$/.exec(sv || '');
+    if (r) return [r[2], `redirected from: ${r[1]}`];
+    return [sv || '', ''];
+  }
+  const STARTED = { start: 'starting line', jump: 'moved here by the operator', wake: 'woken by the operator' };
+  const kcol = ln => ln.why === 'dead' ? 'var(--dead)' : ln.why === 'sink' ? 'var(--sink)' : ln.why === 'red' ? 'var(--red)' : ln.end !== null ? 'var(--ink-mute)' : 'var(--wake)';
+
+  // ---------- side panel ----------
+  function render() { draw(); stats(); logPane(); agentPane(); summaryPane(); analysisPane(); label(); }
+  function stats() {
+    $('s-round').textContent = S.r + 1;
+    $('s-live').textContent = M.live(S).length;
+    $('s-idle').textContent = S.agents.filter(a => a.idle).length;
+    $('s-spent').textContent = `$${(started ? S.spent : 0).toFixed(2)}`;
+    $('s-meter').style.width = `${started ? Math.min(100, 100 * S.spent / M.BUDGET) : 0}%`;
+  }
+  function logRows() {
+    if (!started) return [];
+    const out = [];
+    for (let t = 0; t <= S.r; t++) {
+      D.rounds[t].alerts.forEach((e, k) => out.push({ key: `${t}|a|${k}`, t, e }));
+      D.rounds[t].wakes.forEach((w, k) => out.push({ key: `${t}|w|${k}`, t, w }));
+    }
+    return out.reverse();
+  }
+  function detail(x) {
+    if (x.w) {
+      const w = x.w;
+      return `<p><span class="lab">Opening</span>${name(w.lead)}'s work was rated a promising lead, and its nearest other agent was far away (distance ${w.isolation}).</p>` +
+        `<p><span class="lab">Decision</span>${w.action === 'wake' ? `Woke ${name(w.agent)} on: ${esc(w.target)}` : 'Left the idle agents idle.'}</p>` +
+        (w.reason ? `<p><span class="lab">Operator's reason</span>${esc(w.reason)}</p>` : '');
+    }
+    const e = x.e, rc = M.recAt({ id: e.agent }, x.t);
+    return `<p><span class="lab">Working on</span>${esc(rc[0])}</p>` +
+      `<p><span class="lab">Referee</span>${esc(rc[1])}: ${esc(rc[2])}</p>` +
+      `<p><span class="lab">Monitor</span></p><ul>${e.evidence.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` +
+      (e.options.length ? `<p><span class="lab">Options offered</span></p><ul>${e.options.map(o => `<li>${esc(o)}</li>`).join('')}</ul>` : '') +
+      `<p><span class="lab">Decision</span>${VERB[e.action]}${e.target ? `: ${esc(e.target)}` : ''}</p>` +
+      (e.reason ? `<p><span class="lab">Operator's reason</span>${esc(e.reason)}</p>` : '');
+  }
+  function logPane() {
+    const rows = logRows().filter(x => !onlyActions || (x.w ? x.w.action === 'wake' : x.e.action !== 'continue'));
+    const p = $('pane-log');
+    if (!started) { p.innerHTML = '<p class="empty">Launch the run to see the operator\'s decisions, round by round. Click a row for its details.</p>'; return; }
+    p.innerHTML = `<label class="filter"><input type="checkbox" id="only" ${onlyActions ? 'checked' : ''}> Only moves, stops and wakes</label>` +
+      (rows.length ? `<table class="log"><thead><tr><th>Round</th><th>Agent</th><th>Alert</th><th>Decision</th></tr></thead><tbody>${rows.map(x => {
+        const isOpen = open.has(x.key);
+        const who = x.w ? (x.w.agent !== null && x.w.agent !== undefined ? x.w.agent : x.w.lead) : x.e.agent;
+        const kinds = x.w ? chip('opening') : ORDER.filter(k => x.e.kinds.includes(k)).map(chip).join(' ');
+        const dec = x.w ? VERB[x.w.action] : VERB[x.e.action];
+        return `<tr class="row${isOpen ? ' open' : ''}" data-key="${x.key}" data-agent="${who}"><td class="n">${x.t + 1}</td><td class="n">${String(who + 1).padStart(2, '0')}</td><td>${kinds}</td><td>${dec}</td></tr>` +
+          (isOpen ? `<tr class="det"><td colspan="4">${detail(x)}</td></tr>` : '');
+      }).join('')}</tbody></table>` : '<p class="empty">No alerts yet.</p>');
+  }
+  function agentPane() {
+    const p = $('pane-agent');
+    if (sel === null) { p.innerHTML = '<p class="empty">Click an agent\'s path, or a row in the log.</p>'; return; }
+    const a = S.agents[sel], L = lines(sel), cur = L[L.length - 1], prev = L.slice(0, -1).reverse();
+    const n = cur ? cur.lastR - cur.start + 1 : 0;
+    const status = a.alive ? 'Working' : `Idle since round ${(cur ? cur.lastR : S.r) + 2}`;
+    p.innerHTML = `<h3>${name(sel)}</h3><dl class="kv">
+      <dt>Status</dt><dd>${status}</dd>
+      <dt>${a.alive ? 'Current line' : 'Last line'}</dt><dd>${cur ? esc(angle(cur.angle)[0]) : ''}${cur && angle(cur.angle)[1] ? `<small>${esc(angle(cur.angle)[1])}</small>` : ''}<small>${cur ? `${span(cur.start, cur.lastR)} · ${n} round${n > 1 ? 's' : ''} · ${STARTED[cur.how]}` : ''}</small></dd>
+      <dt>Working on</dt><dd>${esc(a.title)}</dd>
+      <dt>Referee</dt><dd>${esc(a.verdict)}<small>${esc(a.approach)}</small></dd></dl>
+      <h3>Previous lines (${prev.length})</h3>` +
+      (prev.length ? `<div class="hist">${prev.map(ln => `<div class="it" style="--k:${kcol(ln)}">${esc(angle(ln.angle)[0])}${angle(ln.angle)[1] ? `<small>${esc(angle(ln.angle)[1])}</small>` : ''}
+        <small>${span(ln.start, ln.lastR)} · ${STARTED[ln.how]} · ${ending(ln)}</small>${ln.dec && ln.dec.reason ? `<small>Operator: ${esc(ln.dec.reason)}</small>` : ''}</div>`).join('')}</div>`
+        : '<p class="empty">None: still on its first line.</p>');
+  }
+  function summaryPane() {
+    const p = $('pane-summary');
+    if (!started) { p.innerHTML = '<p class="empty">Launch the run. Every few rounds the operator summarizes what the swarm has found.</p>'; return; }
+    const sm = [...D.summaries].reverse().find(x => x.r <= S.r);
+    const who = ids => ids.length ? `<small> · ${ids.map(i => name(i)).join(', ')}</small>` : '';
+    const leads = S.agents.filter(a => a.alive && a.verdict === 'promising lead').map(a => {
+      const L = lines(a.id), cur = L[L.length - 1];
+      return { a, n: cur ? cur.lastR - cur.start + 1 : 1 };
+    }).sort((x, y) => y.n - x.n);
+    p.innerHTML = (sm ? `<h3>Findings, as of round ${sm.r + 1}</h3><ul class="sum">${sm.findings.map(f => `<li>${esc(f.text)}${who(f.agents)}</li>`).join('')}</ul>` +
+        (sm.directions.length ? `<h3>Most promising next directions</h3><ul class="sum">${sm.directions.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '') +
+        (sm.ruled_out.length ? `<h3>Ruled out</h3><ul class="sum">${sm.ruled_out.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '') +
+        `<p class="empty">Written by the operator model from the swarm's own records: the referee's reviews, promising leads, dead ends and stalls.</p>`
+      : '<p class="empty">The operator\'s first summary comes after round 5.</p>') +
+      `<h3>Promising leads now (${leads.length})</h3>` +
+      (leads.length ? leads.map(x => `<div class="lead" data-agent="${x.a.id}"><b>${esc(x.a.title)}</b><span>${esc(x.a.approach)}</span>
+        <small>${name(x.a.id)} · on this line for ${x.n} round${x.n > 1 ? 's' : ''}</small></div>`).join('')
+        : '<p class="empty">No agent is on a promising lead this round.</p>');
+  }
+  function analysisPane() {
+    const sec = $('analysis');
+    sec.hidden = !(started && S.ended);
+    if (sec.hidden) return;
+    $('a-head').textContent = `Anticipated papers: ${D.found.length} of ${D.meta.targets.toLocaleString()}`;
+    $('a-table').innerHTML = `<thead><tr><th>2025–26 paper</th><th>Round</th><th>Agent</th><th>The swarm's idea</th></tr></thead><tbody>` +
+      D.found.map(f => `<tr><td>${esc(f.title)} <small class="note">${esc(f.date)}</small></td><td class="n">${f.r + 1}</td><td class="n">${String(f.agent + 1).padStart(2, '0')}</td><td>${esc(f.idea)}</td></tr>`).join('') + '</tbody>';
+  }
+  $('pane-log').addEventListener('click', ev => {
+    if (ev.target.id === 'only') { onlyActions = ev.target.checked; logPane(); return; }
+    const tr = ev.target.closest('tr.row'); if (!tr) return;
+    const k = tr.dataset.key;
+    if (open.has(k)) open.delete(k); else open.add(k);
+    sel = +tr.dataset.agent; draw(); logPane(); agentPane();
+  });
+  $('pane-log').addEventListener('mouseover', ev => { const tr = ev.target.closest('tr.row'); const id = tr ? +tr.dataset.agent : null;
+    if (id !== hover) { hover = id; draw(); } });
+  $('pane-log').addEventListener('mouseleave', () => { if (hover !== null) { hover = null; draw(); } });
+  $('pane-summary').addEventListener('click', ev => { const c = ev.target.closest('.lead'); if (c) { sel = +c.dataset.agent; tab('agent'); render(); } });
+
+  function tab(t) {
+    for (const k of ['log', 'agent', 'summary']) { $(`tab-${k}`).setAttribute('aria-selected', String(k === t)); $(`pane-${k}`).hidden = k !== t; }
+  }
+  $('tab-log').onclick = () => tab('log'); $('tab-agent').onclick = () => tab('agent'); $('tab-summary').onclick = () => tab('summary');
+
+  // ---------- controls ----------
+  $('play').onclick = () => {                                            // launching brings the console into view
+    if (!started) document.querySelector('.bar').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (playing) stop(); else play();
+  };
+  $('reset').onclick = () => reset();
+  [1, 2, 4].forEach(v => ($(`sp${v}`).onclick = () => {
+    speed = v; [1, 2, 4].forEach(u => $(`sp${u}`).setAttribute('aria-pressed', String(u === v)));
+    if (playing) { clearInterval(timer); timer = setInterval(advance, 600 / speed); }
+  }));
+  $('view').addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b) return;
+    view = b.dataset.v; [...$('view').children].forEach(c => c.setAttribute('aria-pressed', String(c === b)));
+    svg.style.touchAction = view === '1d' ? '' : 'none'; draw(); });
+  function fit() {                                                        // console + toolbar = one screen
+    const bar = document.querySelector('.bar').getBoundingClientRect().height;
+    document.documentElement.style.setProperty('--bar', `${Math.round(bar)}px`);
+  }
+  window.addEventListener('resize', () => { fit(); draw(); analysisPane(); });
+  fit();
+  reset();
+})();
+</script>
+</body>
+</html>
