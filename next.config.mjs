@@ -18,19 +18,30 @@ const nextConfig = {
                 permanent: true,
             },
             {
+                source: '/p/demas',
+                destination: '/p/decs',
+                permanent: true,
+            },
+            {
                 source: '/projects/demas',
-                destination: '/projects/decs',
+                destination: '/p/decs',
+                permanent: true,
+            },
+            // Projects moved from /projects/* to /p/*
+            {
+                source: '/projects/:path*',
+                destination: '/p/:path*',
                 permanent: true,
             },
         ];
     },
-    // Standalone HTML pages live in public/projects/<name>/index.html
-    // and are served at /projects/<name>
+    // Standalone HTML pages live in public/p/<name>/index.html
+    // and are served at /p/<name>
     async rewrites() {
         return [
             {
-                source: '/projects/:name',
-                destination: '/projects/:name/index.html',
+                source: '/p/:name',
+                destination: '/p/:name/index.html',
             },
         ];
     },
