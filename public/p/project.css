@@ -1,6 +1,7 @@
 /* Shared format for project pages at /p/<name>: colors, fonts, page width and text styles.
    Each page links this first, then adds only its own demo styles (chart colors, controls, panels).
-   Page structure: <div class="wrap"> <header> h1 + .lede </header> .sec-head, the demo, the analysis, <footer>. */
+   Page structure: <div class="wrap"> <header> h1, a.mark, .lede </header> .sec-head, the demo, the analysis, <footer>.
+   a.mark is the Helivan "H" (public/brand/helivan-mark-*.svg) inlined with fill="currentColor", linking to "/". */
 :root {
   --bg: #f6f8fb; --surface: #ffffff; --wash: #eef2f7; --edge: #d7dde6; --grid: #e5e7eb;
   --ink-title: #0a2245; --ink: #213c66; --ink-mute: #486884;
@@ -39,6 +40,8 @@ h2 { font-family: var(--font-display); font-weight: 600; font-size: 24px; line-h
 h3 { font-size: 15px; font-weight: 600; }
 p { margin: 0; }
 header { display: grid; gap: 12px; }
+.mark { justify-self: center; display: block; color: var(--ink-title); line-height: 0; }
+.mark svg { display: block; }
 .lede { display: grid; gap: 10px; }
 .lede b { color: var(--ink-title); font-weight: 600; }
 .findings { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; }
