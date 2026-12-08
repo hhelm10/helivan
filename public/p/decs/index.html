@@ -7,73 +7,38 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap">
+<link rel="stylesheet" href="/p/project.css">
 <style>
 /* Layout: a monitoring console (controls + two live monitors); on stop, a co-movement carousel, detection, a subnetwork carousel, and estimation. Colors follow the paper's figures. */
 :root {
-  --bg: #f6f8fb;
-  --surface: #ffffff;
-  --wash: #eef2f7;
-  --edge: #d7dde6;
-  --grid: #e5e7eb;
-  --ink-title: #0a2245;
-  --ink: #213c66;
-  --ink-mute: #486884;
   --null: #afbec6;
   --anchor: #114471;
-  --focus: #3596ff;
   --stop: #c43d3d;
   --stop-ink: #ffffff;
   --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
   --s5: #e87ba4; --s6: #008300; --s7: #4a3aa7; --s8: #e34948;
   --heat-0: #ffffff; --heat-1: #d7dde6; --heat-2: #486884; --heat-3: #0a2245;
-  --font-display: "Source Serif 4", "Iowan Old Style", Georgia, serif;
-  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
-  --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  --radius: 6px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: #0b1422; --surface: #111e31; --wash: #16263d; --edge: #263a57; --grid: #1d2e47;
-    --ink-title: #eaf1fa; --ink: #c9d7e8; --ink-mute: #8ea5c0; --null: #4d6380;
-    --anchor: #8fb8ea; --focus: #5aa9ff; --stop: #e05a5a; --stop-ink: #ffffff;
+    --null: #4d6380;
+    --anchor: #8fb8ea; --stop: #e05a5a; --stop-ink: #ffffff;
     --s7: #8b7cf0; --s6: #2fb34a;
     --heat-0: #111e31; --heat-1: #263a57; --heat-2: #8ea5c0; --heat-3: #eaf1fa;
   }
 }
 :root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0b1422; --surface: #111e31; --wash: #16263d; --edge: #263a57; --grid: #1d2e47;
-  --ink-title: #eaf1fa; --ink: #c9d7e8; --ink-mute: #8ea5c0; --null: #4d6380;
-  --anchor: #8fb8ea; --focus: #5aa9ff; --stop: #e05a5a; --stop-ink: #ffffff;
+  --null: #4d6380;
+  --anchor: #8fb8ea; --stop: #e05a5a; --stop-ink: #ffffff;
   --s7: #8b7cf0; --s6: #2fb34a;
   --heat-0: #111e31; --heat-1: #263a57; --heat-2: #8ea5c0; --heat-3: #eaf1fa;
 }
 
-* { box-sizing: border-box; }
-[hidden] { display: none !important; }
-body {
-  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
-  padding-inline: clamp(16px, 4vw, 40px); padding-block: 28px 56px;
-}
-.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 28px; }
-h1, h2, h3 { color: var(--ink-title); text-wrap: balance; margin: 0; }
-h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(28px, 4vw, 38px); line-height: 1.15; }
-h2 { font-family: var(--font-display); font-weight: 600; font-size: 24px; line-height: 1.2; }
-h3 { font-size: 15px; font-weight: 600; }
-p { margin: 0; }
-.lede { display: grid; gap: 10px; }
 .facts { font-family: var(--font-data); font-size: 12.5px; color: var(--ink-mute); display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .num { font-variant-numeric: tabular-nums; }
-header { display: grid; gap: 12px; }
 .panel { background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); padding: 18px; display: grid; gap: 12px; min-width: 0; }
-.label { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-mute); font-weight: 500; }
-.caption { font-size: 13px; color: var(--ink-mute); max-width: 72ch; }
-.sec-head { display: grid; gap: 6px; }
 .about { display: grid; grid-template-columns: 1fr; gap: 28px; padding-block: 4px; border-top: 1px solid var(--edge); padding-top: 22px; }
 .about-col { display: grid; gap: 10px; align-content: start; }
-.lede b { color: var(--ink-title); font-weight: 600; }
-.findings { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; }
 
 /* console */
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
@@ -299,7 +264,6 @@ tr.stoprow td { color: var(--ink-mute); }
 .decide .rmv { background: var(--stop); color: var(--stop-ink); border-color: var(--stop); font-weight: 600; }
 .decide .caption { margin: 0; font-size: 11.5px; }
 @media (max-width: 560px) { .mlist { table-layout: auto; } .mlist td.nm { max-width: 130px; } .mlist th.acts, .mlist td.n { display: none; } .mlist th.aid { width: auto; } .mlist th.asc { width: 84px; } .mlist th { white-space: normal; line-height: 1.2; } .sbar { width: 40px; } }
-footer { font-size: 13px; color: var(--ink-mute); display: grid; gap: 8px; }
 
 @media (max-width: 860px) {
   .monitors, .slide-grid, .card-figs, .about { grid-template-columns: 1fr; }

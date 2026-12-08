@@ -1,0 +1,49 @@
+/* Shared format for project pages at /p/<name>: colors, fonts, page width and text styles.
+   Each page links this first, then adds only its own demo styles (chart colors, controls, panels).
+   Page structure: <div class="wrap"> <header> h1 + .lede </header> .sec-head, the demo, the analysis, <footer>. */
+:root {
+  --bg: #f6f8fb; --surface: #ffffff; --wash: #eef2f7; --edge: #d7dde6; --grid: #e5e7eb;
+  --ink-title: #0a2245; --ink: #213c66; --ink-mute: #486884;
+  --focus: #3596ff;
+  --font-display: "Source Serif 4", "Iowan Old Style", Georgia, serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --radius: 6px;
+  --page-width: 1400px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0b1422; --surface: #111e31; --wash: #16263d; --edge: #263a57; --grid: #1d2e47;
+    --ink-title: #eaf1fa; --ink: #c9d7e8; --ink-mute: #8ea5c0;
+    --focus: #5aa9ff;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b1422; --surface: #111e31; --wash: #16263d; --edge: #263a57; --grid: #1d2e47;
+  --ink-title: #eaf1fa; --ink: #c9d7e8; --ink-mute: #8ea5c0;
+  --focus: #5aa9ff;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-inline: clamp(16px, 4vw, 40px); padding-block: 28px 56px;
+}
+.wrap { max-width: var(--page-width); margin: 0 auto; display: grid; gap: 28px; }
+h1, h2, h3 { color: var(--ink-title); text-wrap: balance; margin: 0; }
+h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(28px, 4vw, 38px); line-height: 1.15; }
+h2 { font-family: var(--font-display); font-weight: 600; font-size: 24px; line-height: 1.2; }
+h3 { font-size: 15px; font-weight: 600; }
+p { margin: 0; }
+header { display: grid; gap: 12px; }
+.lede { display: grid; gap: 10px; }
+.lede b { color: var(--ink-title); font-weight: 600; }
+.findings { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; }
+.sec-head { display: grid; gap: 6px; }
+.label { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-mute); font-weight: 500; }
+.caption { font-size: 13px; color: var(--ink-mute); max-width: 72ch; }
+.note { font-family: var(--font-data); font-size: 11.5px; color: var(--ink-mute); }
+footer { font-size: 13px; color: var(--ink-mute); display: grid; gap: 8px; }

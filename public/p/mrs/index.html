@@ -7,50 +7,27 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap">
+<link rel="stylesheet" href="/p/project.css">
 <style>
 /* A monitoring console for a recorded research swarm: every agent's path through perspective space, rounds running down
    the page; the operator's log, the selected agent's deployment history, and a summary beside it. Tokens follow index.html. */
 :root {
-  --bg: #f6f8fb; --surface: #ffffff; --wash: #eef2f7; --edge: #d7dde6; --grid: #e5e7eb;
-  --ink-title: #0a2245; --ink: #213c66; --ink-mute: #486884;
-  --trail: #8a9fb4; --focus: #3596ff;
+  --trail: #8a9fb4;
   --dead: #c43d3d; --sink: #d4a20a; --red: #4a3aa7; --wake: #1baf7a;
-  --font-display: "Source Serif 4", "Iowan Old Style", Georgia, serif;
-  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
-  --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  --radius: 6px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: #0b1422; --surface: #111e31; --wash: #16263d; --edge: #263a57; --grid: #1d2e47;
-    --ink-title: #eaf1fa; --ink: #c9d7e8; --ink-mute: #8ea5c0;
-    --trail: #5d7593; --focus: #5aa9ff;
+    --trail: #5d7593;
     --dead: #e05a5a; --sink: #f2c94c; --red: #8b7cf0; --wake: #2fc78f;
   }
 }
 :root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0b1422; --surface: #111e31; --wash: #16263d; --edge: #263a57; --grid: #1d2e47;
-  --ink-title: #eaf1fa; --ink: #c9d7e8; --ink-mute: #8ea5c0;
-  --trail: #5d7593; --focus: #5aa9ff;
+  --trail: #5d7593;
   --dead: #e05a5a; --sink: #f2c94c; --red: #8b7cf0; --wake: #2fc78f;
 }
-* { box-sizing: border-box; }
-[hidden] { display: none !important; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
-  padding-inline: clamp(16px, 3vw, 32px); padding-block: 28px 56px; }
-.wrap { max-width: 1400px; margin: 0 auto; display: grid; gap: 14px; }
-h1, h2, h3 { color: var(--ink-title); margin: 0; text-wrap: balance; }
-h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(28px, 4vw, 38px); line-height: 1.15; }
-h3 { font-size: 13.5px; font-weight: 600; }
-header { display: grid; gap: 12px; }
-.lede { display: grid; gap: 10px; }
-.lede p, .sec-head p { margin: 0; }
-.findings { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; }
-.label { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-mute); font-weight: 500; }
-.sec-head { display: grid; gap: 6px; padding-top: 6px; }
-.note { font-family: var(--font-data); font-size: 11.5px; color: var(--ink-mute); margin: 3px 0 0; }
+/* the run controls sit directly on the plot; panel headings stay small */
+.console { display: grid; gap: 14px; min-width: 0; }
+.console h3 { font-size: 13.5px; }
 button { font: inherit; color: var(--ink-title); background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius);
   padding: 6px 12px; cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--focus); }
@@ -118,7 +95,6 @@ tr.det td { background: var(--wash); padding: 2px 8px 10px; }
 .lead:hover { border-color: var(--focus); }
 .lead small { font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); }
 .analysis { padding: 16px; display: grid; gap: 12px; }
-.analysis h2 { font-family: var(--font-display); font-size: 22px; font-weight: 600; }
 .agrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start; }
 #a-chart { display: block; width: 100%; height: 220px; }
 #a-chart text { font-family: var(--font-data); font-size: 11px; fill: var(--ink-mute); }
@@ -157,6 +133,7 @@ ul.sum small { font-family: var(--font-data); font-size: 11px; color: var(--ink-
     <p class="note">Low-dimensional representations of agents shown. Actual monitoring may occur in a higher dimensional space.</p>
   </div>
 
+  <div class="console">
   <div class="bar" role="toolbar" aria-label="Run controls">
     <div class="grp">
       <button id="play" class="primary">Launch</button>
@@ -206,6 +183,7 @@ ul.sum small { font-family: var(--font-data); font-size: 11px; color: var(--ink-
     </div>
   </div>
 
+  </div>
   <section class="card analysis" id="analysis" hidden>
     <h2>Post-hoc analysis</h2>
     <p class="empty">We evaluate the research output of the research agent swarm by comparing discovered results to real papers produced in 2025 and 2026 that were not included in the initial literature. In particular, a real paper is matched if one of the swarm's papers in progress is closer to it than every paper in the initial literature, comparing embeddings of titles and abstracts.</p>
