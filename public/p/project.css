@@ -41,7 +41,7 @@ h3 { font-size: 15px; font-weight: 600; }
 p { margin: 0; }
 header { display: grid; gap: 12px; }
 .mark { justify-self: center; display: block; color: var(--ink-title); line-height: 0; }
-.mark svg { display: block; width: 44px; height: 44px; }
+.mark svg { display: block; width: 48px; height: 48px; }
 .lede { display: grid; gap: 10px; }
 .lede b { color: var(--ink-title); font-weight: 600; }
 .findings { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; }
