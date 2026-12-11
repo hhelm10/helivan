@@ -113,22 +113,15 @@ export const NewLanding = () => {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(244,247,252,0.88)_0%,rgba(244,247,252,0.5)_40%,rgba(244,247,252,0)_75%)] pointer-events-none" />
 
         <div className="relative z-10 max-w-5xl mx-auto text-center">
-          <FadeIn>
-            <div className="inline-flex items-center gap-2 px-4 py-2 bg-white/90 border border-hairline rounded-full text-sm text-brand-muted mb-8">
-              <span className="w-2 h-2 bg-drift-amber rounded-full" />
-              swarm control
-            </div>
-          </FadeIn>
-
           <FadeIn delay={100}>
-            <h1 className="font-grotesk text-midnight text-4xl md:text-6xl lg:text-7xl text-center font-semibold max-w-4xl mx-auto leading-[1.05] tracking-tight">
-              see what a swarm of agents is doing<span className="text-drift-amber">.</span>
+            <h1 className="font-grotesk text-midnight text-5xl md:text-7xl lg:text-8xl text-center font-semibold max-w-4xl mx-auto leading-[1.05] tracking-tight">
+              swarm control<span className="text-drift-amber">.</span>
             </h1>
           </FadeIn>
 
           <FadeIn delay={200}>
             <p className="text-brand-muted text-lg md:text-xl lg:text-2xl text-center mt-8 max-w-2xl mx-auto leading-relaxed">
-              we build interpretable tools for monitoring, evaluation & detection, and intervention in systems of many AI agents.
+              tools for monitoring, detection, and intervention of multi-agent systems.
             </p>
           </FadeIn>
 
