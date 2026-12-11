@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     template: "%s · helivan",
   },
   description:
-    "interpretable tools for monitoring, evaluation & detection, and intervention in systems of many AI agents.",
+    "tools for monitoring, detection, and intervention of multi-agent systems.",
   icons: {
     icon: "/favicon.ico",
     shortcut: "/favicon.ico",
@@ -36,7 +36,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "helivan — swarm control",
     description:
-      "interpretable tools for monitoring, evaluation & detection, and intervention in systems of many AI agents.",
+      "tools for monitoring, detection, and intervention of multi-agent systems.",
     images: [{ url: "/og-image.png", width: 1200, height: 630 }],
   },
   twitter: {
