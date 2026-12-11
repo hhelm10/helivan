@@ -242,7 +242,7 @@ export default function Research() {
 
           <FadeIn delay={100}>
             <h1 className="font-grotesk text-4xl md:text-5xl lg:text-6xl font-semibold text-[#0A1638] mb-4 leading-tight">
-              advancing the science of{" "}
+              inventing the science of{" "}
               <span className="text-[#0A1638]">
                 swarm interpretability
               </span>
