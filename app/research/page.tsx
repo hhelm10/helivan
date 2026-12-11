@@ -244,14 +244,14 @@ export default function Research() {
             <h1 className="font-grotesk text-4xl md:text-5xl lg:text-6xl font-semibold text-[#0A1638] mb-4 leading-tight">
               advancing the science of{" "}
               <span className="text-[#0A1638]">
-                agent evaluation and monitoring
+                swarm interpretability
               </span>
             </h1>
           </FadeIn>
 
           <FadeIn delay={200}>
             <p className="text-[#5C6B8A] text-lg md:text-xl max-w-2xl leading-relaxed">
-              our research focuses on developing statistically principled monitoring and evaluation tools for models, agents, and multi-agent systems.
+              our research develops statistically principled tools for monitoring, evaluating, and intervening in models, agents, and multi-agent systems.
             </p>
           </FadeIn>
         </div>
