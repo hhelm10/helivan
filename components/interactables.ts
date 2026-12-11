@@ -1,7 +1,7 @@
 // The interactables shown on the homepage and the /interactables carousel.
 // `embed` is what loads inside the site's frames; `href` opens the full page.
 
-export type Pillar = "monitoring" | "evaluation" | "intervention";
+export type Pillar = "monitoring" | "evaluation & detection" | "intervention";
 
 export interface Interactable {
   slug: string;
@@ -56,7 +56,7 @@ export const interactables: Interactable[] = [
   {
     slug: "quench",
     title: "Quench",
-    pillar: "evaluation",
+    pillar: "evaluation & detection",
     href: "/p/quench",
     embed: "/p/quench",
     domain: "helivan.io/p/quench",
@@ -93,8 +93,8 @@ export const pillars: { key: Pillar; title: string; text: string }[] = [
     text: "see where every agent is, and catch drift, redundancy and coordination as they happen.",
   },
   {
-    key: "evaluation",
-    title: "evaluation",
+    key: "evaluation & detection",
+    title: "evaluation & detection",
     text: "measure models and swarms with far fewer queries, using what is already known about others.",
   },
   {

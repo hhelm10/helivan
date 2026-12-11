@@ -97,7 +97,7 @@ const GridPattern = () => (
 
 const pillarDot: Record<string, string> = {
   monitoring: "#2a78d6",
-  evaluation: "#eda100",
+  "evaluation & detection": "#eda100",
   intervention: "#1baf7a",
 };
 
@@ -128,7 +128,7 @@ export const NewLanding = () => {
 
           <FadeIn delay={200}>
             <p className="text-brand-muted text-lg md:text-xl lg:text-2xl text-center mt-8 max-w-2xl mx-auto leading-relaxed">
-              we build interpretable tools for monitoring, evaluating and intervening in systems of many AI agents.
+              we build interpretable tools for monitoring, evaluation & detection, and intervention in systems of many AI agents.
             </p>
           </FadeIn>
 
@@ -216,7 +216,7 @@ export const NewLanding = () => {
           <div>
             <h2 className="font-grotesk text-3xl md:text-4xl font-semibold text-midnight tracking-tight">the science behind it</h2>
             <p className="text-brand-muted text-lg mt-3 max-w-xl leading-relaxed">
-              the interactables come out of our research on perspective spaces and on monitoring and evaluating models, agents and multi-agent systems.
+              the interactables come out of our research on perspective spaces and on monitoring, evaluating and detecting behavior in models, agents and multi-agent systems.
             </p>
           </div>
           <div className="flex gap-3">
