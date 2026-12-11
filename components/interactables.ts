@@ -90,16 +90,16 @@ export const pillars: { key: Pillar; title: string; text: string }[] = [
   {
     key: "monitoring",
     title: "monitoring",
-    text: "see where every agent is, and catch drift, redundancy and coordination as they happen.",
+    text: "a live view of every agent in the system: what it is doing, which tools and data it touches, and who it is coordinating with. telemetry for agents, the way network monitoring works for hosts.",
   },
   {
     key: "evaluation & detection",
     title: "evaluation & detection",
-    text: "measure models and swarms with far fewer queries, using what is already known about others.",
+    text: "catch compromised, colluding and drifting agents: coordinated subnetworks, prompt injection, unusual data access and exfiltration, flagged at a false-alarm rate you set. measure what a model can do with a fraction of the queries.",
   },
   {
     key: "intervention",
     title: "intervention",
-    text: "act on what the monitor sees: move, stop or keep agents, and spend budget where it counts.",
+    text: "contain an incident while it unfolds: isolate or stop agents, revoke tool access, redirect work and budget, and confirm the swarm is back within policy.",
   },
 ];

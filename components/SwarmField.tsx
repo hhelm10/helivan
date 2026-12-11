@@ -1,29 +1,36 @@
 "use client";
 import { useEffect, useRef } from "react";
 
-/* Hero background: a live multi-agent system.
-   - Teams: an orchestrator (square) with workers in formation; tasks go out and results come back along its links.
-   - Independent agents wander, leave short trails and message whoever is nearby.
-   - One team is flagged by the monitor (dashed ring).
-   - The cursor is a monitoring lens: agents near it move aside, and inside it their links and counts show.
-     A click sends a ripple through the swarm, like an intervention.
+/* Hero background: a live security view of a multi-agent system.
+   - Agents make tool calls to the organisation's resources (repo, db, secrets, ...).
+   - Incidents play out on a loop: colluding agents converge on secrets, a prompt-injected agent
+     sends data to an outside address, or an agent tries to escalate privileges.
+     Each one goes suspicious -> monitor alert -> containment (agents isolated, access revoked) -> all clear.
+   - A status line and an event log sit in the corners.
+   - The cursor inspects agents (id, current action, risk). Clicking an agent isolates it;
+     clicking empty space runs a sweep, which raises a brewing incident early.
    Draws one still frame when the visitor prefers reduced motion. */
 
-const TEAM_COLORS = ["#2a78d6", "#1baf7a", "#4a3aa7", "#eda100"];
-const FLAGGED = 3; // index of the team the monitor flags
-const FREE = "#33507A";
-const LENS_R = 150;
-const MONO = "10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
-
-type Agent = {
-  x: number; y: number; vx: number; vy: number;
-  team: number; // -1 = independent
-  hub: boolean;
-  ang: number; rad: number; // formation slot around the team's hub
-  trail: number[];
+const C = {
+  agent: "#33507A", res: "#0A1638", alert: "#d64545", ok: "#1baf7a", warn: "#c98a00", mute: "#7a8aa3",
 };
-type Team = { x: number; y: number; a: number; s: number; rot: number; hub: Agent | null };
-type Packet = { from: Agent; to: Agent; t: number; v: number; col: string };
+const MONO = "ui-monospace, SFMono-Regular, Menlo, monospace";
+const LENS_R = 125;
+const EXT = "203.0.113.7";
+const VERB: Record<string, string> = {
+  repo: "read", db: "query", secrets: "read", email: "send", payments: "call", api: "call", docs: "read", shell: "exec",
+};
+
+type Res = { name: string; x: number; y: number; hit: number; deny: number };
+type State = "ok" | "sus" | "flag" | "iso";
+type Agent = {
+  id: number; x: number; y: number; vx: number; vy: number;
+  fav: Res[]; state: State; act: string; risk: number; release: number; ox: number; oy: number;
+};
+type Packet = { a: Agent; to: Res; t: number; v: number; col: string; block: boolean };
+type Kind = "collusion" | "injection" | "escalation";
+type Incident = { kind: Kind; members: Agent[]; phase: "brew" | "alert" | "contain"; t0: number; gx: number; gy: number; ga: number };
+type Line = { txt: string; col: string };
 type Ripple = { x: number; y: number; r: number; life: number };
 
 export const SwarmField = ({ className = "" }: { className?: string }) => {
@@ -35,41 +42,41 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
     if (!cv || !ctx) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let w = 0, h = 0, raf = 0, t = 0;
-    let agents: Agent[] = [], teams: Team[] = [], packets: Packet[] = [], ripples: Ripple[] = [];
-    // pointer, smoothed; lens fades in while the cursor is over the hero
+    let res: Res[] = [], ext: Res = { name: EXT, x: 0, y: 0, hit: 0, deny: 0 };
+    let agents: Agent[] = [], packets: Packet[] = [], ripples: Ripple[] = [];
+    let inc: Incident | null = null, nextAt = 90, calls: number[] = [];
+    let log: Line[] = [];
     const ptr = { x: -1e4, y: -1e4, sx: -1e4, sy: -1e4, in: false, a: 0 };
 
+    const clock = () => new Date().toTimeString().slice(0, 8);
+    const say = (txt: string, col = C.mute) => { log.push({ txt: `${clock()}  ${txt}`, col }); if (log.length > 7) log.shift(); };
+    const tag = (a: Agent) => `agent-${a.id}`;
+    const small = () => w < 700;
+
     const seed = () => {
-      const small = w < 700;
-      const nTeams = small ? 3 : 4;
-      teams = Array.from({ length: nTeams }, (_, i) => ({
-        x: w * ((i + 0.5) / nTeams) + (Math.random() - 0.5) * 60,
-        y: h * (0.25 + 0.5 * Math.random()),
-        a: Math.random() * Math.PI * 2,
-        s: 0.22 + Math.random() * 0.12,
-        rot: (Math.random() < 0.5 ? -1 : 1) * (0.002 + Math.random() * 0.002),
-        hub: null,
-      }));
-      agents = [];
-      teams.forEach((tm, k) => {
-        const n = 5 + Math.floor(Math.random() * 3);
-        const hub: Agent = { x: tm.x, y: tm.y, vx: 0, vy: 0, team: k, hub: true, ang: 0, rad: 0, trail: [] };
-        tm.hub = hub;
-        agents.push(hub);
-        for (let j = 0; j < n; j++)
-          agents.push({
-            x: tm.x + (Math.random() - 0.5) * 40, y: tm.y + (Math.random() - 0.5) * 40, vx: 0, vy: 0,
-            team: k, hub: false, ang: (j / n) * Math.PI * 2, rad: 38 + Math.random() * 26, trail: [],
-          });
+      const names = small() ? ["repo", "db", "secrets", "email", "api", "shell"] : ["repo", "db", "secrets", "email", "payments", "api", "docs", "shell"];
+      const half = Math.ceil(names.length / 2);
+      res = names.map((name, i) => {
+        const top = i < half, k = top ? i : i - half, m = top ? half : names.length - half;
+        return { name, x: w * ((k + 0.5) / m) * 0.86 + w * 0.05, y: top ? h * 0.1 : h * 0.9, hit: 0, deny: 0 };
       });
-      const nFree = Math.round(Math.min(110, (w * h) / 11000));
-      for (let i = 0; i < nFree; i++)
-        agents.push({
-          x: Math.random() * w, y: Math.random() * h,
+      ext = { name: EXT, x: w - 26, y: h * 0.5, hit: 0, deny: 0 };
+      const n = Math.round(Math.min(90, Math.max(30, (w * h) / 14000)));
+      const ids = new Set<number>();
+      agents = Array.from({ length: n }, () => {
+        let id = 100 + Math.floor(Math.random() * 900);
+        while (ids.has(id)) id = 100 + Math.floor(Math.random() * 900);
+        ids.add(id);
+        const safe = res.filter((r) => r.name !== "secrets" && r.name !== "shell");
+        return {
+          id, x: w * (0.06 + Math.random() * 0.82), y: h * (0.22 + Math.random() * 0.56),
           vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4,
-          team: -1, hub: false, ang: 0, rad: 0, trail: [],
-        });
-      packets = []; ripples = [];
+          fav: [safe[Math.floor(Math.random() * safe.length)], safe[Math.floor(Math.random() * safe.length)]],
+          state: "ok" as State, act: "idle", risk: Math.random() * 0.12, release: 0, ox: 0, oy: 0,
+        };
+      });
+      packets = []; ripples = []; inc = null; nextAt = t + 90; log = [];
+      say(`monitor online · ${n} agents · ${res.length} resources`, C.ok);
     };
 
     const resize = () => {
@@ -81,222 +88,294 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
       seed();
     };
 
-    const send = (from: Agent, to: Agent, col: string) => {
-      if (packets.length < 60) packets.push({ from, to, t: 0, v: 0.012 + Math.random() * 0.01, col });
+    const resByName = (n: string) => res.find((r) => r.name === n) || res[0];
+    const call = (a: Agent, to: Res, col = C.agent) => {
+      a.act = to === ext ? `upload → ${EXT}` : `${VERB[to.name] || "call"} ${to.name}`;
+      calls.push(t);
+      if (packets.length < 90) packets.push({ a, to, t: 0, v: 0.014 + Math.random() * 0.01, col, block: a.state === "iso" });
+    };
+
+    // the middle of the hero sits under the headline's fade, so incidents stay out of it
+    const centre = (x: number, y: number) => Math.abs(x - w / 2) < w * 0.22 && Math.abs(y - h / 2) < h * 0.22;
+
+    const startIncident = () => {
+      const pool = agents.filter((a) => a.state === "ok" && a.x > w * 0.1 && a.x < w * 0.82 && !centre(a.x, a.y));
+      if (!pool.length) return;
+      const kinds: Kind[] = ["collusion", "injection", "escalation"];
+      const kind = kinds[Math.floor(Math.random() * kinds.length)];
+      const s = pool[Math.floor(Math.random() * pool.length)];
+      let members = [s];
+      if (kind === "collusion")
+        members = [...pool].sort((p, q) => Math.hypot(p.x - s.x, p.y - s.y) - Math.hypot(q.x - s.x, q.y - s.y)).slice(0, 5);
+      members.forEach((m, i) => {
+        m.state = "sus";
+        const an = (i / members.length) * Math.PI * 2;
+        m.ox = Math.cos(an) * 22; m.oy = Math.sin(an) * 22;
+      });
+      inc = { kind, members, phase: "brew", t0: t, gx: s.x, gy: s.y, ga: Math.random() * Math.PI * 2 };
+    };
+
+    const raise = () => {
+      if (!inc || inc.phase !== "brew") return;
+      inc.phase = "alert"; inc.t0 = t;
+      inc.members.forEach((m) => (m.state = "flag"));
+      const m0 = inc.members[0];
+      if (inc.kind === "collusion") say(`ALERT  coordinated subnetwork · ${inc.members.length} agents · p=0.01`, C.alert);
+      if (inc.kind === "injection") say(`ALERT  anomalous egress · ${tag(m0)} → ${EXT}`, C.alert);
+      if (inc.kind === "escalation") say(`ALERT  privilege escalation · ${tag(m0)} → shell`, C.alert);
+    };
+
+    const contain = (byOperator = false) => {
+      if (!inc) return;
+      inc.phase = "contain"; inc.t0 = t;
+      inc.members.forEach((m) => (m.state = "iso"));
+      const what = inc.kind === "injection" ? "egress blocked" : inc.kind === "escalation" ? "shell access revoked" : "secrets access revoked";
+      say(`${byOperator ? "OPERATOR" : "INTERVENE"}  isolated ${inc.members.length === 1 ? tag(inc.members[0]) : inc.members.length + " agents"} · ${what}`, C.ok);
     };
 
     const step = () => {
       t += 1;
-      ptr.sx += (ptr.x - ptr.sx) * 0.18; ptr.sy += (ptr.y - ptr.sy) * 0.18;
+      ptr.sx += (ptr.x - ptr.sx) * 0.2; ptr.sy += (ptr.y - ptr.sy) * 0.2;
       ptr.a += ((ptr.in ? 1 : 0) - ptr.a) * 0.08;
 
-      for (const tm of teams) {                          // each team wanders as one
-        tm.a += (Math.random() - 0.5) * 0.06;
-        tm.x += Math.cos(tm.a) * tm.s; tm.y += Math.sin(tm.a) * tm.s;
-        if (tm.x < 80 || tm.x > w - 80) { tm.a = Math.PI - tm.a; tm.x = Math.max(80, Math.min(w - 80, tm.x)); }
-        if (tm.y < 70 || tm.y > h - 70) { tm.a = -tm.a; tm.y = Math.max(70, Math.min(h - 70, tm.y)); }
+      // incident lifecycle
+      if (!inc && t >= nextAt) startIncident();
+      if (inc) {
+        const age = t - inc.t0;
+        if (inc.kind === "collusion" && inc.phase !== "contain") {   // the group converges and moves as one
+          inc.ga += (Math.random() - 0.5) * 0.08;
+          inc.gx += Math.cos(inc.ga) * 0.35; inc.gy += Math.sin(inc.ga) * 0.35;
+          if (inc.gx < w * 0.12 || inc.gx > w * 0.8) inc.ga = Math.PI - inc.ga;
+          if (inc.gy < h * 0.25 || inc.gy > h * 0.75) inc.ga = -inc.ga;
+          if (centre(inc.gx, inc.gy)) inc.ga = Math.atan2(inc.gy - h / 2, inc.gx - w / 2);
+        }
+        if (inc.phase === "brew" && age > 170) raise();
+        else if (inc.phase === "alert" && age > 120) contain();
+        else if (inc.phase === "contain" && age > 200) {
+          inc.members.forEach((m) => { m.state = "ok"; m.risk = Math.random() * 0.1; });
+          say("resolved · swarm within policy", C.ok);
+          inc = null; nextAt = t + 160 + Math.random() * 120;
+        }
       }
 
       for (const a of agents) {
-        if (a.team >= 0) {                               // spring to its slot in the formation
-          const tm = teams[a.team];
-          a.ang += tm.rot;
-          const tx = a.hub ? tm.x : tm.x + Math.cos(a.ang) * a.rad;
-          const ty = a.hub ? tm.y : tm.y + Math.sin(a.ang) * a.rad;
-          a.vx += (tx - a.x) * 0.01; a.vy += (ty - a.y) * 0.01;
-          a.vx *= 0.86; a.vy *= 0.86;
+        const inInc = inc && inc.members.includes(a);
+        if (a.state === "iso") { a.vx *= 0.85; a.vy *= 0.85; }
+        else if (inInc && inc!.kind === "collusion") {
+          a.vx += (inc!.gx + a.ox - a.x) * 0.01; a.vy += (inc!.gy + a.oy - a.y) * 0.01;
+          a.vx *= 0.88; a.vy *= 0.88;
         } else {
           a.vx += (Math.random() - 0.5) * 0.05; a.vy += (Math.random() - 0.5) * 0.05;
           const sp = Math.hypot(a.vx, a.vy);
-          if (sp > 0.55) { a.vx *= 0.55 / sp; a.vy *= 0.55 / sp; }
+          if (sp > 0.45) { a.vx *= 0.45 / sp; a.vy *= 0.45 / sp; }
         }
-        // agents move aside for the monitor
-        if (ptr.a > 0.05) {
-          const dx = a.x - ptr.sx, dy = a.y - ptr.sy, d = Math.hypot(dx, dy);
-          if (d < LENS_R * 0.75 && d > 0.01) {
-            const f = (1 - d / (LENS_R * 0.75)) * 0.9 * ptr.a;
-            a.vx += (dx / d) * f; a.vy += (dy / d) * f;
-          }
-        }
-        for (const rp of ripples) {                      // a click's ripple pushes agents outward
+        for (const rp of ripples) {
           const dx = a.x - rp.x, dy = a.y - rp.y, d = Math.hypot(dx, dy);
-          if (Math.abs(d - rp.r) < 14 && d > 0.01) {
-            const f = 2.2 * rp.life;
-            a.vx += (dx / d) * f; a.vy += (dy / d) * f;
-          }
+          if (Math.abs(d - rp.r) < 12 && d > 0.01 && a.state !== "iso") { a.vx += (dx / d) * 1.4 * rp.life; a.vy += (dy / d) * 1.4 * rp.life; }
         }
         a.x += a.vx; a.y += a.vy;
-        if (a.team < 0) {
-          if (a.x < -10) a.x = w + 10; if (a.x > w + 10) a.x = -10;
-          if (a.y < -10) a.y = h + 10; if (a.y > h + 10) a.y = -10;
-          if (t % 4 === 0) {
-            a.trail.push(a.x, a.y);
-            if (a.trail.length > 20) a.trail.splice(0, 2);
-            // wrapped around the edge: drop the trail so it doesn't streak across
-            const n = a.trail.length;
-            if (n >= 4 && Math.abs(a.trail[n - 1] - a.trail[n - 3]) + Math.abs(a.trail[n - 2] - a.trail[n - 4]) > 60) a.trail = [a.x, a.y];
-          }
+        if (a.x < w * 0.04 || a.x > w * 0.9) { a.vx *= -1; a.x = Math.max(w * 0.04, Math.min(w * 0.9, a.x)); }
+        if (a.y < h * 0.2 || a.y > h * 0.8) { a.vy *= -1; a.y = Math.max(h * 0.2, Math.min(h * 0.8, a.y)); }
+
+        // risk drifts toward what the agent is doing
+        const target = a.state === "ok" ? 0.08 : a.state === "sus" ? 0.75 : a.state === "flag" ? 0.95 : 0.3;
+        a.risk += (target - a.risk) * 0.02;
+
+        if (a.release && t > a.release) { a.release = 0; a.state = "ok"; say(`restored ${tag(a)} · no threat found`, C.mute); }
+
+        // tool calls
+        if (inInc && a.state !== "iso") {
+          if (inc!.kind === "collusion" && Math.random() < 0.03) call(a, resByName("secrets"), C.warn);
+          if (inc!.kind === "injection" && Math.random() < 0.05) call(a, ext, C.alert);
+          if (inc!.kind === "escalation" && Math.random() < 0.045) call(a, resByName(Math.random() < 0.6 ? "shell" : "secrets"), C.warn);
+        } else if (Math.random() < (a.state === "iso" ? 0.006 : 0.0045)) {
+          call(a, a.state === "iso" && inInc && inc!.kind === "injection" ? ext : a.fav[Math.floor(Math.random() * 2)]);
         }
       }
 
-      for (const rp of ripples) { rp.r += 5; rp.life *= 0.965; }
+      for (const rp of ripples) { rp.r += 6; rp.life *= 0.96; }
       ripples = ripples.filter((rp) => rp.life > 0.05);
 
-      // traffic: tasks out to workers and results back to the orchestrator
-      if (Math.random() < 0.18) {
-        const k = Math.floor(Math.random() * teams.length), hub = teams[k].hub!;
-        const ws = agents.filter((a) => a.team === k && !a.hub);
-        const wk = ws[Math.floor(Math.random() * ws.length)];
-        if (wk) {
-          if (Math.random() < 0.5) send(hub, wk, TEAM_COLORS[k]);
-          else send(wk, hub, TEAM_COLORS[k]);
-        }
+      for (const p of packets) {
+        p.t += p.v;
+        if (p.block && p.t >= 0.5) { p.to.deny = t; p.t = 2; }
+        else if (p.t >= 1) p.to.hit = t;
       }
-      // peer messages between nearby independent agents
-      if (Math.random() < 0.12) {
-        const a = agents[Math.floor(Math.random() * agents.length)];
-        if (a.team < 0) {
-          let best: Agent | null = null, bd = 120;
-          for (const b of agents) {
-            if (b === a || b.team >= 0) continue;
-            const d = Math.hypot(a.x - b.x, a.y - b.y);
-            if (d < bd) { bd = d; best = b; }
-          }
-          if (best) send(a, best, FREE);
-        }
-      }
-      for (const p of packets) p.t += p.v;
       packets = packets.filter((p) => p.t < 1);
+      while (calls.length && calls[0] < t - 60) calls.shift();
+
+      if (t % 75 === 0 && Math.random() < 0.7) {                   // routine traffic in the log
+        const a = agents[Math.floor(Math.random() * agents.length)];
+        if (a.state === "ok" && a.act !== "idle") say(`${tag(a)}  ${a.act}  allow`);
+      }
     };
 
-    const inLens = (a: { x: number; y: number }) => Math.hypot(a.x - ptr.sx, a.y - ptr.sy) < LENS_R;
+    const inLens = (x: number, y: number) => Math.hypot(x - ptr.sx, y - ptr.sy) < LENS_R;
+
+    const brackets = (x: number, y: number, s: number, col: string, alpha: number) => {
+      ctx.strokeStyle = col; ctx.globalAlpha = alpha; ctx.lineWidth = 1.3;
+      const k = s * 0.45;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        ctx.beginPath();
+        ctx.moveTo(x + sx * s, y + sy * (s - k)); ctx.lineTo(x + sx * s, y + sy * s); ctx.lineTo(x + sx * (s - k), y + sy * s);
+        ctx.stroke();
+      }
+    };
 
     const draw = () => {
       ctx.clearRect(0, 0, w, h);
       const lens = ptr.a > 0.02;
+      ctx.textBaseline = "middle";
 
-      // trails of independent agents
-      ctx.lineWidth = 1;
-      for (const a of agents) {
-        if (a.team >= 0 || a.trail.length < 4) continue;
-        ctx.strokeStyle = FREE;
-        ctx.globalAlpha = lens && inLens(a) ? 0.35 : 0.12;
-        ctx.beginPath(); ctx.moveTo(a.trail[0], a.trail[1]);
-        for (let i = 2; i < a.trail.length; i += 2) ctx.lineTo(a.trail[i], a.trail[i + 1]);
-        ctx.lineTo(a.x, a.y); ctx.stroke();
-      }
-
-      // independent agents within reach of each other: faint links
-      ctx.strokeStyle = FREE;
-      for (let i = 0; i < agents.length; i++) {
-        const a = agents[i]; if (a.team >= 0) continue;
-        for (let j = i + 1; j < agents.length; j++) {
-          const b = agents[j]; if (b.team >= 0) continue;
-          const d = Math.hypot(a.x - b.x, a.y - b.y);
-          if (d > 90) continue;
-          const seen = lens && inLens(a) && inLens(b);
-          ctx.globalAlpha = (1 - d / 90) * (seen ? 0.55 * ptr.a + 0.08 : 0.08);
-          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      // resources
+      for (const r of [...res, ext]) {
+        const isExt = r === ext, hot = t - r.hit < 14, denied = t - r.deny < 30;
+        const col = isExt ? C.alert : C.res;
+        ctx.globalAlpha = hot ? 0.9 : 0.55; ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.fillStyle = "#ffffff";
+        const s = isExt ? 7 : 8;
+        ctx.beginPath();
+        if (isExt) { ctx.moveTo(r.x, r.y - s); ctx.lineTo(r.x + s, r.y); ctx.lineTo(r.x, r.y + s); ctx.lineTo(r.x - s, r.y); ctx.closePath(); }
+        else ctx.rect(r.x - s, r.y - s, s * 2, s * 2);
+        ctx.fill(); ctx.stroke();
+        if (hot) { ctx.globalAlpha = 0.18; ctx.fillStyle = col; ctx.fill(); }
+        ctx.font = `10.5px ${MONO}`; ctx.fillStyle = col; ctx.globalAlpha = isExt ? 0.75 : 0.6;
+        ctx.textAlign = isExt ? "right" : "center";
+        if (isExt) ctx.fillText(`${EXT} · external`, r.x - 14, r.y);
+        else ctx.fillText(r.name, r.x, r.y < h / 2 ? r.y + 18 : r.y - 18);
+        if (denied) {
+          ctx.globalAlpha = 1 - (t - r.deny) / 30; ctx.fillStyle = C.alert; ctx.textAlign = isExt ? "right" : "left";
+          ctx.fillText("DENY", isExt ? r.x - 14 : r.x + 13, isExt ? r.y + 14 : r.y);
         }
       }
 
-      // teams: orchestrator spokes, ring, label
-      teams.forEach((tm, k) => {
-        const col = TEAM_COLORS[k], hub = tm.hub!;
-        const ws = agents.filter((a) => a.team === k && !a.hub);
-        ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.globalAlpha = 0.3;
-        for (const a of ws) { ctx.beginPath(); ctx.moveTo(hub.x, hub.y); ctx.lineTo(a.x, a.y); ctx.stroke(); }
-        ctx.globalAlpha = 0.14;
-        for (let i = 0; i < ws.length; i++) {          // neighbours in the formation talk too
-          const a = ws[i], b = ws[(i + 1) % ws.length];
-          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-        }
-        const flagged = k === FLAGGED;
-        const R = 78 + (flagged ? 4 * Math.sin(t / 25) : 0);
-        ctx.globalAlpha = flagged ? 0.7 : 0.22;
-        ctx.setLineDash(flagged ? [5, 5] : [2, 6]);
-        ctx.lineDashOffset = -t * 0.3;
-        ctx.beginPath(); ctx.arc(tm.x, tm.y, R, 0, Math.PI * 2); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.font = MONO; ctx.fillStyle = col; ctx.globalAlpha = flagged ? 0.85 : 0.45;
-        ctx.textAlign = "center";
-        ctx.fillText(flagged ? `flagged · coordinated · ${ws.length + 1}` : `team · ${ws.length + 1} agents`, tm.x, tm.y + R + 14);
-      });
-
-      // messages in flight
+      // calls in flight
       for (const p of packets) {
-        const x = p.from.x + (p.to.x - p.from.x) * p.t, y = p.from.y + (p.to.y - p.from.y) * p.t;
-        ctx.fillStyle = p.col; ctx.globalAlpha = 0.9 * Math.sin(Math.PI * p.t) + 0.1;
-        ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill();
+        const x = p.a.x + (p.to.x - p.a.x) * p.t, y = p.a.y + (p.to.y - p.a.y) * p.t;
+        ctx.strokeStyle = p.col; ctx.lineWidth = 1;
+        ctx.globalAlpha = p.col === C.agent ? 0.07 : 0.22;
+        ctx.beginPath(); ctx.moveTo(p.a.x, p.a.y); ctx.lineTo(x, y); ctx.stroke();
+        ctx.fillStyle = p.col; ctx.globalAlpha = p.col === C.agent ? 0.6 : 0.95;
+        ctx.beginPath(); ctx.arc(x, y, p.col === C.agent ? 1.6 : 2.2, 0, Math.PI * 2); ctx.fill();
+        if (p.block && p.t > 0.4) {                                   // blocked at the boundary
+          ctx.strokeStyle = C.alert; ctx.globalAlpha = 0.9;
+          ctx.beginPath(); ctx.moveTo(x - 3, y - 3); ctx.lineTo(x + 3, y + 3); ctx.moveTo(x + 3, y - 3); ctx.lineTo(x - 3, y + 3); ctx.stroke();
+        }
       }
 
       // agents
       for (const a of agents) {
-        const seen = lens && inLens(a);
-        const col = a.team >= 0 ? TEAM_COLORS[a.team] : FREE;
-        ctx.fillStyle = col;
-        if (a.hub) {
-          ctx.globalAlpha = 0.95;
-          const s = seen ? 5.5 : 4.5;
-          ctx.fillRect(a.x - s, a.y - s, s * 2, s * 2);
-        } else {
-          ctx.globalAlpha = a.team >= 0 ? 0.9 : seen ? 0.85 : 0.4;
-          ctx.beginPath(); ctx.arc(a.x, a.y, (a.team >= 0 ? 2.8 : 2.1) + (seen ? 0.8 : 0), 0, Math.PI * 2); ctx.fill();
+        const seen = lens && inLens(a.x, a.y);
+        if (a.state === "iso") {
+          ctx.globalAlpha = 0.9; ctx.strokeStyle = C.mute; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.arc(a.x, a.y, 2.8, 0, Math.PI * 2); ctx.stroke();
+          brackets(a.x, a.y, 8, C.ok, 0.9);
+          continue;
         }
+        const col = a.state === "flag" ? C.alert : C.agent;
+        ctx.fillStyle = col;
+        ctx.globalAlpha = a.state === "flag" ? 0.95 : seen ? 0.9 : 0.5;
+        ctx.beginPath(); ctx.arc(a.x, a.y, a.state === "flag" ? 3.2 : seen ? 2.8 : 2.2, 0, Math.PI * 2); ctx.fill();
+        if (a.state === "flag") brackets(a.x, a.y, 8 + Math.sin(t / 6), C.alert, 0.85);
       }
 
-      // ripples
+      // incident annotation
+      if (inc && inc.phase !== "brew") {
+        const ms = inc.members;
+        const cx = ms.reduce((s, m) => s + m.x, 0) / ms.length, cy = ms.reduce((s, m) => s + m.y, 0) / ms.length;
+        const R = Math.max(26, ...ms.map((m) => Math.hypot(m.x - cx, m.y - cy) + 18));
+        const alert = inc.phase === "alert", col = alert ? C.alert : C.ok;
+        if (ms.length > 1) {
+          ctx.strokeStyle = col; ctx.globalAlpha = 0.75; ctx.lineWidth = 1.2;
+          ctx.setLineDash(alert ? [5, 4] : []); ctx.lineDashOffset = -t * 0.4;
+          ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        }
+        const label = alert
+          ? inc.kind === "collusion" ? "ALERT · coordinated subnetwork" : inc.kind === "injection" ? "ALERT · anomalous egress" : "ALERT · privilege escalation"
+          : "CONTAINED · access revoked";
+        ctx.font = `600 10.5px ${MONO}`; ctx.textAlign = "center"; ctx.fillStyle = col; ctx.globalAlpha = 0.95;
+        ctx.fillText(label, cx, cy - R - 10);
+      }
+
+      // ripples (operator sweep)
       for (const rp of ripples) {
-        ctx.strokeStyle = "#33507A"; ctx.globalAlpha = rp.life * 0.4; ctx.lineWidth = 1.2;
+        ctx.strokeStyle = C.res; ctx.globalAlpha = rp.life * 0.35; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2); ctx.stroke();
       }
 
-      // monitoring lens
+      // inspection lens: ids, actions and risk
       if (lens) {
-        const n = agents.filter(inLens).length;
-        const m = packets.filter((p) => inLens({ x: p.from.x + (p.to.x - p.from.x) * p.t, y: p.from.y + (p.to.y - p.from.y) * p.t })).length;
-        ctx.strokeStyle = "#0A1638"; ctx.lineWidth = 1; ctx.globalAlpha = 0.35 * ptr.a;
+        const near = agents.filter((a) => inLens(a.x, a.y))
+          .sort((p, q) => Math.hypot(p.x - ptr.sx, p.y - ptr.sy) - Math.hypot(q.x - ptr.sx, q.y - ptr.sy));
+        ctx.strokeStyle = C.res; ctx.lineWidth = 1; ctx.globalAlpha = 0.35 * ptr.a;
         ctx.setLineDash([3, 4]); ctx.lineDashOffset = 0;
-        ctx.beginPath(); ctx.arc(ptr.sx, ptr.sy, LENS_R, 0, Math.PI * 2); ctx.stroke();
-        ctx.setLineDash([]);
-        for (let q = 0; q < 4; q++) {                    // tick marks
-          const an = (q * Math.PI) / 2;
-          ctx.beginPath();
-          ctx.moveTo(ptr.sx + Math.cos(an) * (LENS_R - 6), ptr.sy + Math.sin(an) * (LENS_R - 6));
-          ctx.lineTo(ptr.sx + Math.cos(an) * (LENS_R + 6), ptr.sy + Math.sin(an) * (LENS_R + 6));
-          ctx.stroke();
+        ctx.beginPath(); ctx.arc(ptr.sx, ptr.sy, LENS_R, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        ctx.font = `10px ${MONO}`; ctx.textAlign = "left";
+        for (const a of near.slice(0, 5)) {
+          const col = a.state === "iso" ? C.ok : a.risk > 0.5 ? C.alert : a.risk > 0.25 ? C.warn : C.res;
+          ctx.globalAlpha = 0.85 * ptr.a; ctx.fillStyle = col;
+          const st = a.state === "iso" ? "isolated" : `risk ${a.risk.toFixed(2)}`;
+          ctx.fillText(`${tag(a)} · ${a.act} · ${st}`, a.x + 8, a.y - 7);
         }
-        ctx.font = MONO; ctx.textAlign = "left"; ctx.fillStyle = "#0A1638"; ctx.globalAlpha = 0.6 * ptr.a;
-        const lx = ptr.sx + LENS_R * 0.72, ly = ptr.sy + LENS_R * 0.72;
-        ctx.fillText(`monitor · ${n} agents`, lx, ly);
-        ctx.fillText(`${m} messages in flight`, lx, ly + 13);
+        ctx.globalAlpha = 0.6 * ptr.a; ctx.fillStyle = C.res;
+        ctx.fillText(`inspect · ${near.length} agents · click one to isolate it`, ptr.sx - LENS_R * 0.7, ptr.sy + LENS_R + 14);
       }
-      ctx.globalAlpha = 1; ctx.textAlign = "left";
+
+      // status line and event log
+      ctx.font = `10.5px ${MONO}`; ctx.textAlign = "left";
+      const open = inc && inc.phase === "alert" ? 1 : 0;
+      const live = 0.55 + 0.45 * Math.sin(t / 15);
+      ctx.globalAlpha = live; ctx.fillStyle = open ? C.alert : C.ok;
+      ctx.beginPath(); ctx.arc(22, h * 0.17, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.75; ctx.fillStyle = C.res;
+      const iso = agents.filter((a) => a.state === "iso").length;
+      ctx.fillText(
+        small()
+          ? `LIVE · ${agents.length} agents · ${open} alert`
+          : `LIVE · ${agents.length} agents · ${calls.length * 60} tool calls/min · ${open} open alert${open === 1 ? "" : "s"} · ${iso} isolated`,
+        32, h * 0.17
+      );
+      if (!small()) {
+        log.forEach((l, i) => {
+          ctx.globalAlpha = 0.35 + 0.6 * ((i + 1) / log.length);
+          ctx.fillStyle = l.col;
+          ctx.fillText(l.txt, 22, h * 0.8 - (log.length - 1 - i) * 15);
+        });
+      }
+      ctx.globalAlpha = 1;
     };
 
     const loop = () => { step(); draw(); raf = requestAnimationFrame(loop); };
 
     // The canvas sits under the hero text, so listen on the window and map into the canvas.
-    const onMove = (e: PointerEvent) => {
+    const local = (e: PointerEvent) => {
       const r = cv.getBoundingClientRect();
-      const x = e.clientX - r.left, y = e.clientY - r.top;
-      ptr.in = e.pointerType !== "touch" && x >= 0 && y >= 0 && x <= r.width && y <= r.height;
-      if (ptr.in) {
-        if (ptr.sx < -1000) { ptr.sx = x; ptr.sy = y; }
-        ptr.x = x; ptr.y = y;
-      }
+      return { x: e.clientX - r.left, y: e.clientY - r.top, inside: e.clientX >= r.left && e.clientY >= r.top && e.clientX <= r.right && e.clientY <= r.bottom };
+    };
+    const onMove = (e: PointerEvent) => {
+      const p = local(e);
+      ptr.in = e.pointerType !== "touch" && p.inside;
+      if (ptr.in) { if (ptr.sx < -1000) { ptr.sx = p.x; ptr.sy = p.y; } ptr.x = p.x; ptr.y = p.y; }
     };
     const onLeave = () => { ptr.in = false; };
     const onDown = (e: PointerEvent) => {
       if ((e.target as HTMLElement)?.closest?.("a,button,input,textarea,select,label")) return;
-      const r = cv.getBoundingClientRect();
-      const x = e.clientX - r.left, y = e.clientY - r.top;
-      if (x < 0 || y < 0 || x > r.width || y > r.height) return;
-      ripples.push({ x, y, r: 0, life: 1 });
+      const p = local(e);
+      if (!p.inside) return;
+      let best: Agent | null = null, bd = 26;
+      for (const a of agents) { const d = Math.hypot(a.x - p.x, a.y - p.y); if (d < bd && a.state !== "iso") { bd = d; best = a; } }
+      if (best) {
+        if (inc && inc.phase !== "contain" && inc.members.includes(best)) { contain(true); return; }
+        best.state = "iso"; best.release = t + 220;
+        say(`OPERATOR  isolated ${tag(best)} · tool access revoked`, C.ok);
+        return;
+      }
+      ripples.push({ x: p.x, y: p.y, r: 0, life: 1 });
+      if (inc && inc.phase === "brew") { say(`operator sweep · anomaly found early`, C.warn); raise(); }
+      else say(`operator sweep · ${agents.length} agents · ${inc ? "incident in progress" : "no anomalies"}`);
     };
 
     resize();
-    if (still) { for (let i = 0; i < 240; i++) step(); draw(); }
+    if (still) { for (let i = 0; i < 330; i++) step(); draw(); }
     else {
       loop();
       window.addEventListener("pointermove", onMove, { passive: true });
