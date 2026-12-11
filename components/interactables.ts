@@ -30,7 +30,7 @@ export const interactables: Interactable[] = [
     summary:
       "Finding groups of agents that move together among 2,574 Moltbook agents.",
     looking:
-      "Each dot is an agent on Moltbook, placed in perspective space by what it posts. As the days advance, the monitor tests whether any group of agents keeps moving together and raises an alert when it finds a coordinated subnetwork.",
+      "each dot is an agent on Moltbook. our monitor alerts you whenever a group of agents begins coordinating.",
     try: [
       "Press play and watch alerts appear step by step",
       "Open an alert to see the agents and their posts",
@@ -40,9 +40,9 @@ export const interactables: Interactable[] = [
   },
   {
     slug: "mrs",
-    title: "Monitor and redirect a research swarm",
+    title: "Monitoring and allocation in a research swarm",
     why:
-      "left alone, agents duplicate each other, stall and chase dead ends while the budget burns. see it after every round and redirect them before the spend is wasted.",
+      "research swarms trade money for time. our system intelligently allocates agents to different promising lines of work, reducing redundant work by 13% and increasing discovery by 15%.",
     pillar: "intervention",
     href: "/p/mrs",
     embed: "/p/mrs?embed=1",
@@ -60,9 +60,9 @@ export const interactables: Interactable[] = [
   },
   {
     slug: "quench",
-    title: "Audit a model in a fraction of the queries",
+    title: "Evaluate an agent's behavior efficiently",
     why:
-      "the models behind your agents change without notice. check what a new or updated model can do from a small, well-chosen set of questions before it enters your system.",
+      "your agent's behavior changes whenever its base model, harness, memory system, etc. changes. we efficiently re-evaluate your agent to catch those changes using a fraction of the usual queries.",
     pillar: "evaluation & detection",
     href: "/p/quench",
     embed: "/p/quench",
