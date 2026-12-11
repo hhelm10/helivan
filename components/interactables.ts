@@ -11,6 +11,7 @@ export interface Interactable {
   embed: string;
   domain: string; // shown in the frame's address bar
   summary: string; // one line, for cards
+  why: string; // the security / control reason it matters, shown under the title
   looking: string; // "what you're looking at"
   try: string[]; // things to try
   accent: string; // card glow
@@ -19,7 +20,9 @@ export interface Interactable {
 export const interactables: Interactable[] = [
   {
     slug: "decs",
-    title: "Detecting coordinated subnetworks",
+    title: "Detect coordinated subnetworks",
+    why:
+      "agents in shared environments will naturally start to coordinate and collude. detect these subnetworks in real time.",
     pillar: "monitoring",
     href: "/p/decs",
     embed: "/p/decs?embed=1",
@@ -37,7 +40,9 @@ export const interactables: Interactable[] = [
   },
   {
     slug: "mrs",
-    title: "Monitoring a research swarm",
+    title: "Monitor and redirect a research swarm",
+    why:
+      "left alone, agents duplicate each other, stall and chase dead ends while the budget burns. see it after every round and redirect them before the spend is wasted.",
     pillar: "intervention",
     href: "/p/mrs",
     embed: "/p/mrs?embed=1",
@@ -55,7 +60,9 @@ export const interactables: Interactable[] = [
   },
   {
     slug: "quench",
-    title: "Quench",
+    title: "Audit a model in a fraction of the queries",
+    why:
+      "the models behind your agents change without notice. check what a new or updated model can do from a small, well-chosen set of questions before it enters your system.",
     pillar: "evaluation & detection",
     href: "/p/quench",
     embed: "/p/quench",
@@ -69,7 +76,9 @@ export const interactables: Interactable[] = [
   },
   {
     slug: "fsi",
-    title: "The Fed Stance Index",
+    title: "Monitor a swarm of digital twins",
+    why:
+      "persona agents are only useful while they stay faithful to the people they stand in for. poll a twin of every FOMC member each meeting and watch each one's stance for drift.",
     pillar: "monitoring",
     href: "https://www.federalreserve.ai/",
     embed: "https://www.federalreserve.ai/",
@@ -90,16 +99,16 @@ export const pillars: { key: Pillar; title: string; text: string }[] = [
   {
     key: "monitoring",
     title: "monitoring",
-    text: "a live view of every agent in the system: what it is doing, which tools and data it touches, and who it is coordinating with. telemetry for agents, the way network monitoring works for hosts.",
+    text: "a live view of every agent in the system: what it is doing, which tools and data it touches, and who it is coordinating with.",
   },
   {
     key: "evaluation & detection",
     title: "evaluation & detection",
-    text: "catch compromised, colluding and drifting agents: coordinated subnetworks, prompt injection, unusual data access and exfiltration, flagged at a false-alarm rate you set. measure what a model can do with a fraction of the queries.",
+    text: "catch compromised, coordinating and/or drifting agents.",
   },
   {
     key: "intervention",
     title: "intervention",
-    text: "contain an incident while it unfolds: isolate or stop agents, revoke tool access, redirect work and budget, and confirm the swarm is back within policy.",
+    text: "contain an incident while it unfolds: isolate or stop agents, revoke tool access, redirect work and budget, and direct the swarm back within policy.",
   },
 ];

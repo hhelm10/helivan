@@ -187,6 +187,7 @@ export const NewLanding = () => {
                   <h2 className="font-grotesk text-3xl md:text-5xl font-semibold text-midnight leading-[1.05] tracking-tight">
                     {it.title}
                   </h2>
+                  <p className="mt-4 text-brand-muted text-base md:text-lg leading-relaxed max-w-md">{it.why}</p>
                 </div>
                 <div>
                   <div className="text-[11.5px] uppercase tracking-[0.12em] text-brand-muted font-medium mb-2">what you&rsquo;re looking at</div>
