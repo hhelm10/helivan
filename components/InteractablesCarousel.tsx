@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { interactables, type Interactable } from "./interactables";
 
-const VIRTUAL_W = 1280; // previews render the page at this width, then scale down
+const VIRTUAL_W = 1440; // previews render the page at this width, then scale down (same as the homepage frames)
 
 /* A non-interactive, scaled-down live render of a page that fills its box. */
 const Preview = ({ src, title, load }: { src: string; title: string; load: boolean }) => {

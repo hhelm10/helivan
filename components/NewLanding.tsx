@@ -109,8 +109,8 @@ export const NewLanding = () => {
       {/* Hero */}
       <section className="relative flex flex-col w-full min-h-[82vh] justify-center items-center px-4 py-20 md:py-28 overflow-hidden">
         <GridPattern />
-        <SwarmField className="absolute inset-0 w-full h-full opacity-70" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(244,247,252,0.92)_0%,rgba(244,247,252,0.6)_45%,rgba(244,247,252,0)_75%)] pointer-events-none" />
+        <SwarmField className="absolute inset-0 w-full h-full opacity-80" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(244,247,252,0.88)_0%,rgba(244,247,252,0.5)_40%,rgba(244,247,252,0)_75%)] pointer-events-none" />
 
         <div className="relative z-10 max-w-5xl mx-auto text-center">
           <FadeIn>

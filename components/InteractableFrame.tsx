@@ -1,24 +1,29 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-/* A live interactable inside a browser-style frame. The iframe only loads once the
-   frame is near the viewport, so the homepage stays light until people scroll. */
+/* A live interactable inside a browser-style frame.
+   The page renders in a desktop-sized window (VW x VH) and is scaled down so the whole
+   dashboard fits the frame; the demos size their dashboards to the window they get.
+   On narrow screens the window is narrower and taller, so the demo uses its mobile layout.
+   The iframe only loads once the frame is near the viewport. */
+const VW = 1440, VH = 900;
+
 export const InteractableFrame = ({
   src,
   href,
   domain,
   title,
-  height = "min(720px, 78vh)",
 }: {
   src: string;
   href: string;
   domain: string;
   title: string;
-  height?: string;
 }) => {
   const ref = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [fit, setFit] = useState({ vw: VW, vh: VH, s: 0.75, boxH: VH * 0.75 });
   const external = href.startsWith("http");
 
   useEffect(() => {
@@ -30,6 +35,27 @@ export const InteractableFrame = ({
     );
     io.observe(el);
     return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => {
+      const W = el.clientWidth;
+      if (!W) return;
+      const narrow = W < 720;
+      const vw = narrow ? Math.round(W / 0.5) : VW;
+      const vh = narrow ? Math.round(vw * 1.25) : VH;
+      // fit the width, but never taller than most of the screen
+      const maxH = Math.max(320, window.innerHeight * 0.82);
+      const s = Math.min(W / vw, maxH / vh);
+      setFit({ vw, vh, s, boxH: Math.round(vh * s) });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    window.addEventListener("resize", measure);
+    return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
   }, []);
 
   return (
@@ -55,7 +81,7 @@ export const InteractableFrame = ({
           open full page ↗
         </a>
       </div>
-      <div className="relative bg-mist" style={{ height }}>
+      <div ref={box} className="relative bg-mist overflow-hidden" style={{ height: fit.boxH }}>
         {!loaded && (
           <div className="absolute inset-0 grid place-items-center">
             <span className="font-mono text-[12px] text-brand-muted animate-pulse">loading {domain}…</span>
@@ -67,7 +93,13 @@ export const InteractableFrame = ({
             title={title}
             loading="lazy"
             onLoad={() => setLoaded(true)}
-            className={`absolute inset-0 w-full h-full border-0 transition-opacity duration-500 ${loaded ? "opacity-100" : "opacity-0"}`}
+            className={`absolute top-0 border-0 origin-top-left transition-opacity duration-500 ${loaded ? "opacity-100" : "opacity-0"}`}
+            style={{
+              width: fit.vw,
+              height: fit.vh,
+              left: `calc(50% - ${(fit.vw * fit.s) / 2}px)`,
+              transform: `scale(${fit.s})`,
+            }}
           />
         )}
       </div>
