@@ -27,6 +27,12 @@ const nextConfig = {
                 destination: '/p/decs',
                 permanent: true,
             },
+            // The Fed Stance Index lives on its own domain
+            {
+                source: '/p/pbi',
+                destination: 'https://www.federalreserve.ai/',
+                permanent: false,
+            },
             // Projects moved from /projects/* to /p/*
             {
                 source: '/projects/:path*',
