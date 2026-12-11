@@ -62,7 +62,6 @@ export default function Header() {
         </Link>
         <nav className="ml-auto flex items-center gap-5 text-[13.5px] font-medium">
           <NavLink href="/research" label="research" />
-          <NavLink href="/interactables" label="interactables" />
         </nav>
       </div>
     </header>

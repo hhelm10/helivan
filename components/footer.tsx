@@ -11,9 +11,6 @@ export const Footer = () => {
           <Link href="/research" className="hover:text-midnight transition-colors">
             research
           </Link>
-          <Link href="/interactables" className="hover:text-midnight transition-colors">
-            interactables
-          </Link>
           <a href="mailto:info@helivan.io" className="hover:text-midnight transition-colors">
             info@helivan.io
           </a>
