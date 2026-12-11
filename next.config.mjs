@@ -45,6 +45,15 @@ const nextConfig = {
     // and are served at /p/<name>
     async rewrites() {
         return [
+            // Quench runs on Railway with basePath /p/quench; proxy it here.
+            {
+                source: '/p/quench',
+                destination: 'https://quench.helivan.io/p/quench',
+            },
+            {
+                source: '/p/quench/:path*',
+                destination: 'https://quench.helivan.io/p/quench/:path*',
+            },
             {
                 source: '/p/:name',
                 destination: '/p/:name/index.html',
