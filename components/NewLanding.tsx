@@ -115,7 +115,7 @@ export const NewLanding = () => {
         <div className="relative z-10 max-w-5xl mx-auto text-center">
           <FadeIn delay={100}>
             <h1 className="font-grotesk text-midnight text-5xl md:text-7xl lg:text-8xl text-center font-semibold max-w-4xl mx-auto leading-[1.05] tracking-tight">
-              swarm control<span className="text-drift-amber">.</span>
+              swarm control
             </h1>
           </FadeIn>
 
