@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Footer } from "./footer";
 import Header from "./header";
 import Link from "next/link";
+import { interactables, pillars } from "./interactables";
+import { InteractableFrame } from "./InteractableFrame";
+import { SwarmField } from "./SwarmField";
 
 // FadeIn component to wrap around elements we want to animate
 export const FadeIn = ({
@@ -92,57 +95,10 @@ const GridPattern = () => (
   />
 );
 
-// Feature card component
-const FeatureCard = ({
-  icon,
-  title,
-  description,
-  delay = 0,
-  status,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-  delay?: number;
-  status?: "live" | "beta" | "coming-soon";
-}) => {
-  const statusColors = {
-    live: "bg-pass-green",
-    beta: "bg-drift-amber",
-    "coming-soon": "bg-brand-muted",
-  };
-
-  const statusText = {
-    live: "live",
-    beta: "beta",
-    "coming-soon": "coming soon",
-  };
-
-  return (
-    <FadeIn delay={delay}>
-      <div className="group relative h-full p-6 bg-white border border-hairline rounded-2xl hover:border-steel/40 hover:shadow-xl hover:shadow-steel/5 transition-all duration-300">
-        <div className="relative flex flex-col h-full">
-          <div className="flex items-start justify-between mb-4">
-            <div className="w-12 h-12 flex items-center justify-center bg-midnight rounded-xl text-white group-hover:scale-110 transition-transform duration-300">
-              {icon}
-            </div>
-            {status && (
-              <div className="flex items-center gap-2">
-                <span
-                  className={`w-2 h-2 rounded-full ${statusColors[status]} ${status === "live" ? "animate-pulse" : ""}`}
-                />
-                <span className="text-xs text-brand-muted font-medium tracking-wider">
-                  {statusText[status]}
-                </span>
-              </div>
-            )}
-          </div>
-          <h3 className="font-grotesk text-lg font-semibold text-midnight mb-2">{title}</h3>
-          <p className="text-brand-muted text-sm leading-relaxed flex-grow">{description}</p>
-        </div>
-      </div>
-    </FadeIn>
-  );
+const pillarDot: Record<string, string> = {
+  monitoring: "#2a78d6",
+  evaluation: "#eda100",
+  intervention: "#1baf7a",
 };
 
 export const NewLanding = () => {
@@ -150,151 +106,126 @@ export const NewLanding = () => {
     <div className="flex w-full min-h-screen bg-mist flex-col [overflow-x:clip]">
       <Header />
 
-      {/* Hero Section */}
-      <section className="relative flex flex-col w-full min-h-[85vh] justify-center items-center px-4 py-20 md:py-32">
-        {/* Background decorations */}
+      {/* Hero */}
+      <section className="relative flex flex-col w-full min-h-[82vh] justify-center items-center px-4 py-20 md:py-28 overflow-hidden">
         <GridPattern />
-        <FloatingOrb
-          className="top-20 -left-40"
-          size="600px"
-          color="rgba(51, 80, 122, 0.06)"
-          delay={0}
-        />
-        <FloatingOrb
-          className="top-40 -right-40"
-          size="500px"
-          color="rgba(38, 60, 92, 0.05)"
-          delay={1000}
-        />
-        <FloatingOrb
-          className="bottom-20 left-1/4"
-          size="400px"
-          color="rgba(51, 80, 122, 0.04)"
-          delay={2000}
-        />
+        <SwarmField className="absolute inset-0 w-full h-full opacity-70" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(244,247,252,0.92)_0%,rgba(244,247,252,0.6)_45%,rgba(244,247,252,0)_75%)] pointer-events-none" />
 
         <div className="relative z-10 max-w-5xl mx-auto text-center">
           <FadeIn>
-            <div className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-hairline rounded-full text-sm text-brand-muted mb-8">
+            <div className="inline-flex items-center gap-2 px-4 py-2 bg-white/90 border border-hairline rounded-full text-sm text-brand-muted mb-8">
               <span className="w-2 h-2 bg-drift-amber rounded-full" />
-              AgentWatch and Quench now in beta
+              swarm interpretability
             </div>
           </FadeIn>
 
           <FadeIn delay={100}>
-            <h1 className="font-grotesk text-midnight text-4xl md:text-6xl lg:text-7xl text-center font-semibold max-w-4xl mx-auto leading-[1.1] tracking-tight">
-              agent monitoring and model evaluations at scale<span className="text-drift-amber">.</span>
+            <h1 className="font-grotesk text-midnight text-4xl md:text-6xl lg:text-7xl text-center font-semibold max-w-4xl mx-auto leading-[1.05] tracking-tight">
+              see what a swarm of agents is doing<span className="text-drift-amber">.</span>
             </h1>
           </FadeIn>
 
           <FadeIn delay={200}>
             <p className="text-brand-muted text-lg md:text-xl lg:text-2xl text-center mt-8 max-w-2xl mx-auto leading-relaxed">
-              we build monitoring and evaluation tools for the next generation of AI systems. from research to production.
+              we build interpretable tools for monitoring, evaluating and intervening in systems of many AI agents.
             </p>
           </FadeIn>
 
           <FadeIn delay={300}>
             <div className="flex flex-col sm:flex-row gap-4 justify-center mt-10">
               <Link
-                href="/apps"
+                href="/interactables"
                 className="group inline-flex items-center justify-center gap-2 px-[18px] py-[11px] bg-midnight text-white text-sm font-semibold rounded-[10px] hover:bg-steel-deep transition-colors duration-200"
               >
-                explore apps
-                <svg
-                  className="w-4 h-4 group-hover:translate-x-1 transition-transform"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 5l7 7-7 7"
-                  />
+                explore interactables
+                <svg className="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                 </svg>
               </Link>
               <Link
                 href="/research"
-                className="inline-flex items-center justify-center gap-2 px-[18px] py-[11px] border border-steel-tint text-steel text-sm font-semibold rounded-[10px] hover:border-steel transition-colors duration-200"
+                className="inline-flex items-center justify-center gap-2 px-[18px] py-[11px] bg-white/80 border border-steel-tint text-steel text-sm font-semibold rounded-[10px] hover:border-steel transition-colors duration-200"
               >
-                view research
+                read the research
               </Link>
             </div>
           </FadeIn>
         </div>
-
       </section>
 
-      {/* Features Section */}
-      <section className="relative py-12 px-4 bg-white">
-        <div className="max-w-6xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
-            <FeatureCard
-              icon={
-                <svg
-                  className="w-6 h-6"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                  />
-                </svg>
-              }
-              title="agent monitoring"
-              description="real-time observability for multi-agent systems. detect behavioral change and emergent behaviors."
-              status="beta"
-              delay={100}
-            />
-            <FeatureCard
-              icon={
-                <svg
-                  className="w-6 h-6"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <circle cx="12" cy="12" r="10" strokeWidth={2} />
-                  <circle cx="12" cy="12" r="6" strokeWidth={2} />
-                  <circle cx="12" cy="12" r="2" strokeWidth={2} />
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 2v4m0 12v4"
-                  />
-                </svg>
-              }
-              title="system evaluation"
-              description="efficient evaluation frameworks for AI systems. easily integrated into existing evaluation flows."
-              status="beta"
-              delay={200}
-            />
-            <FeatureCard
-              icon={
-                <svg
-                  className="w-6 h-6"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
-                  />
-                </svg>
-              }
-              title="research"
-              description="public technical reports and published papers on monitoring and evaluating models, agents, and multi-agent systems."
-              delay={300}
-            />
+      {/* Pillars */}
+      <section className="relative px-4 md:px-8 py-14 bg-white border-y border-hairline">
+        <div className="max-w-6xl mx-auto grid md:grid-cols-3 gap-8 md:gap-12">
+          {pillars.map((p, i) => (
+            <FadeIn key={p.key} delay={100 * i}>
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="font-mono text-[12px] text-brand-muted">0{i + 1}</span>
+                  <span className="h-px flex-1 bg-hairline" />
+                  <span className="w-2 h-2 rounded-full" style={{ background: pillarDot[p.key] }} />
+                </div>
+                <h2 className="font-grotesk text-2xl font-semibold text-midnight">{p.title}</h2>
+                <p className="text-brand-muted leading-relaxed">{p.text}</p>
+              </div>
+            </FadeIn>
+          ))}
+        </div>
+      </section>
+
+      {/* Interactables, live */}
+      {interactables.map((it, i) => (
+        <section key={it.slug} className="relative px-4 md:px-8 py-16 md:py-24">
+          <div className="max-w-6xl mx-auto">
+            <FadeIn>
+              <div className="grid md:grid-cols-[1fr_1.15fr] gap-6 md:gap-14 mb-8 md:mb-10 items-end">
+                <div>
+                  <div className="flex items-center gap-3 mb-4">
+                    <span className="font-mono text-[12px] text-brand-muted">{String(i + 1).padStart(2, "0")}</span>
+                    <span className="inline-flex items-center gap-2 rounded-full bg-white border border-hairline px-3 py-1 text-[11.5px] font-medium uppercase tracking-[0.12em] text-brand-muted">
+                      <i className="w-1.5 h-1.5 rounded-full" style={{ background: pillarDot[it.pillar] }} />
+                      {it.pillar}
+                    </span>
+                  </div>
+                  <h2 className="font-grotesk text-3xl md:text-5xl font-semibold text-midnight leading-[1.05] tracking-tight">
+                    {it.title}
+                  </h2>
+                </div>
+                <div>
+                  <div className="text-[11.5px] uppercase tracking-[0.12em] text-brand-muted font-medium mb-2">what you&rsquo;re looking at</div>
+                  <p className="text-midnight/90 text-base md:text-lg leading-relaxed">{it.looking}</p>
+                  {it.try.length > 0 && (
+                    <p className="mt-3 text-sm text-brand-muted">
+                      <span className="font-medium text-steel">try: </span>
+                      {it.try.join(" · ")}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </FadeIn>
+            <FadeIn delay={100}>
+              <InteractableFrame src={it.embed} href={it.href} domain={it.domain} title={it.title} />
+            </FadeIn>
+          </div>
+        </section>
+      ))}
+
+      {/* Closing */}
+      <section className="relative px-4 md:px-8 py-20 bg-white border-t border-hairline">
+        <div className="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center gap-8 justify-between">
+          <div>
+            <h2 className="font-grotesk text-3xl md:text-4xl font-semibold text-midnight tracking-tight">the science behind it</h2>
+            <p className="text-brand-muted text-lg mt-3 max-w-xl leading-relaxed">
+              the interactables come out of our research on perspective spaces and on monitoring and evaluating models, agents and multi-agent systems.
+            </p>
+          </div>
+          <div className="flex gap-3">
+            <Link href="/research" className="inline-flex items-center gap-2 px-[18px] py-[11px] bg-midnight text-white text-sm font-semibold rounded-[10px] hover:bg-steel-deep transition-colors">
+              read the research →
+            </Link>
+            <Link href="/interactables" className="inline-flex items-center gap-2 px-[18px] py-[11px] border border-steel-tint text-steel text-sm font-semibold rounded-[10px] hover:border-steel transition-colors">
+              all interactables
+            </Link>
           </div>
         </div>
       </section>

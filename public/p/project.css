@@ -50,3 +50,8 @@ header { display: grid; gap: 12px; }
 .caption { font-size: 13px; color: var(--ink-mute); max-width: 72ch; }
 .note { font-family: var(--font-data); font-size: 11.5px; color: var(--ink-mute); }
 footer { font-size: 13px; color: var(--ink-mute); display: grid; gap: 8px; }
+
+/* ?embed (set by a script in each page's head): the page runs inside a frame on the main site,
+   which shows its own title and description, so the page's header and how-to text are hidden. */
+html.embed body { padding-block: 16px 24px; }
+html.embed header, html.embed .wrap > .sec-head:first-of-type, html.embed footer { display: none; }

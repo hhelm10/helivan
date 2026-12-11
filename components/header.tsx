@@ -52,7 +52,7 @@ const Mark = () => (
 export default function Header() {
   return (
     <header className="sticky top-0 z-50 w-full bg-mist/90 backdrop-blur border-b border-hairline/60">
-      <div className="max-w-[920px] mx-auto flex items-center gap-6 px-6 py-[18px]">
+      <div className="max-w-6xl mx-auto flex items-center gap-6 px-6 py-[18px]">
         <Link
           href="/"
           className="flex items-center gap-2.5 font-grotesk font-bold text-[15px] tracking-[0.075em] text-midnight"
@@ -61,9 +61,8 @@ export default function Header() {
           HELIVAN
         </Link>
         <nav className="ml-auto flex items-center gap-5 text-[13.5px] font-medium">
-          <NavLink href="/thesis" label="thesis" />
           <NavLink href="/research" label="research" />
-          <NavLink href="/apps" label="apps" />
+          <NavLink href="/interactables" label="interactables" />
         </nav>
       </div>
     </header>

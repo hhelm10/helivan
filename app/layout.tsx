@@ -23,25 +23,25 @@ const plexMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL("https://helivan.io"),
   title: {
-    default: "helivan — agent monitoring & model evals",
+    default: "helivan — swarm interpretability",
     template: "%s · helivan",
   },
   description:
-    "monitoring and evaluation tools for the next generation of AI systems. from research to production.",
+    "interpretable tools for monitoring, evaluating and intervening in systems of many AI agents.",
   icons: {
     icon: "/favicon.ico",
     shortcut: "/favicon.ico",
     apple: "/apple-touch-icon.png",
   },
   openGraph: {
-    title: "helivan — agent monitoring & model evals",
+    title: "helivan — swarm interpretability",
     description:
-      "monitoring and evaluation tools for the next generation of AI systems. from research to production.",
+      "interpretable tools for monitoring, evaluating and intervening in systems of many AI agents.",
     images: [{ url: "/og-image.png", width: 1200, height: 630 }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "helivan — agent monitoring & model evals",
+    title: "helivan — swarm interpretability",
     images: ["/og-image.png"],
   },
 };
