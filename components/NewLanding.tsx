@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Footer } from "./footer";
 import Header from "./header";
 import Link from "next/link";
-import { interactables, pillars } from "./interactables";
-import { InteractableFrame } from "./InteractableFrame";
+import { pillars } from "./interactables";
+import { InteractablesCarousel } from "./InteractablesCarousel";
 import { SwarmField } from "./SwarmField";
 
 // FadeIn component to wrap around elements we want to animate
@@ -138,9 +138,12 @@ export const NewLanding = () => {
               </a>
               <Link
                 href="/research"
-                className="inline-flex items-center justify-center gap-2 px-[18px] py-[11px] bg-white/80 border border-steel-tint text-steel text-sm font-semibold rounded-[10px] hover:border-steel transition-colors duration-200"
+                className="group inline-flex items-center justify-center gap-2 px-[18px] py-[11px] bg-white/80 border border-steel-tint text-steel text-sm font-semibold rounded-[10px] hover:border-steel transition-colors duration-200"
               >
                 read the research
+                <svg className="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
               </Link>
             </div>
             <p className="hidden md:block mt-8 font-mono text-[11.5px] text-brand-muted">
@@ -170,43 +173,12 @@ export const NewLanding = () => {
       </section>
 
       {/* Interactables, live */}
-      <div id="interactables" className="scroll-mt-20" />
-      {interactables.map((it, i) => (
-        <section key={it.slug} className="relative px-4 md:px-8 py-16 md:py-24">
-          <div className="max-w-6xl mx-auto">
-            <FadeIn>
-              <div className="grid md:grid-cols-[1fr_1.15fr] gap-6 md:gap-14 mb-8 md:mb-10 items-end">
-                <div>
-                  <div className="flex items-center gap-3 mb-4">
-                    <span className="font-mono text-[12px] text-brand-muted">{String(i + 1).padStart(2, "0")}</span>
-                    <span className="inline-flex items-center gap-2 rounded-full bg-white border border-hairline px-3 py-1 text-[11.5px] font-medium uppercase tracking-[0.12em] text-brand-muted">
-                      <i className="w-1.5 h-1.5 rounded-full" style={{ background: pillarDot[it.pillar] }} />
-                      {it.pillar}
-                    </span>
-                  </div>
-                  <h2 className="font-grotesk text-3xl md:text-5xl font-semibold text-midnight leading-[1.05] tracking-tight">
-                    {it.title}
-                  </h2>
-                  <p className="mt-4 text-brand-muted text-base md:text-lg leading-relaxed max-w-md">{it.why}</p>
-                </div>
-                <div>
-                  <div className="text-[11.5px] uppercase tracking-[0.12em] text-brand-muted font-medium mb-2">what you&rsquo;re looking at</div>
-                  <p className="text-midnight/90 text-base md:text-lg leading-relaxed">{it.looking}</p>
-                  {it.try.length > 0 && (
-                    <p className="mt-3 text-sm text-brand-muted">
-                      <span className="font-medium text-steel">try: </span>
-                      {it.try.join(" · ")}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </FadeIn>
-            <FadeIn delay={100}>
-              <InteractableFrame src={it.embed} href={it.href} domain={it.domain} title={it.title} />
-            </FadeIn>
-          </div>
-        </section>
-      ))}
+      <section id="interactables" className="relative py-16 md:py-24 scroll-mt-16">
+        <div className="max-w-6xl mx-auto px-4 md:px-8 mb-6">
+          <h2 className="font-grotesk text-3xl md:text-4xl font-semibold text-midnight tracking-tight">interactables</h2>
+        </div>
+        <InteractablesCarousel />
+      </section>
 
       {/* Closing */}
       <section className="relative px-4 md:px-8 py-20 bg-white border-t border-hairline">

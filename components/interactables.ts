@@ -6,6 +6,7 @@ export type Pillar = "monitoring" | "evaluation & detection" | "intervention";
 export interface Interactable {
   slug: string;
   title: string;
+  tab: string; // short name for the carousel tabs
   pillar: Pillar;
   href: string;
   embed: string;
@@ -21,6 +22,7 @@ export const interactables: Interactable[] = [
   {
     slug: "decs",
     title: "Detect coordinated subnetworks",
+    tab: "coordinated subnetworks",
     why:
       "agents in shared environments will naturally start to coordinate and collude. detect these subnetworks in real time.",
     pillar: "monitoring",
@@ -41,6 +43,7 @@ export const interactables: Interactable[] = [
   {
     slug: "mrs",
     title: "Monitoring and allocation in a research swarm",
+    tab: "research swarm",
     why:
       "research swarms trade money for time. our system intelligently allocates agents to different promising lines of work, reducing redundant work by 13% and increasing discovery by 15%.",
     pillar: "intervention",
@@ -61,8 +64,9 @@ export const interactables: Interactable[] = [
   {
     slug: "quench",
     title: "Evaluate an agent's behavior efficiently",
+    tab: "agent evaluation",
     why:
-      "your agent's behavior changes whenever its base model, harness, memory system, etc. changes. we efficiently re-evaluate your agent to catch those changes using a fraction of the usual queries.",
+      "your agent's behavior changes whenever its base model, harness, memory system, etc. changes. we efficiently re-evaluate your agent to see exactly what changed.",
     pillar: "evaluation & detection",
     href: "/p/quench",
     embed: "/p/quench",
@@ -77,8 +81,9 @@ export const interactables: Interactable[] = [
   {
     slug: "fsi",
     title: "Monitor a swarm of digital twins",
+    tab: "digital twins",
     why:
-      "persona agents are only useful while they stay faithful to the people they stand in for. poll a twin of every FOMC member each meeting and watch each one's stance for drift.",
+      "a swarm of digital twins can anticipate how a committee will decide. we poll a twin of every FOMC member each meeting and track where the committee is heading.",
     pillar: "monitoring",
     href: "https://www.federalreserve.ai/",
     embed: "https://www.federalreserve.ai/",
