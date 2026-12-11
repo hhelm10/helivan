@@ -1,4 +1,4 @@
-// The interactables shown on the homepage and the /interactables carousel.
+// The interactables shown on the homepage.
 // `embed` is what loads inside the site's frames; `href` opens the full page.
 
 export type Pillar = "monitoring" | "evaluation & detection" | "intervention";

@@ -116,7 +116,7 @@ export const NewLanding = () => {
           <FadeIn>
             <div className="inline-flex items-center gap-2 px-4 py-2 bg-white/90 border border-hairline rounded-full text-sm text-brand-muted mb-8">
               <span className="w-2 h-2 bg-drift-amber rounded-full" />
-              swarm interpretability
+              swarm control
             </div>
           </FadeIn>
 
@@ -134,15 +134,15 @@ export const NewLanding = () => {
 
           <FadeIn delay={300}>
             <div className="flex flex-col sm:flex-row gap-4 justify-center mt-10">
-              <Link
-                href="/interactables"
+              <a
+                href="#interactables"
                 className="group inline-flex items-center justify-center gap-2 px-[18px] py-[11px] bg-midnight text-white text-sm font-semibold rounded-[10px] hover:bg-steel-deep transition-colors duration-200"
               >
                 explore interactables
                 <svg className="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                 </svg>
-              </Link>
+              </a>
               <Link
                 href="/research"
                 className="inline-flex items-center justify-center gap-2 px-[18px] py-[11px] bg-white/80 border border-steel-tint text-steel text-sm font-semibold rounded-[10px] hover:border-steel transition-colors duration-200"
@@ -174,6 +174,7 @@ export const NewLanding = () => {
       </section>
 
       {/* Interactables, live */}
+      <div id="interactables" className="scroll-mt-20" />
       {interactables.map((it, i) => (
         <section key={it.slug} className="relative px-4 md:px-8 py-16 md:py-24">
           <div className="max-w-6xl mx-auto">
@@ -222,9 +223,6 @@ export const NewLanding = () => {
           <div className="flex gap-3">
             <Link href="/research" className="inline-flex items-center gap-2 px-[18px] py-[11px] bg-midnight text-white text-sm font-semibold rounded-[10px] hover:bg-steel-deep transition-colors">
               read the research →
-            </Link>
-            <Link href="/interactables" className="inline-flex items-center gap-2 px-[18px] py-[11px] border border-steel-tint text-steel text-sm font-semibold rounded-[10px] hover:border-steel transition-colors">
-              all interactables
             </Link>
           </div>
         </div>

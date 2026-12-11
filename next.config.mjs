@@ -19,8 +19,13 @@ const nextConfig = {
             },
             {
                 source: '/apps',
-                destination: '/interactables',
+                destination: '/#interactables',
                 permanent: true,
+            },
+            {
+                source: '/interactables',
+                destination: '/#interactables',
+                permanent: false,
             },
             {
                 source: '/p/demas',
