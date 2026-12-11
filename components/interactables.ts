@@ -104,7 +104,7 @@ export const pillars: { key: Pillar; title: string; text: string }[] = [
   {
     key: "monitoring",
     title: "monitoring",
-    text: "a live view of every agent in the system: what it is doing, which tools and data it touches, and who it is coordinating with.",
+    text: "view of every agent in the system: what it is doing, which tools and data it touches, and who it is coordinating with.",
   },
   {
     key: "evaluation & detection",
