@@ -44,24 +44,24 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
     let w = 0, h = 0, raf = 0, t = 0;
     let res: Res[] = [], ext: Res = { name: EXT, x: 0, y: 0, hit: 0, deny: 0 };
     let agents: Agent[] = [], packets: Packet[] = [], ripples: Ripple[] = [];
-    let inc: Incident | null = null, nextAt = 90, calls: number[] = [];
+    let inc: Incident | null = null, nextAt = 90;
     let log: Line[] = [];
     const ptr = { x: -1e4, y: -1e4, sx: -1e4, sy: -1e4, in: false, a: 0 };
 
     const clock = () => new Date().toTimeString().slice(0, 8);
-    const say = (txt: string, col = C.mute) => { log.push({ txt: `${clock()}  ${txt}`, col }); if (log.length > 7) log.shift(); };
+    const say = (txt: string, col = C.mute) => { log.push({ txt: `${clock()}  ${txt}`, col }); if (log.length > 4) log.shift(); };
     const tag = (a: Agent) => `agent-${a.id}`;
     const small = () => w < 700;
 
     const seed = () => {
-      const names = small() ? ["repo", "db", "secrets", "email", "api", "shell"] : ["repo", "db", "secrets", "email", "payments", "api", "docs", "shell"];
+      const names = small() ? ["repo", "secrets", "api", "shell"] : ["repo", "db", "secrets", "email", "api", "shell"];
       const half = Math.ceil(names.length / 2);
       res = names.map((name, i) => {
         const top = i < half, k = top ? i : i - half, m = top ? half : names.length - half;
         return { name, x: w * ((k + 0.5) / m) * 0.86 + w * 0.05, y: top ? h * 0.1 : h * 0.9, hit: 0, deny: 0 };
       });
       ext = { name: EXT, x: w - 26, y: h * 0.5, hit: 0, deny: 0 };
-      const n = Math.round(Math.min(90, Math.max(30, (w * h) / 14000)));
+      const n = Math.round(Math.min(36, Math.max(16, (w * h) / 30000)));
       const ids = new Set<number>();
       agents = Array.from({ length: n }, () => {
         let id = 100 + Math.floor(Math.random() * 900);
@@ -91,8 +91,7 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
     const resByName = (n: string) => res.find((r) => r.name === n) || res[0];
     const call = (a: Agent, to: Res, col = C.agent) => {
       a.act = to === ext ? `upload → ${EXT}` : `${VERB[to.name] || "call"} ${to.name}`;
-      calls.push(t);
-      if (packets.length < 90) packets.push({ a, to, t: 0, v: 0.014 + Math.random() * 0.01, col, block: a.state === "iso" });
+      if (packets.length < 90) packets.push({ a, to, t: 0, v: 0.009 + Math.random() * 0.006, col, block: a.state === "iso" });
     };
 
     // the middle of the hero sits under the headline's fade, so incidents stay out of it
@@ -144,17 +143,17 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
         const age = t - inc.t0;
         if (inc.kind === "collusion" && inc.phase !== "contain") {   // the group converges and moves as one
           inc.ga += (Math.random() - 0.5) * 0.08;
-          inc.gx += Math.cos(inc.ga) * 0.35; inc.gy += Math.sin(inc.ga) * 0.35;
+          inc.gx += Math.cos(inc.ga) * 0.25; inc.gy += Math.sin(inc.ga) * 0.25;
           if (inc.gx < w * 0.12 || inc.gx > w * 0.8) inc.ga = Math.PI - inc.ga;
           if (inc.gy < h * 0.25 || inc.gy > h * 0.75) inc.ga = -inc.ga;
           if (centre(inc.gx, inc.gy)) inc.ga = Math.atan2(inc.gy - h / 2, inc.gx - w / 2);
         }
-        if (inc.phase === "brew" && age > 170) raise();
-        else if (inc.phase === "alert" && age > 120) contain();
+        if (inc.phase === "brew" && age > 200) raise();
+        else if (inc.phase === "alert" && age > 150) contain();
         else if (inc.phase === "contain" && age > 200) {
           inc.members.forEach((m) => { m.state = "ok"; m.risk = Math.random() * 0.1; });
           say("resolved · swarm within policy", C.ok);
-          inc = null; nextAt = t + 160 + Math.random() * 120;
+          inc = null; nextAt = t + 360 + Math.random() * 240;
         }
       }
 
@@ -167,7 +166,7 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
         } else {
           a.vx += (Math.random() - 0.5) * 0.05; a.vy += (Math.random() - 0.5) * 0.05;
           const sp = Math.hypot(a.vx, a.vy);
-          if (sp > 0.45) { a.vx *= 0.45 / sp; a.vy *= 0.45 / sp; }
+          if (sp > 0.3) { a.vx *= 0.3 / sp; a.vy *= 0.3 / sp; }
         }
         for (const rp of ripples) {
           const dx = a.x - rp.x, dy = a.y - rp.y, d = Math.hypot(dx, dy);
@@ -185,10 +184,10 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
 
         // tool calls
         if (inInc && a.state !== "iso") {
-          if (inc!.kind === "collusion" && Math.random() < 0.03) call(a, resByName("secrets"), C.warn);
-          if (inc!.kind === "injection" && Math.random() < 0.05) call(a, ext, C.alert);
-          if (inc!.kind === "escalation" && Math.random() < 0.045) call(a, resByName(Math.random() < 0.6 ? "shell" : "secrets"), C.warn);
-        } else if (Math.random() < (a.state === "iso" ? 0.006 : 0.0045)) {
+          if (inc!.kind === "collusion" && Math.random() < 0.012) call(a, resByName("secrets"), C.warn);
+          if (inc!.kind === "injection" && Math.random() < 0.025) call(a, ext, C.alert);
+          if (inc!.kind === "escalation" && Math.random() < 0.02) call(a, resByName(Math.random() < 0.6 ? "shell" : "secrets"), C.warn);
+        } else if (Math.random() < (a.state === "iso" ? 0.006 : 0.0018)) {
           call(a, a.state === "iso" && inInc && inc!.kind === "injection" ? ext : a.fav[Math.floor(Math.random() * 2)]);
         }
       }
@@ -202,12 +201,7 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
         else if (p.t >= 1) p.to.hit = t;
       }
       packets = packets.filter((p) => p.t < 1);
-      while (calls.length && calls[0] < t - 60) calls.shift();
 
-      if (t % 75 === 0 && Math.random() < 0.7) {                   // routine traffic in the log
-        const a = agents[Math.floor(Math.random() * agents.length)];
-        if (a.state === "ok" && a.act !== "idle") say(`${tag(a)}  ${a.act}  allow`);
-      }
     };
 
     const inLens = (x: number, y: number) => Math.hypot(x - ptr.sx, y - ptr.sy) < LENS_R;
@@ -231,14 +225,14 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
       for (const r of [...res, ext]) {
         const isExt = r === ext, hot = t - r.hit < 14, denied = t - r.deny < 30;
         const col = isExt ? C.alert : C.res;
-        ctx.globalAlpha = hot ? 0.9 : 0.55; ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.fillStyle = "#ffffff";
+        ctx.globalAlpha = hot ? 0.6 : 0.3; ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.fillStyle = "#ffffff";
         const s = isExt ? 7 : 8;
         ctx.beginPath();
         if (isExt) { ctx.moveTo(r.x, r.y - s); ctx.lineTo(r.x + s, r.y); ctx.lineTo(r.x, r.y + s); ctx.lineTo(r.x - s, r.y); ctx.closePath(); }
         else ctx.rect(r.x - s, r.y - s, s * 2, s * 2);
         ctx.fill(); ctx.stroke();
         if (hot) { ctx.globalAlpha = 0.18; ctx.fillStyle = col; ctx.fill(); }
-        ctx.font = `10.5px ${MONO}`; ctx.fillStyle = col; ctx.globalAlpha = isExt ? 0.75 : 0.6;
+        ctx.font = `10.5px ${MONO}`; ctx.fillStyle = col; ctx.globalAlpha = isExt ? 0.5 : 0.38;
         ctx.textAlign = isExt ? "right" : "center";
         if (isExt) ctx.fillText(`${EXT} · external`, r.x - 14, r.y);
         else ctx.fillText(r.name, r.x, r.y < h / 2 ? r.y + 18 : r.y - 18);
@@ -252,9 +246,9 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
       for (const p of packets) {
         const x = p.a.x + (p.to.x - p.a.x) * p.t, y = p.a.y + (p.to.y - p.a.y) * p.t;
         ctx.strokeStyle = p.col; ctx.lineWidth = 1;
-        ctx.globalAlpha = p.col === C.agent ? 0.07 : 0.22;
+        ctx.globalAlpha = p.col === C.agent ? 0 : 0.2;
         ctx.beginPath(); ctx.moveTo(p.a.x, p.a.y); ctx.lineTo(x, y); ctx.stroke();
-        ctx.fillStyle = p.col; ctx.globalAlpha = p.col === C.agent ? 0.6 : 0.95;
+        ctx.fillStyle = p.col; ctx.globalAlpha = p.col === C.agent ? 0.35 : 0.9;
         ctx.beginPath(); ctx.arc(x, y, p.col === C.agent ? 1.6 : 2.2, 0, Math.PI * 2); ctx.fill();
         if (p.block && p.t > 0.4) {                                   // blocked at the boundary
           ctx.strokeStyle = C.alert; ctx.globalAlpha = 0.9;
@@ -273,7 +267,7 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
         }
         const col = a.state === "flag" ? C.alert : C.agent;
         ctx.fillStyle = col;
-        ctx.globalAlpha = a.state === "flag" ? 0.95 : seen ? 0.9 : 0.5;
+        ctx.globalAlpha = a.state === "flag" ? 0.95 : seen ? 0.85 : 0.35;
         ctx.beginPath(); ctx.arc(a.x, a.y, a.state === "flag" ? 3.2 : seen ? 2.8 : 2.2, 0, Math.PI * 2); ctx.fill();
         if (a.state === "flag") brackets(a.x, a.y, 8 + Math.sin(t / 6), C.alert, 0.85);
       }
@@ -310,7 +304,7 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
         ctx.setLineDash([3, 4]); ctx.lineDashOffset = 0;
         ctx.beginPath(); ctx.arc(ptr.sx, ptr.sy, LENS_R, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
         ctx.font = `10px ${MONO}`; ctx.textAlign = "left";
-        for (const a of near.slice(0, 5)) {
+        for (const a of near.slice(0, 3)) {
           const col = a.state === "iso" ? C.ok : a.risk > 0.5 ? C.alert : a.risk > 0.25 ? C.warn : C.res;
           ctx.globalAlpha = 0.85 * ptr.a; ctx.fillStyle = col;
           const st = a.state === "iso" ? "isolated" : `risk ${a.risk.toFixed(2)}`;
@@ -326,17 +320,17 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
       const live = 0.55 + 0.45 * Math.sin(t / 15);
       ctx.globalAlpha = live; ctx.fillStyle = open ? C.alert : C.ok;
       ctx.beginPath(); ctx.arc(22, h * 0.17, 3.5, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = 0.75; ctx.fillStyle = C.res;
+      ctx.globalAlpha = 0.5; ctx.fillStyle = C.res;
       const iso = agents.filter((a) => a.state === "iso").length;
       ctx.fillText(
         small()
           ? `LIVE · ${agents.length} agents · ${open} alert`
-          : `LIVE · ${agents.length} agents · ${calls.length * 60} tool calls/min · ${open} open alert${open === 1 ? "" : "s"} · ${iso} isolated`,
+          : `LIVE · ${agents.length} agents · ${open} open alert${open === 1 ? "" : "s"} · ${iso} isolated`,
         32, h * 0.17
       );
       if (!small()) {
         log.forEach((l, i) => {
-          ctx.globalAlpha = 0.35 + 0.6 * ((i + 1) / log.length);
+          ctx.globalAlpha = 0.25 + 0.45 * ((i + 1) / log.length);
           ctx.fillStyle = l.col;
           ctx.fillText(l.txt, 22, h * 0.8 - (log.length - 1 - i) * 15);
         });
@@ -371,7 +365,6 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
       }
       ripples.push({ x: p.x, y: p.y, r: 0, life: 1 });
       if (inc && inc.phase === "brew") { say(`operator sweep · anomaly found early`, C.warn); raise(); }
-      else say(`operator sweep · ${agents.length} agents · ${inc ? "incident in progress" : "no anomalies"}`);
     };
 
     resize();
