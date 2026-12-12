@@ -79,25 +79,22 @@ export const interactables: Interactable[] = [
     accent: "#eda100",
   },
   {
-    slug: "fsi",
-    title: "Monitor a swarm of digital twins",
-    tab: "digital twins",
+    slug: "twins",
+    title: "Monitor swarm change to external forces",
+    tab: "external forces",
     why:
-      "a swarm of digital twins can anticipate how a committee will decide. we poll a twin of every FOMC member each meeting and track where the committee is heading.",
+      "a swarm of agents shifts as the world around it changes. we monitor how a swarm of FOMC digital twins moves with inflation, jobs and rate decisions.",
     pillar: "monitoring",
-    href: "https://www.federalreserve.ai/",
-    embed: "https://www.federalreserve.ai/",
-    domain: "federalreserve.ai",
-    summary:
-      "Digital twins of the FOMC, polled every meeting and averaged into one index.",
+    href: "/p/twins",
+    embed: "/p/twins?embed=1",
+    domain: "helivan.io/p/twins",
+    summary: "Digital twins of the FOMC, tracked meeting by meeting against the economy.",
     looking:
-      "Digital twins of each FOMC member, built from their own public record, answer the same 15 policy questions every meeting. Their answers are scored from dove to hawk and averaged into the Fed Stance Index. With Wavelength Capital.",
-    try: [
-      "Ask one member, or poll the whole committee",
-      "See how the index has moved against the Fed Funds rate",
-    ],
+      "each line is a digital twin of an FOMC member. our monitor alerts you when the swarm shifts, splits or moves with the economy.",
+    try: [],
     accent: "#4a3aa7",
   },
+
 ];
 
 export const pillars: { key: Pillar; title: string; text: string }[] = [
