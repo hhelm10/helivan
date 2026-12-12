@@ -79,15 +79,15 @@ export const interactables: Interactable[] = [
     accent: "#eda100",
   },
   {
-    slug: "twins",
+    slug: "pbi",
     title: "Monitor swarm change to external forces",
     tab: "external forces",
     why:
       "a swarm of agents shifts as the world around it changes. we monitor how a swarm of FOMC digital twins moves with inflation, jobs and rate decisions.",
     pillar: "monitoring",
-    href: "/p/twins",
-    embed: "/p/twins?embed=1",
-    domain: "helivan.io/p/twins",
+    href: "/p/pbi",
+    embed: "/p/pbi?embed=1",
+    domain: "helivan.io/p/pbi",
     summary: "Digital twins of the FOMC, tracked meeting by meeting against the economy.",
     looking:
       "each line is a digital twin of an FOMC member. our monitor alerts you when the swarm shifts, splits or moves with the economy.",
