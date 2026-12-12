@@ -81,14 +81,14 @@ export const InteractablesCarousel = () => {
             aria-label="Previous interactable"
             className="w-11 h-11 rounded-full border border-hairline bg-white text-midnight grid place-items-center hover:border-steel transition"
           >
-            ←
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
           </button>
           <button
             onClick={() => go(active + 1)}
             aria-label="Next interactable"
             className="w-11 h-11 rounded-full border border-hairline bg-white text-midnight grid place-items-center hover:border-steel transition"
           >
-            →
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
           </button>
         </div>
       </div>

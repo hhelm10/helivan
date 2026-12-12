@@ -90,10 +90,10 @@ tr.det td { background: var(--wash); padding: 2px 8px 10px; }
   <div class="console">
   <div class="bar" role="toolbar" aria-label="Run controls">
     <div class="grp">
-      <button id="reset" class="icon" type="button"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.45 2.45A3.6 3.6 0 1 1 1.46 5.63" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M0.4 0.4L4.4 1.1L1.1 4.4Z"/></svg>Reset</button>
+      <button id="reset" class="icon" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.34-5.66L4 8.5"/><path d="M4 4v4.5h4.5"/></svg>Reset</button>
       <button id="play" class="primary" type="button"></button>
-      <button id="prev" class="step" type="button" aria-label="Previous round"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0h2v10H0zM10 0v10L3 5z"/></svg></button>
-      <button id="next" class="step" type="button" aria-label="Next round"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M8 0h2v10H8zM0 0v10l7-5z"/></svg></button>
+      <button id="prev" class="step" type="button" aria-label="Previous round"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5.5v13L8.5 12z"/><path d="M5.5 5.5v13"/></svg></button>
+      <button id="next" class="step" type="button" aria-label="Next round"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13l9.5-6.5z"/><path d="M18.5 5.5v13"/></svg></button>
     </div>
     <div class="grp"><span class="lbl">Speed</span>
       <div class="seg" role="group" aria-label="Playback speed">
@@ -188,8 +188,8 @@ tr.det td { background: var(--wash); padding: 2px 8px 10px; }
     advance(); label();
   }
   function stop() { playing = false; clearInterval(timer); timer = null; label(); }
-  const ICON_PLAY = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 0l9 5-9 5z"/></svg>';
-  const ICON_PAUSE = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1h3v8H1zM6 1h3v8H6z"/></svg>';
+  const ICON_PLAY = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4L19 12z"/></svg>';
+  const ICON_PAUSE = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
   function label() {
     const b = $('play'), ended = !!(S && S.ended && started);
     b.innerHTML = playing ? `${ICON_PAUSE}Pause` : `${ICON_PLAY}${started && S && !S.ended ? 'Resume' : 'Play'}`;

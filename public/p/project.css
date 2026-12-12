@@ -69,6 +69,9 @@ button:hover:not(:disabled) { border-color: var(--focus); }
 button:disabled { opacity: 0.45; cursor: default; }
 button:focus-visible, select:focus-visible, input:focus-visible, svg:focus-visible, canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 button svg { width: 11px; height: 11px; fill: currentColor; flex: none; }
+/* interface icons: one line-icon family on a 24-unit grid, matching the main site's icons */
+svg.ic { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+button svg.ic { fill: none; }
 button.primary { background: var(--ink-title); color: var(--bg); border-color: var(--ink-title); min-width: 92px; }
 button.primary, button.icon { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 button.step { padding: 0; width: 34px; min-height: 34px; display: inline-flex; align-items: center; justify-content: center; }

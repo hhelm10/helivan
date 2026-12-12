@@ -305,8 +305,8 @@
   }
   function stop() { playing = false; clearTimeout(timer); timer = null; controls(); }
   function controls() {
-    $('play').innerHTML = playing ? '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1h3v8H1zM6 1h3v8H6z"/></svg>Pause'
-      : `<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 0l9 5-9 5z"/></svg>${t >= NT ? 'Replay' : t > 0 ? 'Resume' : 'Play'}`;
+    $('play').innerHTML = playing ? '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>Pause'
+      : `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4L19 12z"/></svg>${t >= NT ? 'Replay' : t > 0 ? 'Resume' : 'Play'}`;
     $('prev').disabled = t <= 0; $('next').disabled = t >= NT; $('reset').disabled = t <= 0 && !playing;
   }
   $('play').onclick = () => {
