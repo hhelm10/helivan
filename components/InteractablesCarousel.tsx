@@ -56,7 +56,7 @@ export const InteractablesCarousel = () => {
       />
 
       {/* controls */}
-      <div className="relative max-w-6xl mx-auto px-4 md:px-8 flex flex-wrap items-center gap-3 mb-8">
+      <div className="relative site-container flex flex-wrap items-center gap-3 mb-8">
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Interactables">
           {interactables.map((it, i) => (
             <button
@@ -106,12 +106,12 @@ export const InteractablesCarousel = () => {
             aria-roledescription="slide"
             aria-label={`${i + 1} of ${n}: ${it.title}`}
             aria-hidden={i !== active}
-            className={`w-full shrink-0 snap-start px-4 md:px-8 transition-opacity duration-500 ${i === active ? "opacity-100" : "opacity-30"}`}
+            className={`w-full shrink-0 snap-start transition-opacity duration-500 ${i === active ? "opacity-100" : "opacity-30"}`}
           >
-            <div className="max-w-6xl mx-auto">
+            <div className="site-container">
               <div className="grid md:grid-cols-[1fr_1.15fr] gap-6 md:gap-14 mb-8 md:mb-10 items-end">
                 <div>
-                  <h3 className="font-grotesk text-3xl md:text-5xl font-semibold text-midnight leading-[1.05] tracking-tight">
+                  <h3 className="font-grotesk text-3xl md:text-4xl font-semibold text-midnight leading-[1.1] tracking-tight">
                     {it.title}
                   </h3>
                   <p className="mt-4 text-brand-muted text-base md:text-lg leading-relaxed max-w-md">{it.why}</p>

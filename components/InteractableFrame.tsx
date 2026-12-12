@@ -65,9 +65,9 @@ export const InteractableFrame = ({
     >
       <div className="flex items-center gap-3 px-4 h-11 border-b border-hairline bg-mist/70">
         <span className="flex gap-1.5" aria-hidden="true">
-          <i className="w-2.5 h-2.5 rounded-full bg-[#DFE6F2]" />
-          <i className="w-2.5 h-2.5 rounded-full bg-[#DFE6F2]" />
-          <i className="w-2.5 h-2.5 rounded-full bg-[#DFE6F2]" />
+          <i className="w-2.5 h-2.5 rounded-full bg-hairline" />
+          <i className="w-2.5 h-2.5 rounded-full bg-hairline" />
+          <i className="w-2.5 h-2.5 rounded-full bg-hairline" />
         </span>
         <span className="flex-1 min-w-0 mx-auto max-w-md truncate text-center font-mono text-[12px] text-brand-muted bg-white border border-hairline rounded-md px-3 py-1">
           {domain}
