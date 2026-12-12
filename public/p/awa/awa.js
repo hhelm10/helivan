@@ -348,13 +348,14 @@
   function controls() {
     $('play').innerHTML = playing ? '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1h3v8H1zM6 1h3v8H6z"/></svg>Pause'
       : `<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 0l9 5-9 5z"/></svg>${t >= T - 1 ? 'Replay' : t > 0 ? 'Resume' : 'Play'}`;
-    $('prev').disabled = t <= 0; $('next').disabled = t >= T - 1;
+    $('prev').disabled = t <= 0; $('next').disabled = t >= T - 1; $('reset').disabled = t <= 0 && !playing;
   }
   $('play').onclick = () => {
     if (playing) { stop(); return; }
     if (t === 0 && !document.documentElement.classList.contains('embed')) document.querySelector('.bar').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
     play();
   };
+  $('reset').onclick = () => seek(0);
   $('prev').onclick = () => seek(t - 10);
   $('next').onclick = () => seek(t + 10);
   [1, 2, 4].forEach((v) => ($(`sp${v}`).onclick = () => {
@@ -451,7 +452,7 @@
       h += '<ul class="alist">';
       for (let j = evs.length - 1; j >= 0; j--) {
         const e = evs[j], [lb, c] = KIND[e.k];
-        h += `<li data-t="${e.t}"${e.t === t ? ' class="cur"' : ''}><span><span class="chip" style="--k:${c}">${lb}</span><br><span class="st">step ${fmt(e.t)}</span></span><span>${alertText(e)}</span></li>`;
+        h += `<li class="al${e.t === t ? ' cur' : ''}" data-t="${e.t}"><span><span class="chip" style="--k:${c}">${lb}</span><br><span class="st">step ${fmt(e.t)}</span></span><span>${alertText(e)}</span></li>`;
       }
       h += '</ul>';
     }

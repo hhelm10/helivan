@@ -42,27 +42,16 @@
 .about-col { display: grid; gap: 10px; align-content: start; }
 
 /* console */
-.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
-.clock { display: grid; gap: 1px; min-width: 15ch; }
-.clock .when { font-family: var(--font-data); font-size: 16px; color: var(--ink-title); }
+/* the toolbar (.bar), buttons, speed control and clock come from project.css */
+.clock { min-width: 16ch; }
+.bar .sep { margin-left: auto; }
 .steps { display: flex; gap: 4px; align-items: center; }
 .steps span { width: 26px; height: 22px; border-radius: 3px; background: var(--wash); border: 1px solid var(--edge);
   font: 500 11.5px var(--font-data); color: var(--ink-mute); display: grid; place-items: center; }
 .steps span.done { background: var(--anchor); border-color: var(--anchor); color: var(--surface); }
 .steps span.now { border-color: var(--anchor); color: var(--ink-title); }
 .steps span.cut { background: transparent; border-style: dashed; color: var(--null); }
-button { font: 500 14px var(--font-body); border-radius: var(--radius); cursor: pointer; border: 1px solid var(--edge);
-  background: var(--surface); color: var(--ink-title); padding: 8px 14px; }
-button:hover:not(:disabled) { border-color: var(--ink-mute); }
-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-button:disabled { cursor: not-allowed; opacity: 0.5; }
-.transport { display: inline-flex; gap: 6px; }
-.transport button { min-width: 78px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
-.transport svg { width: 11px; height: 11px; fill: currentColor; }
-.seg { display: inline-flex; border: 1px solid var(--edge); border-radius: var(--radius); overflow: hidden; }
-.seg button { border: 0; border-radius: 0; padding: 8px 10px; font-family: var(--font-data); font-size: 12.5px; color: var(--ink-mute); }
-.seg button[aria-pressed="true"] { background: var(--wash); color: var(--ink-title); }
-#stop { margin-left: auto; background: var(--stop); color: var(--stop-ink); border-color: var(--stop); font-weight: 600; padding: 10px 18px; min-width: 150px; }
+#stop { background: var(--stop); color: var(--stop-ink); border-color: var(--stop); font-weight: 600; padding: 6px 18px; min-width: 150px; }
 #stop:disabled { background: var(--wash); color: var(--ink-mute); border-color: var(--edge); opacity: 1; }
 @media (max-width: 640px) { .row2 { flex-wrap: wrap; } }
 .stopnote { font-size: 12.5px; color: var(--ink-mute); text-align: right; margin-left: auto; }
@@ -74,16 +63,13 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .counters b { color: var(--ink-title); font-weight: 500; font-size: 15px; }
 canvas { display: block; width: 100%; }
 #act { height: 72px; cursor: ew-resize; touch-action: pan-y; border-radius: 4px; }
-#act:focus-visible, #persp:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .pwrap { position: relative; }
-#persp { height: clamp(300px, calc(100vh - var(--chrome, 400px)), 600px); background: var(--wash); border-radius: 4px; cursor: grab; touch-action: none; }
+#persp { height: clamp(300px, calc(100svh - var(--chrome, 400px)), 600px); background: var(--wash); border-radius: 4px; cursor: grab; touch-action: none; }
 #persp:active { cursor: grabbing; }
 .ptools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-mute); }
 .ptools button { padding: 4px 10px; font-size: 12.5px; }
 .tog { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
-.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); padding: 8px 10px;
-  display: grid; gap: 2px; font-family: var(--font-data); font-size: 11.5px; color: var(--ink-mute); box-shadow: 0 4px 14px rgba(10, 34, 69, 0.12); max-width: 280px; z-index: 2; }
-.tip b { color: var(--ink-title); font-weight: 500; font-size: 12.5px; }
+.tip { display: grid; gap: 2px; }
 .tip .swatch { width: 8px; height: 8px; margin-right: 6px; vertical-align: 0; }
 .pick { align-items: center; }
 .pick button { padding: 3px 9px; font: 500 12px var(--font-data); display: inline-flex; align-items: center; gap: 6px; }
@@ -94,7 +80,6 @@ canvas { display: block; width: 100%; }
 .finder form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .idrow { display: flex; gap: 6px; }
 .idrow input { flex: 1 1 0; width: 0; min-width: 0; padding: 6px 8px; font: 500 12.5px var(--font-data); color: var(--ink-title); background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); }
-.idrow input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .idrow button { padding: 4px 10px; font-size: 12.5px; }
 .idnote:empty { display: none; }
 .idnote { margin: 0; font-size: 11.5px; line-height: 1.4; }
@@ -125,10 +110,10 @@ canvas { display: block; width: 100%; }
 .car-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .car-bar .count { font-family: var(--font-data); font-size: 12.5px; color: var(--ink-mute); margin-left: auto; }
 .car-bar button { padding: 6px 12px; font-family: var(--font-data); }
-.tabs { display: flex; flex-wrap: wrap; gap: 4px; }
-.tabs button { padding: 4px 9px; font: 500 12px var(--font-data); color: var(--ink-mute); background: var(--surface); }
-.tabs button[aria-current="true"] { background: var(--anchor); border-color: var(--anchor); color: var(--surface); }
-.tabs .sw { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+.slide-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.slide-tabs button { padding: 4px 9px; font: 500 12px/1.4 var(--font-data); color: var(--ink-mute); background: var(--surface); }
+.slide-tabs button[aria-current="true"] { background: var(--anchor); border-color: var(--anchor); color: var(--surface); }
+.slide-tabs .sw { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
 .track { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; align-items: start; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; transition: height 0.25s ease;
   scroll-behavior: smooth; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--surface); scrollbar-width: none; }
 .track::-webkit-scrollbar { display: none; }
@@ -148,8 +133,8 @@ canvas.mbars { height: 260px; }
 canvas.traj { height: 200px; }
 .swatch { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { font-family: var(--font-data); font-size: 12px; border: 1px solid var(--edge); border-radius: 4px; padding: 2px 7px; color: var(--ink-title); background: var(--wash); }
-.chip i { font-style: normal; color: var(--ink-mute); margin-left: 6px; }
+.mchip { font-family: var(--font-data); font-size: 12px; border: 1px solid var(--edge); border-radius: 4px; padding: 2px 7px; color: var(--ink-title); background: var(--wash); }
+.mchip i { font-style: normal; color: var(--ink-mute); margin-left: 6px; }
 
 /* details */
 .details { display: grid; gap: 14px; }
@@ -168,13 +153,11 @@ tr.stoprow td { color: var(--ink-mute); }
 .tg-block canvas { height: 170px; }
 .tg-fit { font-family: var(--font-data); font-size: 11.5px; color: var(--ink-mute); }
 .tg p { font-family: var(--font-data); font-size: 11.5px; color: var(--ink-mute); }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--ink-mute); align-items: center; }
-.legend i { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--ink-mute); margin-right: 6px; vertical-align: middle; }
+.legend i { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--ink-mute); flex: none; }
 .legend i.dash { border-top-style: dashed; }
 .legend i.box { height: 10px; border: 0; background: var(--null); }
 /* live alerts */
-.livetog { font-size: 13.5px; color: var(--ink-title); margin-left: auto; }
-.livetog + #stop { margin-left: 0; }
+.livetog { font-size: 13.5px; color: var(--ink-title); min-height: 32px; }
 .alertbar { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; padding: 6px 12px; min-height: 44px; border: 1px solid var(--stop); border-radius: var(--radius);
   background: color-mix(in srgb, var(--stop) 8%, var(--surface)); color: var(--ink-title); font-size: 14px; }
 .alertbar svg { width: 16px; height: 16px; flex: none; fill: var(--stop); }
@@ -203,10 +186,8 @@ tr.stoprow td { color: var(--ink-mute); }
 .pgut:hover::after, .pgut:focus-visible::after, .pgut.drag::after { background: var(--ink-mute); }
 @media (max-width: 760px) { .pgut { display: none; } }
 @media (max-width: 760px) { .side { height: min(560px, 75vh); } #persp { height: min(420px, 56vh); } }
-.stabs { flex: none; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--edge); height: 34px; }
-.stabs[hidden], .stabs button[hidden] { display: none; }
-.stabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 6px 8px; white-space: nowrap; font-size: 12.5px; color: var(--ink-mute); }
-.stabs button[aria-selected="true"] { color: var(--ink-title); font-weight: 600; border-bottom-color: var(--stop); }
+.stabs { flex: none; }                      /* side-panel tabs: the shared .tabs, plus the open-alert count */
+.stabs button { padding-inline: 4px; }
 .stabs .num { color: var(--stop); font-weight: 600; }
 .spane { flex: 1; min-height: 0; }
 .spane[hidden] { display: none !important; }
@@ -260,7 +241,7 @@ tr.stoprow td { color: var(--ink-mute); }
 .plist small { display: block; font-family: var(--font-data); font-size: 10.5px; color: var(--ink-mute); margin-bottom: 2px; }
 .decide { display: grid; gap: 8px; border-top: 1px solid var(--edge); padding: 12px 16px; background: var(--surface); }
 .decide .btns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.decide .btns button { flex: 1; }
+.decide .btns button { flex: 1; min-height: 34px; }
 .decide .btns span { flex: 2; font-size: 13px; }
 .decide .rmv { background: var(--stop); color: var(--stop-ink); border-color: var(--stop); font-weight: 600; }
 .decide .caption { margin: 0; font-size: 11.5px; }
@@ -269,8 +250,8 @@ tr.stoprow td { color: var(--ink-mute); }
 @media (max-width: 860px) {
   .monitors, .slide-grid, .card-figs, .about { grid-template-columns: 1fr; }
   .stages { grid-template-columns: 1fr; }
-  #stop { margin-left: 0; }
 }
+@media (max-width: 560px) { .bar .sep { display: block; flex-basis: 100%; height: 0; width: auto; margin: 0; background: none; } }
 @media (prefers-reduced-motion: reduce) { .track { scroll-behavior: auto; transition: none; } }
 </style>
 
@@ -294,19 +275,23 @@ tr.stoprow td { color: var(--ink-mute); }
     <p>Hit play to observe the activity and perspectives of the agents through February 9, 2026. Pause at any point, or stop Moltbook activity to analyze the content collected so far and explore the detected coordinated subnetworks. With live alerts on, the monitor instead interrupts playback whenever it detects a new subnetwork, so you can view it and remove or keep its agents. The full methodology is provided after clicking Stop.</p>
   </div>
 
-  <section class="panel" aria-label="Monitor">
-    <div class="controls">
-      <div class="transport">
-        <button id="rewind" type="button" hidden><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0h2v10H0zM10 0v10L3 5z"/></svg>Reset</button>
-        <button id="play" type="button"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 0l9 5-9 5z"/></svg>Play</button>
-        <button id="pause" type="button" disabled><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1h3v8H1zM6 1h3v8H6z"/></svg>Pause</button>
+  <section class="console" aria-label="Monitor">
+    <div class="bar" role="toolbar" aria-label="Playback">
+      <div class="grp">
+        <button id="rewind" class="icon" type="button"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.45 2.45A3.6 3.6 0 1 1 1.46 5.63" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M0.4 0.4L4.4 1.1L1.1 4.4Z"/></svg>Reset</button>
+        <button id="play" class="primary" type="button"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 0l9 5-9 5z"/></svg>Play</button>
+        <button id="stepBack" class="step" type="button" aria-label="Previous step"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0h2v10H0zM10 0v10L3 5z"/></svg></button>
+        <button id="stepNext" class="step" type="button" aria-label="Next step"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M8 0h2v10H8zM0 0v10l7-5z"/></svg></button>
       </div>
-      <div class="seg" role="group" aria-label="Playback speed">
-        <button id="sp1" type="button" aria-pressed="true">1×</button>
-        <button id="sp2" type="button" aria-pressed="false">2×</button>
-        <button id="sp4" type="button" aria-pressed="false">4×</button>
+      <div class="grp"><span class="lbl">Speed</span>
+        <div class="seg" role="group" aria-label="Playback speed">
+          <button id="sp1" type="button" aria-pressed="true">1×</button>
+          <button id="sp2" type="button" aria-pressed="false">2×</button>
+          <button id="sp4" type="button" aria-pressed="false">4×</button>
+        </div>
       </div>
       <div class="clock"><span class="label">Collecting</span><span class="when num" id="when">Jan 30, 00:00 UTC</span></div>
+      <span class="sep" aria-hidden="true"></span>
       <label class="tog livetog"><input type="checkbox" id="live" checked autocomplete="off"> Live alerts</label>
       <button id="stop" type="button" disabled>Stop</button>
     </div>
@@ -328,7 +313,7 @@ tr.stoprow td { color: var(--ink-mute); }
           </div>
           <div class="pgut" id="pgut" role="separator" aria-orientation="vertical" aria-label="Resize the side panel (double-click to reset)" tabindex="0" title="Drag to resize; double-click to reset"></div>
           <div class="side" id="side"><div class="sin">
-          <div class="stabs" id="stabs" role="tablist"><button type="button" role="tab" id="tabFind" aria-selected="true">Find Agents</button><button type="button" role="tab" id="tabList" aria-selected="false">All Alerts</button><button type="button" role="tab" id="tabAlert" aria-selected="false">Active Alerts <b class="num" id="nOpenTab"></b></button></div>
+          <div class="tabs stabs" id="stabs" role="tablist"><button type="button" role="tab" id="tabFind" aria-selected="true">Find Agents</button><button type="button" role="tab" id="tabList" aria-selected="false">All Alerts</button><button type="button" role="tab" id="tabAlert" aria-selected="false">Active Alerts <b class="num" id="nOpenTab"></b></button></div>
           <aside class="finder spane" id="finder" aria-label="Find agents by id">
             <form id="idForm" autocomplete="off"><label class="label" for="idIn">Find agents</label>
               <div class="idrow"><input id="idIn" type="text" inputmode="text" spellcheck="false" placeholder="ids, e.g. 2447, 10-20" aria-describedby="idNote"><button type="submit">Select</button></div></form>
@@ -354,7 +339,7 @@ tr.stoprow td { color: var(--ink-mute); }
 
   <section id="analysis" hidden aria-live="polite">
     <div class="ana-head">
-      <div class="sec-head"><span class="label">Overview</span><h2 id="anaTitle">Detecting coordinated subnetworks</h2></div>
+      <div class="sec-head"><span class="label">Post-hoc analysis</span><h2 id="anaTitle">Detecting coordinated subnetworks</h2></div>
       <button id="reset" type="button">Start over</button>
     </div>
     <ol class="stages" id="stages">
@@ -369,7 +354,7 @@ tr.stoprow td { color: var(--ink-mute); }
       <div class="car-bar">
         <button id="carMovePrev" type="button" aria-label="Previous slide">←</button>
         <button id="carMoveNext" type="button" aria-label="Next slide">→</button>
-        <div class="tabs" id="carMoveTabs" role="tablist" aria-label="Slides"></div>
+        <div class="slide-tabs" id="carMoveTabs" role="tablist" aria-label="Slides"></div>
         <span class="count" id="carMoveCount"></span>
       </div>
       <div class="track" id="carMoveTrack" tabindex="0" aria-roledescription="carousel"></div>
@@ -387,7 +372,7 @@ tr.stoprow td { color: var(--ink-mute); }
       <div class="car-bar">
         <button id="carSubPrev" type="button" aria-label="Previous slide">←</button>
         <button id="carSubNext" type="button" aria-label="Next slide">→</button>
-        <div class="tabs" id="carSubTabs" role="tablist" aria-label="Slides"></div>
+        <div class="slide-tabs" id="carSubTabs" role="tablist" aria-label="Slides"></div>
         <span class="count" id="carSubCount"></span>
       </div>
       <div class="track" id="carSubTrack" tabindex="0" aria-roledescription="carousel"></div>
@@ -906,11 +891,14 @@ tr.stoprow td { color: var(--ink-mute); }
       const d = e.shiftKey ? 24 : 1, k = e.key;
       if (k === 'ArrowRight') seek(st.hour + d); else if (k === 'ArrowLeft') seek(st.hour - d);
       else if (k === 'Home') seek(0); else if (k === 'End') seek(maxHour());
-      else if (k === 'PageUp') { const n = B.find((b) => b > st.hour + 0.1); seek(n === undefined ? maxHour() : n); }
-      else if (k === 'PageDown') { const p = [...B].reverse().find((b) => b < st.hour - 0.1); seek(p === undefined ? 0 : p); }
+      else if (k === 'PageUp') stepNext(); else if (k === 'PageDown') stepBack();
+      else if (k === ' ') $('play').click();
       else return;
       e.preventDefault();
     });
+    function stepNext() { const n = B.find((b) => b > st.hour + 0.1); seek(n === undefined ? maxHour() : n); }   // to the next step boundary
+    function stepBack() { const p = [...B].reverse().find((b) => b < st.hour - 0.1); seek(p === undefined ? 0 : p); }
+    $('stepNext').onclick = stepNext; $('stepBack').onclick = stepBack;
   }
 
   // ---------- console
@@ -920,12 +908,14 @@ tr.stoprow td { color: var(--ink-mute); }
     document.querySelector('.clock .label').textContent = st.stopped ? 'Viewing' : AL.openK() !== null ? 'Paused · alert' : st.playing ? 'Collecting' : st.hour > 0 && st.hour < H ? 'Paused' : 'Collecting';
     $('when').textContent = dateOf(hr, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) + ' UTC';
     $('nAct').textContent = fmt(upTo(cumAct, M.per_hour, hr)); $('nAg').textContent = fmt(upTo(cumAg, M.new_agents, hr));
-    $('play').disabled = (st.playing && st.target == null) || !!st.stopped || AL.openK() !== null;
-    $('pause').disabled = !st.playing || st.target != null;
-    const done = !!st.stopped || st.hour >= H;                    // collection over: Reset takes Play's place
-    $('play').hidden = done; $('rewind').hidden = !done; $('rewind').disabled = false;
-    $('pause').textContent = '';
-    $('pause').innerHTML = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1h3v8H1zM6 1h3v8H6z"/></svg>' + (st.target != null ? 'Pausing…' : 'Pause');
+    const running = st.playing && st.target == null, pausing = st.playing && st.target != null;
+    const done = !!st.stopped || st.hour >= H;                    // collection over: only Reset starts again
+    $('play').disabled = !running && (pausing || done || AL.openK() !== null);   // one button: Play / Pause (Pausing… finishes the step)
+    $('play').innerHTML = running || pausing ? '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1h3v8H1zM6 1h3v8H6z"/></svg>' + (pausing ? 'Pausing…' : 'Pause')
+      : '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 0l9 5-9 5z"/></svg>' + (hr > 0 && !done ? 'Resume' : 'Play');
+    $('rewind').disabled = !st.stopped && !st.playing && st.hour === 0 && st.reach === 0;
+    const maxH = st.stopped ? B[st.stopped] : AL.openK() !== null ? B[AL.openK()] : H;
+    $('stepBack').disabled = hr <= 0; $('stepNext').disabled = hr >= maxH;
     const stop = $('stop');
     if (st.stopped) { stop.disabled = true; $('stopnote').textContent = 'Analyzed. Use Reset to collect again.'; return; }
     stop.disabled = st.analyzeAfter || !(st.playing || k >= 3);       // while running, Stop ends collection first
@@ -949,8 +939,8 @@ tr.stoprow td { color: var(--ink-mute); }
     if (st.playing) requestAnimationFrame(tick);
     else if (st.analyzeAfter) { st.analyzeAfter = false; startAnalysis(); }
   }
-  $('play').onclick = () => { if (st.stopped) return; if (st.hour >= H) st.hour = st.reach = 0; st.target = null; if (!st.playing) { st.playing = true; st.last = 0; requestAnimationFrame(tick); } controlsUI(); };
-  $('pause').onclick = () => stopCollection();
+  function playOn() { if (st.stopped) return; if (st.hour >= H) st.hour = st.reach = 0; st.target = null; if (!st.playing) { st.playing = true; st.last = 0; requestAnimationFrame(tick); } controlsUI(); }
+  $('play').onclick = () => (st.playing && st.target == null ? stopCollection() : playOn());
   function stopCollection() {                  // stop at the end of the current step, and never before step 3 ends
     const k = complete(st.hour), atEdge = k >= 3 && Math.abs(st.hour - B[k]) < 1e-6;
     if (atEdge || st.hour >= H) { st.playing = false; controlsUI(); return; }
@@ -1142,7 +1132,7 @@ tr.stoprow td { color: var(--ink-mute); }
           </div>
           <div style="display:grid;gap:12px"><p class="slide-text">${describe(s, r)}</p>
             <div><span class="label">Members and their scores against the group</span></div>
-            <div class="chips">${s.members.map((m) => `<span class="chip">${esc(m.name)}<i>${m.score.toFixed(1)}</i></span>`).join('')}</div>
+            <div class="chips">${s.members.map((m) => `<span class="mchip">${esc(m.name)}<i>${m.score.toFixed(1)}</i></span>`).join('')}</div>
             <div class="tg-block"><span class="label">Perspectives over time</span><canvas class="traj" data-traj="${s.id}" aria-label="Members' trajectories against 40 other agents"></canvas></div></div>
         </div>` };
     });

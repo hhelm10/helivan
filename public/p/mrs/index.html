@@ -26,49 +26,9 @@
   --trail: #5d7593;
   --dead: #e05a5a; --sink: #f2c94c; --red: #8b7cf0; --wake: #2fc78f;
 }
-/* the run controls sit directly on the plot; panel headings stay small */
-.console { display: grid; gap: 14px; min-width: 0; }
-.console h3 { font-size: 13.5px; }
-button { font: inherit; color: var(--ink-title); background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius);
-  padding: 6px 12px; cursor: pointer; }
-button:hover:not(:disabled) { border-color: var(--focus); }
-button:disabled { opacity: 0.45; cursor: default; }
-button.primary { background: var(--ink-title); color: var(--bg); border-color: var(--ink-title); min-width: 84px; }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.bar { scroll-margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 6px 10px; background: var(--surface);
-  border: 1px solid var(--edge); border-radius: var(--radius); }
-.bar .grp { display: flex; align-items: center; gap: 6px; }
-.bar .lbl { font-family: var(--font-data); font-size: 12px; color: var(--ink-mute); }
-.seg { display: inline-flex; border: 1px solid var(--edge); border-radius: var(--radius); overflow: hidden; }
-.seg button { border: 0; border-radius: 0; padding: 5px 10px; font-family: var(--font-data); font-size: 12px; color: var(--ink-mute); background: var(--surface); }
-.seg button[aria-pressed="true"] { background: var(--wash); color: var(--ink-title); box-shadow: inset 0 -2px 0 var(--focus); }
-.stats { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 16px; font-family: var(--font-data); font-size: 12px; color: var(--ink-mute); }
-.stats b { color: var(--ink-title); font-weight: 500; }
+/* the console's toolbar, cards, tabs, tooltip, legend and chips come from project.css; below are this page's panels */
 .meter { width: 90px; height: 6px; background: var(--wash); border-radius: 3px; overflow: hidden; display: inline-block; vertical-align: middle; }
 .meter i { display: block; height: 100%; background: var(--ink-title); width: 0; }
-.main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 12px; align-items: stretch;
-  height: clamp(440px, calc(100svh - var(--bar, 60px) - 34px), 1000px); }
-.card { background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); }
-.plotcard { padding: 6px 6px 2px; position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
-#plot { display: block; width: 100%; height: 100%; min-height: 0; }
-#plot text { font-family: var(--font-data); font-size: 11px; fill: var(--ink-mute); }
-#plot .ttl { fill: var(--ink-title); font-size: 11.5px; }
-.legend { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 4px 6px 6px; font-family: var(--font-data); font-size: 11.5px; color: var(--ink-mute); }
-.legend span { display: inline-flex; align-items: center; gap: 6px; }
-.sw { width: 18px; height: 10px; display: inline-block; }
-.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius);
-  padding: 6px 8px; font-family: var(--font-data); font-size: 11.5px; color: var(--ink); box-shadow: 0 4px 14px rgba(10, 34, 69, 0.14);
-  max-width: 320px; z-index: 3; }
-.tip b { color: var(--ink-title); font-weight: 500; }
-.side { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
-.tabs { display: flex; border-bottom: 1px solid var(--edge); }
-.tabs button { flex: 1; border: 0; border-radius: 0; background: none; padding: 9px 6px; font-family: var(--font-data); font-size: 12px; color: var(--ink-mute); }
-.tabs button[aria-selected="true"] { color: var(--ink-title); box-shadow: inset 0 -2px 0 var(--focus); }
-.pane { overflow-y: auto; padding: 12px; display: grid; gap: 12px; align-content: start; min-height: 0; }
-.empty { color: var(--ink-mute); font-size: 13.5px; margin: 0; }
-.chip { font-family: var(--font-data); font-size: 11px; font-weight: 400; border-radius: 4px; padding: 1px 6px; color: var(--ink-title);
-  background: var(--wash); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--k); }
 .filter { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-mute); }
 table.log { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 table.log th { text-align: left; font-family: var(--font-data); font-weight: 500; font-size: 11.5px; color: var(--ink-mute); border-bottom: 1px solid var(--edge);
@@ -95,21 +55,13 @@ tr.det td { background: var(--wash); padding: 2px 8px 10px; }
 .lead { border: 1px solid var(--edge); border-radius: var(--radius); padding: 8px 10px; display: grid; gap: 4px; font-size: 13px; cursor: pointer; }
 .lead:hover { border-color: var(--focus); }
 .lead small { font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); }
-.analysis { padding: 16px; display: grid; gap: 12px; }
-.agrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start; }
-#a-chart { display: block; width: 100%; height: 220px; }
-#a-chart text { font-family: var(--font-data); font-size: 11px; fill: var(--ink-mute); }
 .scroll { overflow-x: auto; max-height: 420px; overflow-y: auto; }
-ul.sum { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; }
-ul.sum small { font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); }
-@media (max-width: 760px) { .agrid { grid-template-columns: minmax(0, 1fr); } }
+.pane ul.sum { gap: 6px; font-size: 13px; }
 .found { font-size: 12.5px; border-bottom: 1px solid var(--edge); padding: 6px 0; }
 .found small { display: block; font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); }
 @media (max-width: 960px) {
-  .main { grid-template-columns: minmax(0, 1fr); height: auto; }
   .plotcard { height: 560px; }
-  .side { height: 600px; }
-  .stats { margin-left: 0; }
+  .main > .side { height: 600px; }
 }
 </style>
 </head>
@@ -138,11 +90,10 @@ ul.sum small { font-family: var(--font-data); font-size: 11px; color: var(--ink-
   <div class="console">
   <div class="bar" role="toolbar" aria-label="Run controls">
     <div class="grp">
-      <button id="play" class="primary">Launch</button>
-      <button id="reset">Reset</button>
-    </div>
-    <div class="grp"><span class="lbl">View</span>
-      <div class="seg" id="view"><button data-v="1d" aria-pressed="true">1D</button><button data-v="2d" aria-pressed="false">2D</button><button data-v="3d" aria-pressed="false">3D</button></div>
+      <button id="reset" class="icon" type="button"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.45 2.45A3.6 3.6 0 1 1 1.46 5.63" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M0.4 0.4L4.4 1.1L1.1 4.4Z"/></svg>Reset</button>
+      <button id="play" class="primary" type="button"></button>
+      <button id="prev" class="step" type="button" aria-label="Previous round"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0h2v10H0zM10 0v10L3 5z"/></svg></button>
+      <button id="next" class="step" type="button" aria-label="Next round"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M8 0h2v10H8zM0 0v10l7-5z"/></svg></button>
     </div>
     <div class="grp"><span class="lbl">Speed</span>
       <div class="seg" role="group" aria-label="Playback speed">
@@ -151,8 +102,12 @@ ul.sum small { font-family: var(--font-data); font-size: 11px; color: var(--ink-
         <button id="sp4" type="button" aria-pressed="true">4×</button>
       </div>
     </div>
+    <div class="clock"><span class="label">Round</span><b id="s-round">1</b></div>
+    <span class="sep" aria-hidden="true"></span>
+    <div class="grp"><span class="lbl">View</span>
+      <div class="seg" id="view" role="group" aria-label="View"><button type="button" data-v="1d" aria-pressed="true">1D</button><button type="button" data-v="2d" aria-pressed="false">2D</button><button type="button" data-v="3d" aria-pressed="false">3D</button></div>
+    </div>
     <div class="stats" aria-live="polite">
-      <span>Round <b id="s-round">1</b></span>
       <span>Working <b id="s-live">40</b></span>
       <span>Idle <b id="s-idle">0</b></span>
       <span>Spend <b id="s-spent">$0.00</b> of $3 <span class="meter"><i id="s-meter"></i></span></span>
@@ -161,7 +116,7 @@ ul.sum small { font-family: var(--font-data); font-size: 11px; color: var(--ink-
 
   <div class="main">
     <div class="card plotcard">
-      <svg id="plot" role="img" aria-label="Agents' paths through perspective space, one row per round"></svg>
+      <svg id="plot" tabindex="0" role="img" aria-label="Agents' paths through perspective space, one row per round. Arrow keys step through rounds; space plays or pauses."></svg>
       <div class="tip" id="tip" hidden></div>
       <div class="legend">
         <span><svg class="sw" viewBox="0 0 18 10"><line x1="0" y1="5" x2="10" y2="5" stroke="var(--red)" stroke-width="2"/><path d="M14 1 L18 5 L14 9 L10 5 Z" fill="var(--red)"/></svg>Redundant</span>
@@ -233,11 +188,25 @@ ul.sum small { font-family: var(--font-data); font-size: 11px; color: var(--ink-
     advance(); label();
   }
   function stop() { playing = false; clearInterval(timer); timer = null; label(); }
+  const ICON_PLAY = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 0l9 5-9 5z"/></svg>';
+  const ICON_PAUSE = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1h3v8H1zM6 1h3v8H6z"/></svg>';
   function label() {
-    const b = $('play');
-    b.textContent = playing ? 'Pause' : started && S && !S.ended ? 'Resume' : 'Launch';
-    b.disabled = !!(S && S.ended && started && !playing);
+    const b = $('play'), ended = !!(S && S.ended && started);
+    b.innerHTML = playing ? `${ICON_PAUSE}Pause` : `${ICON_PLAY}${started && S && !S.ended ? 'Resume' : 'Play'}`;
+    b.disabled = ended && !playing;
+    $('reset').disabled = !started;
+    $('prev').disabled = !started || !S || S.r === 0;
+    $('next').disabled = ended;
   }
+  function stepBack() {                                                   // replay from the start up to the previous round
+    if (!started || S.r === 0) return;
+    stop();
+    const r = S.r - 1;
+    S = M.create();
+    while (S.r < r) M.step(S);
+    lastAuto = M.recorded(S); render();
+  }
+  function stepNext() { stop(); if (!(started && S.ended)) advance(); }
 
   // ---------- plot ----------
   // 1D: first coordinate across, rounds down. 2D: first two coordinates as a floor, rounds down (rotatable).
@@ -441,7 +410,7 @@ ul.sum small { font-family: var(--font-data); font-size: 11px; color: var(--ink-
   // ---------- side panel ----------
   function render() { draw(); stats(); logPane(); agentPane(); summaryPane(); analysisPane(); label(); }
   function stats() {
-    $('s-round').textContent = S.r + 1;
+    $('s-round').textContent = `${S.r + 1} of ${M.MAXR}`;
     $('s-live').textContent = M.live(S).length;
     $('s-idle').textContent = S.agents.filter(a => a.idle).length;
     $('s-spent').textContent = `$${(started ? S.spent : 0).toFixed(2)}`;
@@ -551,6 +520,13 @@ ul.sum small { font-family: var(--font-data); font-size: 11px; color: var(--ink-
     if (playing) stop(); else play();
   };
   $('reset').onclick = () => reset();
+  $('prev').onclick = stepBack;
+  $('next').onclick = stepNext;
+  svg.addEventListener('keydown', ev => {                                 // same keys as the other demos
+    if (ev.key === ' ') $('play').click(); else if (ev.key === 'ArrowLeft') $('prev').click(); else if (ev.key === 'ArrowRight') $('next').click();
+    else return;
+    ev.preventDefault();
+  });
   [1, 2, 4].forEach(v => ($(`sp${v}`).onclick = () => {
     speed = v; [1, 2, 4].forEach(u => $(`sp${u}`).setAttribute('aria-pressed', String(u === v)));
     if (playing) { clearInterval(timer); timer = setInterval(advance, 600 / speed); }

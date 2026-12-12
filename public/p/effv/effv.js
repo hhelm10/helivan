@@ -290,7 +290,8 @@
   });
 
   // ---------- playback: early tasks slowly, later ones faster (the x axis is logarithmic)
-  const delay = () => (t < 10 ? 750 : t < 30 ? 380 : 140);
+  let speed = 1;
+  const delay = () => (t < 10 ? 750 : t < 30 ? 380 : 140) / speed;
   function seek(k) { stop(); k = Math.max(0, Math.min(NT, k)); if (k !== t) { t = k; render(); } }
   function tick() {
     if (!playing) return;
@@ -306,15 +307,19 @@
   function controls() {
     $('play').innerHTML = playing ? '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1h3v8H1zM6 1h3v8H6z"/></svg>Pause'
       : `<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 0l9 5-9 5z"/></svg>${t >= NT ? 'Replay' : t > 0 ? 'Resume' : 'Play'}`;
-    $('prev').disabled = t <= 0; $('next').disabled = t >= NT;
+    $('prev').disabled = t <= 0; $('next').disabled = t >= NT; $('reset').disabled = t <= 0 && !playing;
   }
   $('play').onclick = () => {
     if (playing) { stop(); return; }
     if (!document.documentElement.classList.contains('embed') && $('play').getBoundingClientRect().top < 0) document.querySelector('.bar').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
     play();
   };
+  $('reset').onclick = () => seek(0);
   $('prev').onclick = () => seek(t - 1);
   $('next').onclick = () => seek(t + 1);
+  [1, 2, 4].forEach((v) => ($(`sp${v}`).onclick = () => {        // the next task comes after the new delay
+    speed = v; [1, 2, 4].forEach((u) => $(`sp${u}`).setAttribute('aria-pressed', String(u === v)));
+  }));
 
   // ---------- picking the change
   const sorted = Array.from({ length: NS }, (_, j) => j).sort((p, q) => (D.sys[p][2] < D.sys[q][2] ? -1 : D.sys[p][2] > D.sys[q][2] ? 1 : p - q));
