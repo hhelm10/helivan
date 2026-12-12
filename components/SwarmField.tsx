@@ -57,7 +57,7 @@ export const SwarmField = ({
     const ctx = cv?.getContext("2d");
     if (!cv || !ctx) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let w = 0, h = 0, raf = 0, t = 0;
+    let w = 0, h = 0, raf = 0, t = 0, firstInc = true;
     let res: Res[] = [], ext: Res = { name: EXT, x: 0, y: 0, hit: 0, deny: 0 };
     let agents: Agent[] = [], packets: Packet[] = [], ripples: Ripple[] = [];
     let inc: Incident | null = null, nextAt = 90;
@@ -210,7 +210,7 @@ export const SwarmField = ({
           state: "ok" as State, act: "idle", risk: Math.random() * 0.12, release: 0, ox: 0, oy: 0,
         };
       });
-      packets = []; ripples = []; inc = null; nextAt = t + 90; log = [];
+      packets = []; ripples = []; inc = null; nextAt = t + 20; log = [];
       say(`monitor online · ${n} agents · ${res.length} resources`, C.ok);
     };
 
@@ -276,7 +276,7 @@ export const SwarmField = ({
       ptr.a += ((ptr.in ? 1 : 0) - ptr.a) * 0.08;
 
       // incident lifecycle
-      if (!inc && t >= nextAt && build.phase === "done") startIncident();
+      if (!inc && t >= nextAt) startIncident();
       if (inc) {
         const age = t - inc.t0;
         if (inc.kind === "collusion" && inc.phase !== "contain") {   // the group converges and moves as one
@@ -286,12 +286,12 @@ export const SwarmField = ({
           if (inc.gy < h * 0.25 || inc.gy > h * 0.75) inc.ga = -inc.ga;
           if (centre(inc.gx, inc.gy)) inc.ga = Math.atan2(inc.gy - h / 2, inc.gx - w / 2);
         }
-        if (inc.phase === "brew" && age > 200) raise();
-        else if (inc.phase === "alert" && age > 150) contain();
+        if (inc.phase === "brew" && age > (firstInc ? 90 : 200)) raise();
+        else if (inc.phase === "alert" && age > (firstInc ? 110 : 150)) contain();
         else if (inc.phase === "contain" && age > 200) {
           inc.members.forEach((m) => { m.state = "ok"; m.risk = Math.random() * 0.1; });
           say("resolved · swarm within policy", C.ok);
-          inc = null; nextAt = t + 360 + Math.random() * 240;
+          inc = null; firstInc = false; nextAt = t + 300 + Math.random() * 200;
         }
       }
 
@@ -325,7 +325,7 @@ export const SwarmField = ({
           if (inc!.kind === "collusion" && Math.random() < 0.012) call(a, resByName("secrets"), C.warn);
           if (inc!.kind === "injection" && Math.random() < 0.025) call(a, ext, C.alert);
           if (inc!.kind === "escalation" && Math.random() < 0.02) call(a, resByName(Math.random() < 0.6 ? "shell" : "secrets"), C.warn);
-        } else if (Math.random() < (a.state === "iso" ? 0.006 : 0.0018)) {
+        } else if (Math.random() < (a.state === "iso" ? 0.006 : build.phase === "done" ? 0.0018 : 0.004)) {
           call(a, a.state === "iso" && inInc && inc!.kind === "injection" ? ext : a.fav[Math.floor(Math.random() * 2)]);
         }
       }
@@ -490,6 +490,7 @@ export const SwarmField = ({
       if (ptr.in) { if (ptr.sx < -1000) { ptr.sx = p.x; ptr.sy = p.y; } ptr.x = p.x; ptr.y = p.y; }
     };
     const onLeave = () => { ptr.in = false; };
+    const onScroll = () => { if (build.phase === "wait") startBuild(); }; // scrolling also reveals the headline
     const onDown = (e: PointerEvent) => {
       if ((e.target as HTMLElement)?.closest?.("a,button,input,textarea,select,label")) return;
       const p = local(e);
@@ -514,6 +515,9 @@ export const SwarmField = ({
       loop();
       window.addEventListener("pointermove", onMove, { passive: true });
       window.addEventListener("pointerdown", onDown, { passive: true });
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("wheel", onScroll, { passive: true });
+      window.addEventListener("touchmove", onScroll, { passive: true });
       document.documentElement.addEventListener("pointerleave", onLeave);
     }
 
@@ -529,6 +533,9 @@ export const SwarmField = ({
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("wheel", onScroll);
+      window.removeEventListener("touchmove", onScroll);
       document.documentElement.removeEventListener("pointerleave", onLeave);
     };
   }, []);
