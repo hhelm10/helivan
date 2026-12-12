@@ -107,7 +107,7 @@ export const NewLanding = () => {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [built, setBuilt] = useState(false);
   useEffect(() => {
-    const id = setTimeout(() => setBuilt(true), 11000);
+    const id = setTimeout(() => setBuilt(true), 24000);
     return () => clearTimeout(id);
   }, []);
 
