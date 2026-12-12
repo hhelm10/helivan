@@ -97,7 +97,7 @@ const GridPattern = () => (
 
 const pillarDot: Record<string, string> = {
   monitoring: "#2a78d6",
-  "evaluation & detection": "#eda100",
+  "evaluation & detection": "#d64545",
   intervention: "#1baf7a",
 };
 
