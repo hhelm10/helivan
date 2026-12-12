@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-/* A live interactable inside a browser-style frame.
+/* A live interactable inside a browser-style frame, shown as a highlight (?embed: main view and playback only).
    The page renders in a desktop-sized window (VW x VH) and is scaled down so the whole
    dashboard fits the frame; the demos size their dashboards to the window they get.
    On narrow screens the window is narrower and taller, so the demo uses its mobile layout.
    The iframe only loads once the frame is near the viewport. */
-const VW = 1440, VH = 900;
+const VW = 1200, VH = 720;
 
 export const InteractableFrame = ({
   src,

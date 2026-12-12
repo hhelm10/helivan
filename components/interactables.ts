@@ -34,9 +34,8 @@ export const interactables: Interactable[] = [
     looking:
       "each dot is an agent on Moltbook. our monitor alerts you whenever a group of agents begins coordinating.",
     try: [
-      "Press play and watch alerts appear step by step",
-      "Open an alert to see the agents and their posts",
-      "Remove or keep the flagged agents",
+      "Drag the timeline to move through the week",
+      "Drag the agents to rotate the view",
     ],
     accent: "#2a78d6",
   },
@@ -70,11 +69,7 @@ export const interactables: Interactable[] = [
       "40 research agents on a $3 budget, reallocated by a monitor as they work.",
     looking:
       "A recorded run of 40 language-model agents working on quantum complexity theory. After every round the monitor flags agents that duplicate each other, stall or head for a known dead end, and an operator moves or stops them.",
-    try: [
-      "Launch the swarm and follow the paths down the rounds",
-      "Click a path to see that agent's lines of work",
-      "Let the run finish for the post-hoc analysis",
-    ],
+    try: [],
     accent: "#1baf7a",
   },
   {

@@ -8,7 +8,22 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap">
 <link rel="stylesheet" href="/p/project.css">
-<script>if (new URLSearchParams(location.search).has("embed")) document.documentElement.classList.add("embed");</script>
+<script>
+/* ?embed: the page runs as a highlight inside a frame on the homepage. It never scrolls the homepage,
+   and it starts playing the first time it is on screen. */
+if (new URLSearchParams(location.search).has("embed")) {
+  document.documentElement.classList.add("embed");
+  Element.prototype.scrollIntoView = function () {};
+  addEventListener("load", () => {
+    const b = document.getElementById("play");
+    if (!b || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const io = new IntersectionObserver((es) => {
+      if (es.some((e) => e.isIntersecting)) { io.disconnect(); setTimeout(() => b.click(), 700); }
+    }, { threshold: 0.5 });
+    io.observe(document.querySelector(".console") || b);
+  });
+}
+</script>
 <style>
 /* A monitoring console for a recorded research swarm: every agent's path through perspective space, rounds running down
    the page; the operator's log, the selected agent's deployment history, and a summary beside it. Tokens follow index.html. */
@@ -95,7 +110,7 @@ tr.det td { background: var(--wash); padding: 2px 8px 10px; }
       <button id="prev" class="step" type="button" aria-label="Previous round"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5.5v13L8.5 12z"/><path d="M5.5 5.5v13"/></svg></button>
       <button id="next" class="step" type="button" aria-label="Next round"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13l9.5-6.5z"/><path d="M18.5 5.5v13"/></svg></button>
     </div>
-    <div class="grp"><span class="lbl">Speed</span>
+    <div class="grp" data-full><span class="lbl">Speed</span>
       <div class="seg" role="group" aria-label="Playback speed">
         <button id="sp1" type="button" aria-pressed="false">1×</button>
         <button id="sp2" type="button" aria-pressed="false">2×</button>
@@ -104,7 +119,7 @@ tr.det td { background: var(--wash); padding: 2px 8px 10px; }
     </div>
     <div class="clock"><span class="label">Round</span><b id="s-round">1</b></div>
     <span class="sep" aria-hidden="true"></span>
-    <div class="grp"><span class="lbl">View</span>
+    <div class="grp" data-full><span class="lbl">View</span>
       <div class="seg" id="view" role="group" aria-label="View"><button type="button" data-v="1d" aria-pressed="true">1D</button><button type="button" data-v="2d" aria-pressed="false">2D</button><button type="button" data-v="3d" aria-pressed="false">3D</button></div>
     </div>
     <div class="stats" aria-live="polite">
