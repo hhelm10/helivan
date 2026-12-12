@@ -183,23 +183,18 @@ export const NewLanding = () => {
 
       {/* Interactables, live */}
       <section id="interactables" className="relative py-16 md:py-24 scroll-mt-16">
-        <div className="site-container mb-8">
-          <div className="flex flex-col md:flex-row md:items-end gap-4 md:gap-10 justify-between">
-            <p className="text-midnight/90 text-lg md:text-xl max-w-2xl leading-relaxed">
-              the following interactables focus on monitoring, detection and intervention in multi-agent systems, and come out of our research on perspective spaces and on the behavior of models, agents and multi-agent systems.
-            </p>
-            <Link
-              href="/research"
-              className="group shrink-0 inline-flex items-center gap-2 px-[18px] py-[11px] bg-white border border-steel-tint text-steel text-sm font-semibold rounded-[10px] hover:border-steel transition-colors"
-            >
-              read the research
-              <svg className="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-              </svg>
-            </Link>
-          </div>
-        </div>
         <InteractablesCarousel />
+        <div className="site-container mt-12 flex justify-center">
+          <Link
+            href="/research"
+            className="group shrink-0 inline-flex items-center gap-2 px-[18px] py-[11px] bg-white border border-steel-tint text-steel text-sm font-semibold rounded-[10px] hover:border-steel transition-colors"
+          >
+            read the research
+            <svg className="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            </svg>
+          </Link>
+        </div>
       </section>
 
       <Footer />

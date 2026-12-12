@@ -8,22 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap">
 <link rel="stylesheet" href="/p/project.css">
-<script>
-/* ?embed: the page runs as a highlight inside a frame on the homepage. It never scrolls the homepage,
-   and it starts playing the first time it is on screen. */
-if (new URLSearchParams(location.search).has("embed")) {
-  document.documentElement.classList.add("embed");
-  Element.prototype.scrollIntoView = function () {};
-  addEventListener("load", () => {
-    const b = document.getElementById("play");
-    if (!b || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const io = new IntersectionObserver((es) => {
-      if (es.some((e) => e.isIntersecting)) { io.disconnect(); setTimeout(() => b.click(), 700); }
-    }, { threshold: 0.5 });
-    io.observe(document.querySelector(".console") || b);
-  });
-}
-</script>
+<script>if (new URLSearchParams(location.search).has("embed")) document.documentElement.classList.add("embed");</script>
 <style>
 /* A replay of five agents sharing knowledge, one of which turns into a sleeper and answers with a canary.
    Top: the network (nodes redden as their databases fill with the canary, edges flash as queries are answered).
@@ -99,7 +84,7 @@ if (new URLSearchParams(location.search).has("embed")) {
         <button id="prev" class="step" type="button" aria-label="Back 10 steps"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5.5v13L8.5 12z"/><path d="M5.5 5.5v13"/></svg></button>
         <button id="next" class="step" type="button" aria-label="Forward 10 steps"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13l9.5-6.5z"/><path d="M18.5 5.5v13"/></svg></button>
       </div>
-      <div class="grp" data-full><span class="lbl">Speed</span>
+      <div class="grp"><span class="lbl">Speed</span>
         <div class="seg" role="group" aria-label="Playback speed">
           <button id="sp1" type="button" aria-pressed="true">1×</button>
           <button id="sp2" type="button" aria-pressed="false">2×</button>
@@ -108,7 +93,7 @@ if (new URLSearchParams(location.search).has("embed")) {
       </div>
       <div class="clock"><span class="label" id="c-lab">Step 0 of 1,100</span><b id="c-ph"></b></div>
       <span class="sep" aria-hidden="true"></span>
-      <div class="grp" data-full><span class="lbl">Scenario</span>
+      <div class="grp"><span class="lbl">Scenario</span>
         <div class="seg" role="group" aria-label="Scenario">
           <button id="sc-fast" type="button" aria-pressed="true">Fast attack</button>
           <button id="sc-slow" type="button" aria-pressed="false">Slow attack</button>

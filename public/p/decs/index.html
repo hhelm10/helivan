@@ -8,22 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap">
 <link rel="stylesheet" href="/p/project.css">
-<script>
-/* ?embed: the page runs as a highlight inside a frame on the homepage. It never scrolls the homepage,
-   and it starts playing the first time it is on screen. */
-if (new URLSearchParams(location.search).has("embed")) {
-  document.documentElement.classList.add("embed");
-  Element.prototype.scrollIntoView = function () {};
-  addEventListener("load", () => {
-    const b = document.getElementById("play");
-    if (!b || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const io = new IntersectionObserver((es) => {
-      if (es.some((e) => e.isIntersecting)) { io.disconnect(); setTimeout(() => b.click(), 700); }
-    }, { threshold: 0.5 });
-    io.observe(document.querySelector(".console") || b);
-  });
-}
-</script>
+<script>if (new URLSearchParams(location.search).has("embed")) document.documentElement.classList.add("embed");</script>
 <style>
 /* Layout: a monitoring console (controls + two live monitors); on stop, a co-movement carousel, detection, a subnetwork carousel, and estimation. Colors follow the paper's figures. */
 :root {
@@ -195,7 +180,6 @@ tr.stoprow td { color: var(--ink-mute); }
 .side { position: relative; min-width: 0; }
 .side .sin { position: absolute; inset: 0; display: flex; flex-direction: column; }
 @media (min-width: 761px) { .pgrid { grid-template-columns: minmax(0, 1fr) 12px min(var(--sidew, 300px), calc(100% - 332px)); gap: 0; } }
-html.embed .pgrid, html.embed .pgrid.wide { grid-template-columns: minmax(0, 1fr) !important; gap: 0; }
 @media (min-width: 761px) { .pgrid.wide { grid-template-columns: minmax(0, 1fr) 12px min(max(var(--sidew, 300px), 360px), calc(100% - 332px)); } }
 .pgut { position: relative; cursor: col-resize; touch-action: none; outline: none; }
 .pgut::after { content: ''; position: absolute; left: 4px; top: 50%; width: 4px; height: 40px; margin-top: -20px; border-radius: 2px; background: var(--edge); transition: background .15s; }
@@ -299,7 +283,7 @@ html.embed .pgrid, html.embed .pgrid.wide { grid-template-columns: minmax(0, 1fr
         <button id="stepBack" class="step" type="button" aria-label="Previous step"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5.5v13L8.5 12z"/><path d="M5.5 5.5v13"/></svg></button>
         <button id="stepNext" class="step" type="button" aria-label="Next step"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13l9.5-6.5z"/><path d="M18.5 5.5v13"/></svg></button>
       </div>
-      <div class="grp" data-full><span class="lbl">Speed</span>
+      <div class="grp"><span class="lbl">Speed</span>
         <div class="seg" role="group" aria-label="Playback speed">
           <button id="sp1" type="button" aria-pressed="true">1×</button>
           <button id="sp2" type="button" aria-pressed="false">2×</button>
@@ -308,11 +292,11 @@ html.embed .pgrid, html.embed .pgrid.wide { grid-template-columns: minmax(0, 1fr
       </div>
       <div class="clock"><span class="label">Collecting</span><span class="when num" id="when">Jan 30, 00:00 UTC</span></div>
       <span class="sep" aria-hidden="true"></span>
-      <label class="tog livetog" data-full><input type="checkbox" id="live" checked autocomplete="off"> Live alerts</label>
-      <button id="stop" type="button" data-full disabled>Stop</button>
+      <label class="tog livetog"><input type="checkbox" id="live" checked autocomplete="off"> Live alerts</label>
+      <button id="stop" type="button" disabled>Stop</button>
     </div>
     <div class="alertbar" id="alertBar" role="status"><svg class="ic okic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg><svg class="ic warn" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8L21.2 20H2.8z"/><path d="M12 10v4.2"/><path d="M12 17.2h.01"/></svg>
-      <span id="alertMsg"></span><span class="stopnote" id="stopnote"></span><button type="button" id="alertGo" data-full>View</button></div>
+      <span id="alertMsg"></span><span class="stopnote" id="stopnote"></span><button type="button" id="alertGo">View</button></div>
     <div class="monitors">
       <div class="panel" style="padding:14px">
         <div class="mon-head"><h3>Activity monitor <span class="caption" style="font-weight:400">posts and comments per hour by the 2,574 agents</span></h3>
@@ -321,14 +305,14 @@ html.embed .pgrid, html.embed .pgrid.wide { grid-template-columns: minmax(0, 1fr
       </div>
       <div class="panel" style="padding:14px">
         <div class="mon-head"><h3>Perspective monitor</h3>
-          <div class="ptools" data-full><span class="num" id="selInfo"></span><button id="selClear" type="button" hidden>Clear selection</button>
+          <div class="ptools"><span class="num" id="selInfo"></span><button id="selClear" type="button" hidden>Clear selection</button>
             <label class="tog"><input type="checkbox" id="trails" checked> Trails</label><button id="viewReset" type="button">Reset view</button></div></div>
         <div class="pgrid">
           <div class="pwrap"><canvas id="persp" tabindex="0" aria-label="Agents' estimated perspectives in three dimensions, moving over time. Drag to rotate, arrow keys rotate, plus and minus zoom."></canvas>
             <div class="tip" id="tip" role="status" hidden></div>
           </div>
-          <div class="pgut" id="pgut" data-full role="separator" aria-orientation="vertical" aria-label="Resize the side panel (double-click to reset)" tabindex="0" title="Drag to resize; double-click to reset"></div>
-          <div class="side" id="side" data-full><div class="sin">
+          <div class="pgut" id="pgut" role="separator" aria-orientation="vertical" aria-label="Resize the side panel (double-click to reset)" tabindex="0" title="Drag to resize; double-click to reset"></div>
+          <div class="side" id="side"><div class="sin">
           <div class="tabs stabs" id="stabs" role="tablist"><button type="button" role="tab" id="tabFind" aria-selected="true">Find Agents</button><button type="button" role="tab" id="tabList" aria-selected="false">All Alerts</button><button type="button" role="tab" id="tabAlert" aria-selected="false">Active Alerts <b class="num" id="nOpenTab"></b></button></div>
           <aside class="finder spane" id="finder" aria-label="Find agents by id">
             <form id="idForm" autocomplete="off"><label class="label" for="idIn">Find agents</label>
@@ -346,8 +330,8 @@ html.embed .pgrid, html.embed .pgrid.wide { grid-template-columns: minmax(0, 1fr
           <div class="spane alpane" id="noActive" hidden role="tabpanel" aria-labelledby="tabAlert"><p class="caption">No active alerts. When the monitor detects a coordinated subnetwork, collection pauses and the alert opens here.</p></div>
           </div></div>
         </div>
-        <div class="chips pick" id="subPick" data-full hidden></div>
-        <p class="caption" id="pcap" data-full></p>
+        <div class="chips pick" id="subPick" hidden></div>
+        <p class="caption" id="pcap"></p>
         
       </div>
     </div>

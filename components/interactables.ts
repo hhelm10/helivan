@@ -1,5 +1,5 @@
 // The interactables shown on the homepage.
-// `embed` is what loads inside the site's frames; `href` opens the full page.
+// `embed` is the money-shot chart shown in the carousel; `href` opens the full demo.
 
 export type Pillar = "monitoring" | "evaluation & detection" | "intervention";
 
@@ -27,15 +27,15 @@ export const interactables: Interactable[] = [
       "agents in shared environments will naturally start to coordinate and collude. detect these subnetworks in real time.",
     pillar: "monitoring",
     href: "/p/decs",
-    embed: "/p/decs?embed=1",
+    embed: "/p/decs/shot.html",
     domain: "helivan.io/p/decs",
     summary:
       "Finding groups of agents that move together among 2,574 Moltbook agents.",
     looking:
       "each dot is an agent on Moltbook. our monitor alerts you whenever a group of agents begins coordinating.",
     try: [
-      "Drag the timeline to move through the week",
-      "Drag the agents to rotate the view",
+      "switch between feb 2, 4 and 5 to watch the group form",
+      "hover a dot to see the agent",
     ],
     accent: "#2a78d6",
   },
@@ -47,12 +47,15 @@ export const interactables: Interactable[] = [
       "one compromised agent can poison the memory of every agent it talks to. detect contamination as it spreads, and cut it off.",
     pillar: "evaluation & detection",
     href: "/p/awa",
-    embed: "/p/awa?embed=1",
+    embed: "/p/awa/shot.html",
     domain: "helivan.io/p/awa",
     summary: "A sleeper agent poisons a network of agents; a control chart catches it.",
     looking:
-      "each node is an agent answering the others' questions. one turns into a sleeper. our monitor alerts you when the network's answers leave their normal range.",
-    try: [],
+      "five agents share what they learn. at step 400 one turns sleeper; the control chart alarms ten steps later, and cutting it off keeps the rest at 61% accuracy instead of 5%.",
+    try: [
+      "switch between the fast, slow and clean runs",
+      "hover to read any step",
+    ],
     accent: "#d64545",
   },
   {
@@ -63,13 +66,16 @@ export const interactables: Interactable[] = [
       "research swarms trade money for time. our system intelligently allocates agents to different promising lines of work, reducing redundant work by 13% and increasing discovery by 15%.",
     pillar: "intervention",
     href: "/p/mrs",
-    embed: "/p/mrs?embed=1",
+    embed: "/p/mrs/shot.html",
     domain: "helivan.io/p/mrs",
     summary:
       "40 research agents on a $3 budget, reallocated by a monitor as they work.",
     looking:
-      "A recorded run of 40 language-model agents working on quantum complexity theory. After every round the monitor flags agents that duplicate each other, stall or head for a known dead end, and an operator moves or stops them.",
-    try: [],
+      "each line is one research agent's line of work over the run. when agents duplicate each other, stall or head for a dead end, the monitor moves them (green). stars are real 2025–26 papers the swarm anticipated.",
+    try: [
+      "scrub the rounds with the slider",
+      "hover a path to see what that agent worked on",
+    ],
     accent: "#1baf7a",
   },
   {
@@ -80,13 +86,16 @@ export const interactables: Interactable[] = [
       "your agent's behavior changes whenever its base model, harness, memory system, etc. changes. we efficiently re-evaluate your agent to see exactly what changed.",
     pillar: "evaluation & detection",
     href: "/p/effv",
-    embed: "/p/effv?embed=1",
+    embed: "/p/effv/shot.html",
     domain: "helivan.io/p/effv",
     summary:
       "Predict a model's benchmark scores from a fraction of the queries.",
     looking:
-      "each square is a coding task. we re-run the changed agent on a few well-chosen tasks, predict its full benchmark score, and show which tasks flipped.",
-    try: [],
+      "we re-ran the new claude 3.5 sonnet agent on 10 well-chosen tasks out of 500. the band is our 90% interval for its full score; the grey line is the plain average of the tasks run.",
+    try: [
+      "switch between most informative and random task order",
+      "hover to see each task and whether it flipped",
+    ],
     accent: "#eda100",
   },
   {
@@ -97,12 +106,15 @@ export const interactables: Interactable[] = [
       "a swarm of agents shifts as the world around it changes. we monitor how a swarm of FOMC digital twins moves with inflation, jobs and rate decisions.",
     pillar: "monitoring",
     href: "/p/pbi",
-    embed: "/p/pbi?embed=1",
+    embed: "/p/pbi/shot.html",
     domain: "helivan.io/p/pbi",
     summary: "Digital twins of the FOMC, tracked meeting by meeting against the economy.",
     looking:
-      "each line is a digital twin of an FOMC member. our monitor alerts you when the swarm shifts, splits or moves with the economy.",
-    try: [],
+      "each grey line is a digital twin of an FOMC member. the swarm's mean stance (purple) tracks inflation, and our monitor flags when it splits or shifts.",
+    try: [
+      "switch between core PCE and CPI",
+      "hover a meeting or a twin's line",
+    ],
     accent: "#4a3aa7",
   },
 

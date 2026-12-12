@@ -171,7 +171,3 @@ ul.sum small { font-family: var(--font-data); font-size: 11px; color: var(--ink-
    which shows its own title and description, so the page's header and how-to text are hidden. */
 html.embed body { padding-block: 16px 24px; }
 html.embed header, html.embed .wrap > .sec-head:first-of-type, html.embed footer { display: none; }
-/* ...and as a highlight: just the main view and its playback. The side panel, page-specific settings ([data-full])
-   and the post-hoc analysis stay on the full page. */
-html.embed .main > .side, html.embed .analysis, html.embed #analysis, html.embed [data-full], html.embed .bar .sep { display: none !important; }
-html.embed .main { grid-template-columns: minmax(0, 1fr); }

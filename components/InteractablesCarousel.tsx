@@ -56,21 +56,37 @@ export const InteractablesCarousel = () => {
       />
 
       {/* controls */}
-      <div className="relative site-container flex flex-wrap items-center gap-3 mb-8">
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Interactables">
-          {interactables.map((it, i) => (
-            <button
-              key={it.slug}
-              role="tab"
-              aria-selected={i === active}
-              onClick={() => go(i)}
-              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium transition-colors ${
-                i === active ? "bg-midnight text-white" : "bg-white border border-hairline text-brand-muted hover:text-midnight"
-              }`}
-            >
-              {it.tab}
-            </button>
-          ))}
+      <div className="relative site-container flex flex-wrap items-center gap-3 mb-10">
+        <div className="min-w-0 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div
+            className="inline-flex items-center gap-1 rounded-full border border-hairline bg-mist p-1"
+            role="tablist"
+            aria-label="Interactables"
+          >
+            {interactables.map((it, i) => {
+              const on = i === active;
+              return (
+                <button
+                  key={it.slug}
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => go(i)}
+                  className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-medium transition-all duration-300 ${
+                    on
+                      ? "bg-white text-midnight shadow-[0_1px_2px_rgba(10,22,56,0.08),0_6px_16px_-6px_rgba(10,22,56,0.22)]"
+                      : "text-brand-muted hover:text-midnight hover:bg-white/60"
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`w-2 h-2 rounded-full transition-all duration-300 ${on ? "scale-100" : "scale-75 opacity-50"}`}
+                    style={{ background: it.accent, boxShadow: on ? `0 0 0 3px ${it.accent}26` : "none" }}
+                  />
+                  {it.tab}
+                </button>
+              );
+            })}
+          </div>
         </div>
         <div className="ml-auto flex items-center gap-3">
           <span className="font-mono text-[12px] text-brand-muted tabular-nums">
