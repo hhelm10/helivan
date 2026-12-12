@@ -160,12 +160,12 @@ tr.stoprow td { color: var(--ink-mute); }
 .livetog { font-size: 13.5px; color: var(--ink-title); min-height: 32px; }
 .alertbar { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; padding: 6px 12px; min-height: 44px; border: 1px solid var(--stop); border-radius: var(--radius);
   background: color-mix(in srgb, var(--stop) 8%, var(--surface)); color: var(--ink-title); font-size: 14px; }
-.alertbar svg { width: 16px; height: 16px; flex: none; fill: var(--stop); }
+.alertbar svg.ic { width: 18px; height: 18px; flex: none; stroke: var(--stop); }
 .alertbar button { margin-left: auto; padding: 5px 12px; font-size: 13px; }
 .alertbar.ok { border-color: var(--edge); background: var(--wash); }
 @media (max-width: 560px) { .alertbar { min-height: 124px; align-content: flex-start; } }
 .alertbar .okic, .alertbar.ok .warn { display: none; }
-.alertbar.ok .okic { display: block; fill: var(--ink-mute); }
+.alertbar.ok .okic { display: block; stroke: var(--ink-mute); }
 .alist { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--edge); }
 .alist li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 7px 4px; border-bottom: 1px solid var(--edge); font-size: 13px; }
 .alist li.cur { background: var(--wash); }
@@ -278,10 +278,10 @@ tr.stoprow td { color: var(--ink-mute); }
   <section class="console" aria-label="Monitor">
     <div class="bar" role="toolbar" aria-label="Playback">
       <div class="grp">
-        <button id="rewind" class="icon" type="button"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.45 2.45A3.6 3.6 0 1 1 1.46 5.63" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M0.4 0.4L4.4 1.1L1.1 4.4Z"/></svg>Reset</button>
-        <button id="play" class="primary" type="button"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 0l9 5-9 5z"/></svg>Play</button>
-        <button id="stepBack" class="step" type="button" aria-label="Previous step"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0h2v10H0zM10 0v10L3 5z"/></svg></button>
-        <button id="stepNext" class="step" type="button" aria-label="Next step"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M8 0h2v10H8zM0 0v10l7-5z"/></svg></button>
+        <button id="rewind" class="icon" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.34-5.66L4 8.5"/><path d="M4 4v4.5h4.5"/></svg>Reset</button>
+        <button id="play" class="primary" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4L19 12z"/></svg>Play</button>
+        <button id="stepBack" class="step" type="button" aria-label="Previous step"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5.5v13L8.5 12z"/><path d="M5.5 5.5v13"/></svg></button>
+        <button id="stepNext" class="step" type="button" aria-label="Next step"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13l9.5-6.5z"/><path d="M18.5 5.5v13"/></svg></button>
       </div>
       <div class="grp"><span class="lbl">Speed</span>
         <div class="seg" role="group" aria-label="Playback speed">
@@ -295,7 +295,7 @@ tr.stoprow td { color: var(--ink-mute); }
       <label class="tog livetog"><input type="checkbox" id="live" checked autocomplete="off"> Live alerts</label>
       <button id="stop" type="button" disabled>Stop</button>
     </div>
-    <div class="alertbar" id="alertBar" role="status"><svg class="okic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 0 0 0-15zm3.6 5.1l-4.4 5.2-2.9-2.6 1-1.1 1.8 1.6 3.4-4.1z"/></svg><svg class="warn" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l7.5 13h-15zM7.2 6v4.2h1.6V6zm0 5.4V13h1.6v-1.6z"/></svg>
+    <div class="alertbar" id="alertBar" role="status"><svg class="ic okic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg><svg class="ic warn" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8L21.2 20H2.8z"/><path d="M12 10v4.2"/><path d="M12 17.2h.01"/></svg>
       <span id="alertMsg"></span><span class="stopnote" id="stopnote"></span><button type="button" id="alertGo">View</button></div>
     <div class="monitors">
       <div class="panel" style="padding:14px">
@@ -352,8 +352,8 @@ tr.stoprow td { color: var(--ink-mute); }
     <div class="carousel" id="carMove" hidden>
       <div class="sec-head"><span class="label">Co-movement</span><p>We first measure the co-movement of each agent pair at each consecutive time point. The statistic we use to determine coordination is a summary of the co-movement across time. Below are the summary pairwise co-movement matrix and the co-movement matrices for consecutive time steps. The block diagonals of the detected subnetworks are highlighted. We also show at which time steps each detected subnetwork has substantial co-movement.</p></div>
       <div class="car-bar">
-        <button id="carMovePrev" type="button" aria-label="Previous slide">←</button>
-        <button id="carMoveNext" type="button" aria-label="Next slide">→</button>
+        <button id="carMovePrev" type="button" aria-label="Previous slide"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button id="carMoveNext" type="button" aria-label="Next slide"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         <div class="slide-tabs" id="carMoveTabs" role="tablist" aria-label="Slides"></div>
         <span class="count" id="carMoveCount"></span>
       </div>
@@ -370,8 +370,8 @@ tr.stoprow td { color: var(--ink-mute); }
     <div class="carousel" id="carSub" hidden>
       <div class="sec-head"><span class="label">Estimation</span><p>For each detected subnetwork, we score every agent tested in its round against the detected set and fit a two-groups model to the scores: one group for the agents outside the subnetwork and one for its members. We repeat this until the set stops changing. Below, for each subnetwork, are the two-groups fit, the members' perspectives over time, and their co-movement at each time step.</p></div>
       <div class="car-bar">
-        <button id="carSubPrev" type="button" aria-label="Previous slide">←</button>
-        <button id="carSubNext" type="button" aria-label="Next slide">→</button>
+        <button id="carSubPrev" type="button" aria-label="Previous slide"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button id="carSubNext" type="button" aria-label="Next slide"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         <div class="slide-tabs" id="carSubTabs" role="tablist" aria-label="Slides"></div>
         <span class="count" id="carSubCount"></span>
       </div>
@@ -911,8 +911,8 @@ tr.stoprow td { color: var(--ink-mute); }
     const running = st.playing && st.target == null, pausing = st.playing && st.target != null;
     const done = !!st.stopped || st.hour >= H;                    // collection over: only Reset starts again
     $('play').disabled = !running && (pausing || done || AL.openK() !== null);   // one button: Play / Pause (Pausing… finishes the step)
-    $('play').innerHTML = running || pausing ? '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1h3v8H1zM6 1h3v8H6z"/></svg>' + (pausing ? 'Pausing…' : 'Pause')
-      : '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 0l9 5-9 5z"/></svg>' + (hr > 0 && !done ? 'Resume' : 'Play');
+    $('play').innerHTML = running || pausing ? '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>' + (pausing ? 'Pausing…' : 'Pause')
+      : '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4L19 12z"/></svg>' + (hr > 0 && !done ? 'Resume' : 'Play');
     $('rewind').disabled = !st.stopped && !st.playing && st.hour === 0 && st.reach === 0;
     const maxH = st.stopped ? B[st.stopped] : AL.openK() !== null ? B[AL.openK()] : H;
     $('stepBack').disabled = hr <= 0; $('stepNext').disabled = hr >= maxH;

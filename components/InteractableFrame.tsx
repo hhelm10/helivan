@@ -76,9 +76,10 @@ export const InteractableFrame = ({
           href={href}
           target={external ? "_blank" : undefined}
           rel={external ? "noopener noreferrer" : undefined}
-          className="shrink-0 text-[12.5px] font-medium text-steel hover:text-midnight transition-colors"
+          className="shrink-0 inline-flex items-center gap-1 text-[12.5px] font-medium text-steel hover:text-midnight transition-colors"
         >
-          open full page ↗
+          open full page
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7" /><path d="M8 7h9v9" /></svg>
         </a>
       </div>
       <div ref={box} className="relative bg-mist overflow-hidden" style={{ height: fit.boxH }}>
