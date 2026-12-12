@@ -385,37 +385,14 @@ export default function Research() {
         </div>
       </section>
 
-      {/* CTA Section */}
-      <section className="relative py-20 px-4 bg-gradient-to-b from-[#F4F7FC] to-white">
-        <div className="max-w-3xl mx-auto text-center">
-          <FadeIn>
-            <h2 className="font-grotesk text-2xl md:text-3xl font-semibold text-[#0A1638] mb-4">
-              interested in collaborating?
-            </h2>
-            <p className="text-[#5C6B8A] text-lg mb-8">
-              we're always looking for research partners and collaborators.
-            </p>
-            <a
-              href="mailto:info@helivan.io"
-              className="inline-flex items-center justify-center gap-2 px-[18px] py-[11px] bg-[#0A1638] text-white text-sm font-semibold rounded-[10px] hover:bg-[#263C5C] transition-colors duration-200"
-            >
-              Get in touch
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M17 8l4 4m0 0l-4 4m4-4H3"
-                />
-              </svg>
-            </a>
-          </FadeIn>
-        </div>
+      {/* Contact */}
+      <section className="px-4 pb-16 pt-4">
+        <p className="max-w-6xl mx-auto text-center text-sm text-[#5C6B8A]">
+          research partners and collaborators:{" "}
+          <a href="mailto:info@helivan.io" className="text-[#0A1638] font-medium underline underline-offset-4 decoration-[#C9D3E3] hover:decoration-[#0A1638] transition-colors">
+            get in touch
+          </a>
+        </p>
       </section>
 
       <Footer />
