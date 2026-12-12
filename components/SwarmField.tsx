@@ -33,8 +33,24 @@ type Incident = { kind: Kind; members: Agent[]; phase: "brew" | "alert" | "conta
 type Line = { txt: string; col: string };
 type Ripple = { x: number; y: number; r: number; life: number };
 
-export const SwarmField = ({ className = "" }: { className?: string }) => {
+type Builder = { src: Agent; sx: number; sy: number; tx: number; ty: number; cx: number; cy: number; delay: number; dur: number; launched: boolean };
+
+export const SwarmField = ({
+  className = "",
+  title,
+  onBuilt,
+  buildAfterMs = 5000,
+}: {
+  className?: string;
+  /* the headline the agents assemble; it should start invisible and be shown by onBuilt */
+  title?: React.RefObject<HTMLElement>;
+  onBuilt?: () => void;
+  buildAfterMs?: number;
+}) => {
   const ref = useRef<HTMLCanvasElement>(null);
+  const buildRef = useRef<HTMLCanvasElement>(null);
+  const builtCb = useRef(onBuilt);
+  builtCb.current = onBuilt;
 
   useEffect(() => {
     const cv = ref.current;
@@ -47,6 +63,125 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
     let inc: Incident | null = null, nextAt = 90;
     let log: Line[] = [];
     const ptr = { x: -1e4, y: -1e4, sx: -1e4, sy: -1e4, in: false, a: 0 };
+
+    /* Headline build: after buildAfterMs (or the first click) agents send out builders that
+       assemble the headline's letters left to right, linking up as they land. Then the real
+       text fades in (onBuilt) and the builders fade out. Drawn on a second canvas above the
+       hero's white fade so the letters stay crisp. */
+    const bcv = buildRef.current, bctx = bcv?.getContext("2d") ?? null;
+    const build = { phase: (title ? "wait" : "done") as "wait" | "run" | "fade" | "done", t0: 0, end: 0, step: 6, pts: [] as Builder[], links: [] as [number, number][] };
+    const startFrame = Math.round((buildAfterMs / 1000) * 60);
+    const finishBuild = () => {
+      if (build.phase === "done") return;
+      build.phase = "done"; build.pts = []; build.links = [];
+      bctx?.clearRect(0, 0, w, h);
+      builtCb.current?.();
+    };
+    const sampleTitle = () => {
+      const el = title?.current;
+      if (!el) return [];
+      const cr = cv.getBoundingClientRect(), r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el), fs = parseFloat(cs.fontSize) || 64;
+      const off = document.createElement("canvas");
+      off.width = Math.max(1, Math.ceil(r.width)); off.height = Math.max(1, Math.ceil(r.height));
+      const o = off.getContext("2d", { willReadFrequently: true });
+      if (!o) return [];
+      o.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const ls = cs.letterSpacing && cs.letterSpacing !== "normal" ? cs.letterSpacing : "0px";
+      if ("letterSpacing" in o) (o as unknown as { letterSpacing: string }).letterSpacing = ls;
+      o.textAlign = "center"; o.textBaseline = "alphabetic";
+      const txt = (el.textContent || "").trim();
+      const m = o.measureText(txt);
+      const asc = m.fontBoundingBoxAscent ?? m.actualBoundingBoxAscent, desc = m.fontBoundingBoxDescent ?? m.actualBoundingBoxDescent;
+      o.fillText(txt, off.width / 2, off.height / 2 + (asc - desc) / 2);
+      const img = o.getImageData(0, 0, off.width, off.height).data;
+      const st = Math.max(3, Math.round(fs / 16));
+      build.step = st;
+      const pts: { x: number; y: number }[] = [];
+      for (let y = Math.floor(st / 2); y < off.height; y += st)
+        for (let x = Math.floor(st / 2); x < off.width; x += st)
+          if (img[(y * off.width + x) * 4 + 3] > 140) pts.push({ x: r.left - cr.left + x, y: r.top - cr.top + y });
+      return pts;
+    };
+    const startBuild = () => {
+      if (build.phase !== "wait") return;
+      const targets = sampleTitle();
+      const srcs = agents.filter((a) => a.state !== "iso");
+      if (!targets.length || !srcs.length || !bctx) { finishBuild(); return; }
+      let x0 = Infinity, x1 = -Infinity;
+      for (const p of targets) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); }
+      // each target is built by one of the nearest few agents, so work flows out of the swarm
+      build.pts = targets.map((p) => {
+        const near = [...srcs].sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 6);
+        const src = near[Math.floor(Math.random() * near.length)];
+        return {
+          src, sx: 0, sy: 0, tx: p.x, ty: p.y, cx: 0, cy: 0,
+          delay: ((p.x - x0) / Math.max(1, x1 - x0)) * 80 + Math.random() * 30,
+          dur: 50 + Math.random() * 30, launched: false,
+        };
+      });
+      const idx = new Map(build.pts.map((b, i) => [`${Math.round(b.tx)},${Math.round(b.ty)}`, i]));
+      build.links = [];
+      build.pts.forEach((b, i) => {
+        for (const [dx, dy] of [[build.step, 0], [0, build.step], [build.step, build.step]]) {
+          const j = idx.get(`${Math.round(b.tx + dx)},${Math.round(b.ty + dy)}`);
+          if (j !== undefined) build.links.push([i, j]);
+        }
+      });
+      build.phase = "run"; build.t0 = t;
+      build.end = t + Math.max(...build.pts.map((b) => b.delay + b.dur)) + 20;
+      say(`coordinating · ${new Set(build.pts.map((b) => b.src)).size} agents assigned`, C.ok);
+    };
+    const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+    const stepBuild = () => {
+      if (build.phase === "wait" && t >= startFrame) startBuild();
+      if (build.phase === "run" && t >= build.end) {
+        build.phase = "fade"; build.end = t + 55;
+        say("formation complete", C.ok);
+        builtCb.current?.();
+      }
+      if (build.phase === "fade" && t >= build.end) finishBuild();
+    };
+    const drawBuild = () => {
+      if (!bctx || build.phase === "wait" || build.phase === "done") return;
+      bctx.clearRect(0, 0, w, h);
+      const k = build.phase === "fade" ? Math.max(0, (build.end - t) / 55) : 1;
+      const pos = build.pts.map((b) => {
+        const p = (t - build.t0 - b.delay) / b.dur;
+        if (p <= 0) return null;
+        if (!b.launched) {                                // launch from where its agent is now
+          b.launched = true; b.sx = b.src.x; b.sy = b.src.y;
+          const mx = (b.sx + b.tx) / 2, my = (b.sy + b.ty) / 2, dx = b.tx - b.sx, dy = b.ty - b.sy;
+          const bend = (Math.random() - 0.5) * 0.5;
+          b.cx = mx - dy * bend; b.cy = my + dx * bend;
+        }
+        const e = ease(Math.min(1, p)), u = 1 - e;
+        return { x: u * u * b.sx + 2 * u * e * b.cx + e * e * b.tx, y: u * u * b.sy + 2 * u * e * b.cy + e * e * b.ty, done: p >= 1, p };
+      });
+      // lattice between landed neighbours
+      bctx.strokeStyle = C.res; bctx.lineWidth = 0.8; bctx.globalAlpha = 0.22 * k;
+      bctx.beginPath();
+      for (const [i, j] of build.links) {
+        const a = pos[i], b = pos[j];
+        if (a?.done && b?.done) { bctx.moveTo(a.x, a.y); bctx.lineTo(b.x, b.y); }
+      }
+      bctx.stroke();
+      // coordination links from agents to the builders they just sent
+      bctx.strokeStyle = C.agent; bctx.globalAlpha = 0.12 * k;
+      bctx.beginPath();
+      build.pts.forEach((b, i) => {
+        const q = pos[i];
+        if (q && !q.done && q.p < 0.35) { bctx.moveTo(b.src.x, b.src.y); bctx.lineTo(q.x, q.y); }
+      });
+      bctx.stroke();
+      for (const q of pos) {
+        if (!q) continue;
+        bctx.fillStyle = q.done ? C.res : C.agent;
+        bctx.globalAlpha = (q.done ? 0.85 : 0.6) * k;
+        bctx.beginPath(); bctx.arc(q.x, q.y, q.done ? Math.max(1.3, build.step * 0.28) : 1.6, 0, Math.PI * 2); bctx.fill();
+      }
+      bctx.globalAlpha = 1;
+    };
 
     const clock = () => new Date().toTimeString().slice(0, 8);
     const say = (txt: string, col = C.mute) => { log.push({ txt: `${clock()}  ${txt}`, col }); if (log.length > 4) log.shift(); };
@@ -85,6 +220,8 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
       w = r.width; h = r.height;
       cv.width = w * dpr; cv.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (bcv && bctx) { bcv.width = w * dpr; bcv.height = h * dpr; bctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+      if (build.phase === "run" || build.phase === "fade") finishBuild(); // layout changed mid-build: just show the text
       seed();
     };
 
@@ -134,11 +271,12 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
 
     const step = () => {
       t += 1;
+      stepBuild();
       ptr.sx += (ptr.x - ptr.sx) * 0.2; ptr.sy += (ptr.y - ptr.sy) * 0.2;
       ptr.a += ((ptr.in ? 1 : 0) - ptr.a) * 0.08;
 
       // incident lifecycle
-      if (!inc && t >= nextAt) startIncident();
+      if (!inc && t >= nextAt && build.phase === "done") startIncident();
       if (inc) {
         const age = t - inc.t0;
         if (inc.kind === "collusion" && inc.phase !== "contain") {   // the group converges and moves as one
@@ -336,6 +474,7 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
         });
       }
       ctx.globalAlpha = 1;
+      drawBuild();
     };
 
     const loop = () => { step(); draw(); raf = requestAnimationFrame(loop); };
@@ -355,6 +494,7 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
       if ((e.target as HTMLElement)?.closest?.("a,button,input,textarea,select,label")) return;
       const p = local(e);
       if (!p.inside) return;
+      if (build.phase === "wait") { startBuild(); return; }
       let best: Agent | null = null, bd = 26;
       for (const a of agents) { const d = Math.hypot(a.x - p.x, a.y - p.y); if (d < bd && a.state !== "iso") { bd = d; best = a; } }
       if (best) {
@@ -368,6 +508,7 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
     };
 
     resize();
+    if (still) finishBuild();
     if (still) { for (let i = 0; i < 330; i++) step(); draw(); }
     else {
       loop();
@@ -392,7 +533,12 @@ export const SwarmField = ({ className = "" }: { className?: string }) => {
     };
   }, []);
 
-  return <canvas ref={ref} className={className} aria-hidden="true" />;
+  return (
+    <>
+      <canvas ref={ref} className={className} aria-hidden="true" />
+      {title && <canvas ref={buildRef} className="absolute inset-0 w-full h-full z-[5] pointer-events-none" aria-hidden="true" />}
+    </>
+  );
 };
 
 export default SwarmField;

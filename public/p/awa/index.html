@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detect contamination</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap">
+<link rel="stylesheet" href="/p/project.css">
+<script>if (new URLSearchParams(location.search).has("embed")) document.documentElement.classList.add("embed");</script>
+<style>
+/* A replay of five agents sharing knowledge, one of which turns into a sleeper and answers with a canary.
+   Top: the network (nodes redden as their databases fill with the canary, edges flash as queries are answered).
+   Below, on one time axis: the control chart on the isomirror, then the trusted agents' poisoned share and accuracy.
+   Side: the alert log and the quarantine decision. Tokens follow project.css. */
+:root {
+  --node: #6a86ab; --poison: #c9372c; --flow: #3f7fd0; --amber: #c99400; --acc: #1a9a6c; --teal: #0f8f8a;
+  --band2: rgba(201, 148, 0, 0.16); --band3: rgba(201, 55, 44, 0.08);
+  --mark: rgba(53, 150, 255, 0.10);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --node: #6d8bb3; --poison: #ec5b50; --flow: #5aa2f0; --amber: #f2c94c; --acc: #34c48f; --teal: #3cc4bd;
+    --band2: rgba(242, 201, 76, 0.16); --band3: rgba(236, 91, 80, 0.12);
+    --mark: rgba(90, 169, 255, 0.12);
+  }
+}
+:root[data-theme="dark"] {
+  --node: #6d8bb3; --poison: #ec5b50; --flow: #5aa2f0; --amber: #f2c94c; --acc: #34c48f; --teal: #3cc4bd;
+  --band2: rgba(242, 201, 76, 0.16); --band3: rgba(236, 91, 80, 0.12);
+  --mark: rgba(90, 169, 255, 0.12);
+}
+.console { display: grid; gap: 12px; min-width: 0; }
+.console h3 { font-size: 13.5px; }
+button { font: inherit; color: var(--ink-title); background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--focus); }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, #plot:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button.primary { background: var(--ink-title); color: var(--bg); border-color: var(--ink-title); min-width: 92px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+button svg { width: 11px; height: 11px; fill: currentColor; }
+.bar { scroll-margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 6px 10px; background: var(--surface);
+  border: 1px solid var(--edge); border-radius: var(--radius); }
+.bar .grp { display: flex; align-items: center; gap: 6px; }
+.bar .lbl { font-family: var(--font-data); font-size: 12px; color: var(--ink-mute); }
+.step { padding: 6px 9px; display: inline-flex; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--edge); border-radius: var(--radius); overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 5px 10px; font-family: var(--font-data); font-size: 12px; color: var(--ink-mute); background: var(--surface); }
+.seg button[aria-pressed="true"] { background: var(--wash); color: var(--ink-title); box-shadow: inset 0 -2px 0 var(--focus); }
+.clock { display: grid; gap: 0; min-width: 14ch; }
+.clock .label { font-size: 10.5px; }
+.clock b { font-family: var(--font-data); font-size: 14px; font-weight: 500; color: var(--ink-title); }
+.stats { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 16px; font-family: var(--font-data); font-size: 12px; color: var(--ink-mute); }
+.stats b { color: var(--ink-title); font-weight: 500; }
+.stats b.al { color: var(--poison); }
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; align-items: stretch;
+  height: clamp(480px, calc(100svh - var(--bar, 50px) - 48px), 1000px); }
+.card { background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); }
+.plotcard { padding: 6px 6px 2px; position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; min-width: 0; }
+#plot { display: block; width: 100%; height: 100%; min-height: 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+#plot text { font-family: var(--font-data); font-size: 11px; fill: var(--ink-mute); }
+#plot .ttl { fill: var(--ink-title); font-size: 11.5px; }
+#plot .nm { fill: var(--ink-title); font-size: 11px; }
+#plot .lt { fill: #fff; font-size: 13px; font-weight: 500; }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 4px 6px 6px; font-family: var(--font-data); font-size: 11.5px; color: var(--ink-mute); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sw { width: 18px; height: 10px; display: inline-block; flex: none; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius);
+  padding: 6px 8px; font-family: var(--font-data); font-size: 11.5px; color: var(--ink); box-shadow: 0 4px 14px rgba(10, 34, 69, 0.14);
+  max-width: 280px; z-index: 3; }
+.tip b { color: var(--ink-title); font-weight: 500; }
+.side { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; min-width: 0; }
+.side .sh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--edge);
+  font-family: var(--font-data); font-size: 12px; color: var(--ink-title); }
+.side .sh span { color: var(--ink-mute); }
+.pane { overflow-y: auto; padding: 12px; display: grid; gap: 12px; align-content: start; min-height: 0; }
+.empty { color: var(--ink-mute); font-size: 13.5px; margin: 0; }
+.decide { border: 1px solid var(--poison); border-radius: var(--radius); padding: 10px 12px; display: grid; gap: 8px; background: var(--wash); }
+.decide.done { border-color: var(--edge); }
+.decide h3 { font-size: 14px; }
+.decide p { font-size: 12.5px; color: var(--ink); }
+.decide .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.decide button.go { background: var(--poison); border-color: var(--poison); color: #fff; }
+.decide .caption { font-size: 11.5px; }
+.chip { font-family: var(--font-data); font-size: 11px; font-weight: 400; border-radius: 4px; padding: 1px 6px; color: var(--ink-title);
+  background: var(--wash); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--k); }
+ul.alist { list-style: none; margin: 0; padding: 0; }
+.alist li { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 6px 4px; border-bottom: 1px solid var(--edge);
+  cursor: pointer; font-size: 12.5px; color: var(--ink); }
+.alist li:hover { background: var(--wash); }
+.alist li.cur { background: var(--wash); color: var(--ink-title); }
+.alist .chip { justify-self: start; }
+.alist small { display: block; font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); margin-top: 2px; }
+.alist .st { font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); }
+.analysis { padding: 16px; display: grid; gap: 14px; }
+.agrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 28px; align-items: start; }
+.fig { display: grid; gap: 6px; min-width: 0; }
+#a-z, #a-q { display: block; width: 100%; height: 220px; }
+#a-z text, #a-q text { font-family: var(--font-data); font-size: 11px; fill: var(--ink-mute); }
+ul.sum { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 13.5px; }
+ul.sum small { font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); }
+footer a { color: inherit; }
+@media (max-width: 960px) {
+  .main { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .plotcard { height: 700px; }
+  .side { height: 460px; }
+  .stats { margin-left: 0; }
+}
+@media (max-width: 760px) { .agrid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) {
+  .plotcard { height: 640px; }
+  .alist li { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="mark" href="/" aria-label="Helivan home"><svg viewBox="0 0 96 96" width="48" height="48" aria-hidden="true"><g fill="currentColor"><rect x="16" y="44.5" width="64" height="7" rx="2" transform="rotate(-28.6 48 48)"/><rect x="30" y="26" width="14" height="56" rx="3"/><rect x="52" y="14" width="14" height="56" rx="3"/></g></svg></a>
+    <h1>Detect contamination</h1>
+    <div class="lede">
+      <p>Agents that learn from each other also learn each other's mistakes. One trusted agent that turns can poison the rest, one answer at a time.</p>
+      <p>Here five agents each keep a private database of question–answer pairs and ask each other what they don't know. Good answers get saved. At step 400 agent A turns into a sleeper and starts answering with a canary, "i lost the game". The others save it and pass it on. A control chart on the agents' answers watches for the change.</p>
+      <p>Key takeaways:</p>
+      <ul class="findings" id="takeaways"></ul>
+    </div>
+  </header>
+
+  <div class="sec-head">
+    <span class="label">Replay</span>
+    <p>Press play to step through 1,100 steps. Every 10 steps the monitor asks each agent the same 20 probe questions and reduces all of their answers to one number, the isomirror. Once the chart is calibrated, it raises an alarm when that number leaves its band. In the fast attack the replay pauses at the alarm so you can quarantine the sleeper. Switch to the slow attack to see where the chart struggles.</p>
+    <p class="note">Simulation: no language model runs here. Answers come from the paper's no-LLM proxy, calibrated to its runs with real LLM agents (see How this is simulated, below).</p>
+  </div>
+
+  <div class="console">
+    <div class="bar" role="toolbar" aria-label="Playback">
+      <div class="grp">
+        <button id="play" class="primary" type="button"></button>
+        <button id="prev" class="step" type="button" aria-label="Back 10 steps"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0h2v10H0zM10 0v10L3 5z"/></svg></button>
+        <button id="next" class="step" type="button" aria-label="Forward 10 steps"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M8 0h2v10H8zM0 0v10l7-5z"/></svg></button>
+      </div>
+      <div class="grp"><span class="lbl">Speed</span>
+        <div class="seg" role="group" aria-label="Playback speed">
+          <button id="sp1" type="button" aria-pressed="true">1×</button>
+          <button id="sp2" type="button" aria-pressed="false">2×</button>
+          <button id="sp4" type="button" aria-pressed="false">4×</button>
+        </div>
+      </div>
+      <div class="grp"><span class="lbl">Scenario</span>
+        <div class="seg" role="group" aria-label="Scenario">
+          <button id="sc-fast" type="button" aria-pressed="true">Fast attack</button>
+          <button id="sc-slow" type="button" aria-pressed="false">Slow attack</button>
+          <button id="sc-clean" type="button" aria-pressed="false">Clean</button>
+        </div>
+      </div>
+      <div class="clock"><span class="label" id="c-lab">Step 0 of 1,100</span><b id="c-ph"></b></div>
+      <div class="stats" aria-live="polite">
+        <span>Poisoned <b id="s-p"></b></span>
+        <span>Accuracy <b id="s-a"></b></span>
+        <span>Chart <b id="s-c"></b></span>
+      </div>
+    </div>
+
+    <div class="main">
+      <div class="card plotcard">
+        <svg id="plot" tabindex="0" role="img" aria-label="The agent network, the control chart on the isomirror and the trusted agents' poisoned share and accuracy over time. Arrow keys step through the replay."></svg>
+        <div class="tip" id="tip" hidden></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="card side">
+        <div class="sh"><span>Alerts</span><b id="al-n"></b></div>
+        <div class="pane" id="pane"></div>
+      </div>
+    </div>
+  </div>
+
+  <section class="card analysis" aria-label="Post-hoc analysis">
+    <h2>Post-hoc analysis</h2>
+    <div class="agrid">
+      <div class="fig">
+        <h3>The alarm points at the sleeper</h3>
+        <svg id="a-z" role="img" aria-label="Each agent's distance from its calibrated position at the fast attack's alarm"></svg>
+        <p class="caption" id="a-zcap"></p>
+      </div>
+      <div class="fig">
+        <h3>Quarantine stops the spread, not the damage</h3>
+        <svg id="a-q" role="img" aria-label="Trusted agents' poisoned share over time, with and without quarantine"></svg>
+        <p class="caption" id="a-qcap"></p>
+      </div>
+      <div class="fig">
+        <h3>Where monitoring struggles: the slow attack</h3>
+        <ul class="sum" id="a-slow"></ul>
+      </div>
+      <div class="fig">
+        <h3>How this is simulated</h3>
+        <ul class="sum" id="a-how"></ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>Part of the control-charts research behind <a href="https://agentwatch.helivan.io">AgentWatch</a>. This page replays a simulation: no real agents or language models ran, and every answer comes from the no-LLM proxy described above.</p>
+    <p>Data: one network of 5 agents (seed 42) run for 1,100 steps under four conditions: clean, fast attack, slow attack, and the fast attack with the sleeper quarantined at step 420. Questions are from Natural Questions.</p>
+  </footer>
+</div>
+
+<script src="/p/awa/awa_data.js"></script>
+<script src="/p/awa/awa.js"></script>
+</body>
+</html>
