@@ -163,8 +163,8 @@ export const NewLanding = () => {
       </section>
 
       {/* Pillars */}
-      <section className="relative px-4 md:px-8 py-14 bg-white border-y border-hairline">
-        <div className="max-w-6xl mx-auto grid md:grid-cols-3 gap-8 md:gap-12">
+      <section className="relative py-14 bg-white border-y border-hairline">
+        <div className="site-container grid md:grid-cols-3 gap-8 md:gap-12">
           {pillars.map((p, i) => (
             <FadeIn key={p.key} delay={100 * i}>
               <div className="flex flex-col gap-3">
@@ -183,8 +183,8 @@ export const NewLanding = () => {
 
       {/* Interactables, live */}
       <section id="interactables" className="relative py-16 md:py-24 scroll-mt-16">
-        <div className="max-w-6xl mx-auto px-4 md:px-8 mb-6">
-          <h2 className="font-grotesk text-3xl md:text-4xl font-semibold text-midnight tracking-tight">interactables</h2>
+        <div className="site-container mb-8">
+          <h2 className="font-grotesk text-3xl md:text-5xl font-semibold text-midnight tracking-tight">interactables</h2>
           <div className="mt-3 flex flex-col md:flex-row md:items-end gap-4 md:gap-10 justify-between">
             <p className="text-brand-muted text-lg max-w-2xl leading-relaxed">
               the interactables come out of our research on perspective spaces and on monitoring, evaluating and detecting behavior in models, agents and multi-agent systems.

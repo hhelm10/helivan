@@ -1479,3 +1479,10 @@ body {
   background-color: #e0edff;
   /* width and height can be anything, as long as they're equal */
 }
+
+/* One page container for every section: 16px side gutters on phones, 32px from md,
+   content capped at 72rem (1152px) so all left edges line up. */
+@layer components {
+  .site-container { width: 100%; max-width: calc(72rem + 2rem); margin-inline: auto; padding-inline: 1rem; }
+  @media (min-width: 768px) { .site-container { max-width: calc(72rem + 4rem); padding-inline: 2rem; } }
+}
