@@ -78,19 +78,19 @@ export const interactables: Interactable[] = [
     accent: "#1baf7a",
   },
   {
-    slug: "quench",
+    slug: "effv",
     title: "Evaluate an agent's behavior efficiently",
     tab: "agent evaluation",
     why:
       "your agent's behavior changes whenever its base model, harness, memory system, etc. changes. we efficiently re-evaluate your agent to see exactly what changed.",
     pillar: "evaluation & detection",
-    href: "/p/quench",
-    embed: "/p/quench",
-    domain: "helivan.io/p/quench",
+    href: "/p/effv",
+    embed: "/p/effv?embed=1",
+    domain: "helivan.io/p/effv",
     summary:
       "Predict a model's benchmark scores from a fraction of the queries.",
     looking:
-      "Quench evaluates a new model by asking only a small, well-chosen set of benchmark questions and comparing its answers with cached responses from models that were already evaluated.",
+      "each square is a coding task. we re-run the changed agent on a few well-chosen tasks, predict its full benchmark score, and show which tasks flipped.",
     try: [],
     accent: "#eda100",
   },

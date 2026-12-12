@@ -324,7 +324,7 @@
     if (a[1] === b[1] || p.k === 'New harness') return `${p.k} · ${b[1]}: ${a[0]} → ${b[0]}`;
     return `${p.k} · ${a[0]} → ${b[0]}`;
   }
-  $('pair').innerHTML = D.pairs.map((p, k) => `<option value="${k}">${esc(pairLabel(p))}</option>`).join('') + '<option value="-1">Your own pair (pick below)</option>';
+  $('pair').innerHTML = D.pairs.map((p, k) => `<option value="${k}">${esc(pairLabel(p))}</option>`).join('') + '<option value="-1">Your own pair</option>';
   const sysOpt = sorted.map((j) => `<option value="${j}">${esc(name(j))} (${D.sys[j][2].slice(0, 7)})</option>`).join('');
   $('sel-a').innerHTML = sysOpt; $('sel-b').innerHTML = sysOpt;
   function syncPick() {
@@ -436,15 +436,16 @@
     ];
     const opts = FLAB.map((s, j) => `<option value="${j}"${j === fi ? ' selected' : ''}>${s}</option>`).join('');
     const block = (k, lab, body) => `<div class="ans" style="--k:${k}"><span class="lab">${lab}</span><p>${body}</p></div>`;
-    const none = '<span class="empty">Summaries are included for tasks that flip in the listed changes.</span>';
+    const none = '<span class="empty">Summaries are included for the listed changes only: tasks that flip, and the first 20 tasks in informative order.</span>';
     let h = `<div class="th"><h3>${esc(D.tasks[i])}</h3><button type="button" id="unsel">Clear</button></div>
       <dl class="kv">${rows.join('')}</dl>
       <p class="qfull">${esc(R[0])}<small>what the rubric expects the agent to understand</small></p>
       <div class="qpick"><label class="label" for="fsel">Rubric step</label><select id="fsel">${opts}</select></div>`;
-    h += block('var(--edge)', 'Rubric: what a good run does', esc(R[fi]));
-    h += block('var(--before)', `Before · ${esc(name(A))} · ${outcome(Bm[A][i])}`, gA ? esc(gA[fi]) : none);
+    const txt = (v) => (v ? esc(v) : '<span class="empty">Nothing recorded for this step.</span>');
+    h += block('var(--edge)', 'Rubric: what a good run does', txt(R[fi]));
+    h += block('var(--before)', `Before · ${esc(name(A))} · ${outcome(Bm[A][i])}`, gA ? txt(gA[fi]) : none);
     h += block(run ? (q === 'gain' ? 'var(--gain)' : q === 'loss' ? 'var(--loss)' : 'var(--pred)') : 'var(--edge)', `After · ${esc(name(Bt))}${run ? ` · ${outcome(Bm[Bt][i])}` : ''}`,
-      run ? (gB ? esc(gB[fi]) : none) : '<span class="empty">Not run yet. Play on, or click the plot to run more tasks.</span>');
+      run ? (gB ? txt(gB[fi]) : none) : '<span class="empty">Not run yet. Play on, or click the plot to run more tasks.</span>');
     h += '<p class="caption">Rubric and summaries were written by a language model from each agent\'s trajectory on this task; solved or failed is the official SWE-bench result.</p>';
     p.innerHTML = h;
   }
@@ -534,7 +535,7 @@
       `<b>Update.</b> After each task, the new agent's outcomes so far give a posterior over its skill, starting from the spread of the reference agents' skills.`,
       `<b>Predict.</b> Skill maps to a full-benchmark score through a line fitted on the reference agents. The 90% interval combines the posterior with that line's error.`,
       `<b>Choose the next task</b> as the one whose outcome is expected to shrink the interval most. All of this runs in your browser.`,
-      `<b>Validation.</b> Each of the ${NS} agents was held out in turn and predicted from the rest; also holding out every agent built on the same base model changes the error by less than 1 pt. The demo holds out both the before and the after agent.`,
+      `<b>Validation.</b> Each of the ${NS} agents was held out in turn and predicted from the rest. In a check with random and fixed task orders, also holding out every agent built on the same base model changed the error by less than 1 pt. The demo holds out both the before and the after agent.`,
     ].map((x) => `<li>${x}</li>`).join('');
   }
 

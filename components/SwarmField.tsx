@@ -116,8 +116,8 @@ export const SwarmField = ({
         const src = near[Math.floor(Math.random() * near.length)];
         return {
           src, sx: 0, sy: 0, tx: p.x, ty: p.y, cx: 0, cy: 0,
-          delay: ((p.x - x0) / Math.max(1, x1 - x0)) * 80 + Math.random() * 30,
-          dur: 50 + Math.random() * 30, launched: false,
+          delay: ((p.x - x0) / Math.max(1, x1 - x0)) * 420 + Math.random() * 240, // ~11s of building, roughly left to right
+          dur: 90 + Math.random() * 60, launched: false,
         };
       });
       const idx = new Map(build.pts.map((b, i) => [`${Math.round(b.tx)},${Math.round(b.ty)}`, i]));
