@@ -41,6 +41,22 @@ export const interactables: Interactable[] = [
     accent: "#2a78d6",
   },
   {
+    slug: "awa",
+    title: "Detect contamination",
+    tab: "contamination",
+    why:
+      "one compromised agent can poison the memory of every agent it talks to. detect contamination as it spreads, and cut it off.",
+    pillar: "evaluation & detection",
+    href: "/p/awa",
+    embed: "/p/awa?embed=1",
+    domain: "helivan.io/p/awa",
+    summary: "A sleeper agent poisons a network of agents; a control chart catches it.",
+    looking:
+      "each node is an agent answering the others' questions. one turns into a sleeper. our monitor alerts you when the network's answers leave their normal range.",
+    try: [],
+    accent: "#d64545",
+  },
+  {
     slug: "mrs",
     title: "Monitoring and allocation in a research swarm",
     tab: "research swarm",
