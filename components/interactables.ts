@@ -116,17 +116,17 @@ export const interactables: Interactable[] = [
 export const pillars: { key: Pillar; title: string; text: string }[] = [
   {
     key: "monitoring",
-    title: "monitoring",
-    text: "view of every agent in the system: what it is doing, which tools and data it touches, and who it is coordinating with.",
+    title: "monitor",
+    text: "every agent in the system — what it is doing, which tools and data it touches, and who it is coordinating with.",
   },
   {
     key: "evaluation & detection",
-    title: "evaluation & detection",
-    text: "catch compromised, coordinating and/or drifting agents.",
+    title: "detect",
+    text: "compromised, coordinating and/or drifting agents.",
   },
   {
     key: "intervention",
-    title: "intervention",
-    text: "contain an incident while it unfolds: isolate or stop agents, revoke tool access, redirect work and budget, and direct the swarm back within policy.",
+    title: "intervene",
+    text: "in an incident as it unfolds — isolate or stop agents, direct the swarm back within policy, revoke tool access and redirect work.",
   },
 ];

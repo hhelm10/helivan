@@ -149,7 +149,7 @@ export const NewLanding = () => {
                 href="#interactables"
                 className="group inline-flex items-center justify-center gap-2 px-[18px] py-[11px] bg-midnight text-white text-sm font-semibold rounded-[10px] hover:bg-steel-deep transition-colors duration-200"
               >
-                explore interactables
+                explore
                 <svg className="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                 </svg>
@@ -184,10 +184,9 @@ export const NewLanding = () => {
       {/* Interactables, live */}
       <section id="interactables" className="relative py-16 md:py-24 scroll-mt-16">
         <div className="site-container mb-8">
-          <h2 className="font-grotesk text-3xl md:text-5xl font-semibold text-midnight tracking-tight">interactables</h2>
-          <div className="mt-3 flex flex-col md:flex-row md:items-end gap-4 md:gap-10 justify-between">
-            <p className="text-brand-muted text-lg max-w-2xl leading-relaxed">
-              the interactables come out of our research on perspective spaces and on monitoring, evaluating and detecting behavior in models, agents and multi-agent systems.
+          <div className="flex flex-col md:flex-row md:items-end gap-4 md:gap-10 justify-between">
+            <p className="text-midnight/90 text-lg md:text-xl max-w-2xl leading-relaxed">
+              the following interactables focus on monitoring, detection and intervention in multi-agent systems, and come out of our research on perspective spaces and on the behavior of models, agents and multi-agent systems.
             </p>
             <Link
               href="/research"
