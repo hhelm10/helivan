@@ -102,6 +102,15 @@ const pillarDot: Record<string, string> = {
 };
 
 export const NewLanding = () => {
+  // The headline appears once the swarm has assembled it (see SwarmField); a fallback timer
+  // makes sure it always shows, e.g. if the tab was in the background.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [built, setBuilt] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setBuilt(true), 11000);
+    return () => clearTimeout(id);
+  }, []);
+
   return (
     <div className="flex w-full min-h-screen bg-mist flex-col [overflow-x:clip]">
       <Header />
@@ -109,21 +118,26 @@ export const NewLanding = () => {
       {/* Hero */}
       <section className="relative flex flex-col w-full min-h-[82vh] justify-center items-center px-4 py-20 md:py-28 overflow-hidden">
         <GridPattern />
-        <SwarmField className="absolute inset-0 w-full h-full opacity-80" />
+        <SwarmField className="absolute inset-0 w-full h-full opacity-80" title={titleRef} onBuilt={() => setBuilt(true)} />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(244,247,252,0.88)_0%,rgba(244,247,252,0.5)_40%,rgba(244,247,252,0)_75%)] pointer-events-none" />
 
         <div className="relative z-10 max-w-5xl mx-auto text-center">
-          <FadeIn delay={100}>
-            <h1 className="font-grotesk text-midnight text-5xl md:text-7xl lg:text-8xl text-center font-semibold max-w-4xl mx-auto leading-[1.05] tracking-tight">
-              swarm control
-            </h1>
-          </FadeIn>
+          <h1
+            ref={titleRef}
+            className={`font-grotesk text-midnight text-[clamp(2.75rem,12vw,6rem)] whitespace-nowrap text-center font-semibold mx-auto leading-[1.05] tracking-tight transition-opacity duration-1000 ${
+              built ? "opacity-100" : "opacity-0"
+            }`}
+          >
+            swarm control
+          </h1>
 
-          <FadeIn delay={200}>
-            <p className="text-brand-muted text-lg md:text-xl lg:text-2xl text-center mt-8 max-w-2xl mx-auto leading-relaxed">
-              tools for monitoring, detection, and intervention of multi-agent systems.
-            </p>
-          </FadeIn>
+          <p
+            className={`text-brand-muted text-lg md:text-xl lg:text-2xl text-center mt-8 max-w-2xl mx-auto leading-relaxed transition-all duration-1000 delay-500 ${
+              built ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2"
+            }`}
+          >
+            tools for monitoring, detection, and intervention of multi-agent systems.
+          </p>
 
           <FadeIn delay={300}>
             <div className="flex flex-col sm:flex-row gap-4 justify-center mt-10">

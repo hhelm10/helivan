@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evaluate an agent's behavior efficiently</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap">
+<link rel="stylesheet" href="/p/project.css">
+<script>if (new URLSearchParams(location.search).has("embed")) document.documentElement.classList.add("embed");</script>
+<style>
+/* Re-evaluating a coding agent after a change: the "after" agent runs one task at a time, a reference panel of other agents
+   turns its outcomes into a predicted full-benchmark score, and the task grid shows which tasks flipped against the
+   "before" agent. Tokens follow project.css. */
+:root {
+  --pred: #2a78d6; --naive: #d4a20a; --before: #8a9fb4;
+  --gain: #1a9a6c; --loss: #c43d3d; --same: #afbec6;
+  --band: rgba(42, 120, 214, 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --pred: #5aa2f0; --naive: #f2c94c; --before: #5d7593;
+    --gain: #2fc78f; --loss: #e86060; --same: #4d6380;
+    --band: rgba(90, 162, 240, 0.2);
+  }
+}
+:root[data-theme="dark"] {
+  --pred: #5aa2f0; --naive: #f2c94c; --before: #5d7593;
+  --gain: #2fc78f; --loss: #e86060; --same: #4d6380;
+  --band: rgba(90, 162, 240, 0.2);
+}
+.console { display: grid; gap: 12px; min-width: 0; }
+.console h3 { font-size: 13.5px; }
+button, select { font: inherit; color: var(--ink-title); background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); }
+button { padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--focus); }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, select:focus-visible, #plot:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button.primary { background: var(--ink-title); color: var(--bg); border-color: var(--ink-title); min-width: 92px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+button svg { width: 11px; height: 11px; fill: currentColor; }
+.bar { scroll-margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 6px 10px; background: var(--surface);
+  border: 1px solid var(--edge); border-radius: var(--radius); }
+.bar .grp { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.bar .lbl { font-family: var(--font-data); font-size: 12px; color: var(--ink-mute); }
+.bar select { padding: 5px 6px; font-size: 12.5px; max-width: 250px; min-width: 0; }
+.bar select#pair { max-width: 340px; }
+.bar .arrow { color: var(--ink-mute); font-family: var(--font-data); }
+.step { padding: 6px 9px; display: inline-flex; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--edge); border-radius: var(--radius); overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 5px 10px; font-family: var(--font-data); font-size: 12px; color: var(--ink-mute); background: var(--surface); }
+.seg button[aria-pressed="true"] { background: var(--wash); color: var(--ink-title); box-shadow: inset 0 -2px 0 var(--focus); }
+.clock { display: grid; gap: 0; min-width: 15ch; }
+.clock .label { font-size: 10.5px; }
+.clock b { font-family: var(--font-data); font-size: 14px; font-weight: 500; color: var(--ink-title); }
+.stats { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 16px; font-family: var(--font-data); font-size: 12px; color: var(--ink-mute); }
+.stats b { color: var(--ink-title); font-weight: 500; }
+.stats .gain { color: var(--gain); } .stats .loss { color: var(--loss); }
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 12px; align-items: stretch;
+  height: clamp(480px, calc(100svh - var(--bar, 50px) - 48px), 1000px); }
+.card { background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); }
+.plotcard { padding: 6px 6px 8px; position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; min-height: 0; min-width: 0; }
+#plot { display: block; width: 100%; height: 100%; min-height: 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+#plot text { font-family: var(--font-data); font-size: 11px; fill: var(--ink-mute); }
+#plot .ttl { fill: var(--ink-title); font-size: 11.5px; }
+#plot .nm { fill: var(--ink-title); font-size: 11px; }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 4px 6px 6px; font-family: var(--font-data); font-size: 11.5px; color: var(--ink-mute); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.legend b { color: var(--ink-title); font-weight: 500; }
+.sw { width: 18px; height: 10px; display: inline-block; flex: none; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius);
+  padding: 6px 8px; font-family: var(--font-data); font-size: 11.5px; color: var(--ink); box-shadow: 0 4px 14px rgba(10, 34, 69, 0.14);
+  max-width: 280px; z-index: 3; }
+.tip b { color: var(--ink-title); font-weight: 500; }
+.tasks { display: grid; gap: 4px; padding: 6px 6px 0; border-top: 1px solid var(--edge); }
+.tasks .th2 { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-family: var(--font-data); font-size: 11.5px; color: var(--ink-mute); }
+.tasks .th2 b { color: var(--ink-title); font-weight: 500; }
+.tgrid { display: grid; grid-template-columns: repeat(25, minmax(0, 1fr)); gap: 3px; }
+.tgrid button { padding: 0; height: 22px; min-width: 0; border-radius: 3px; border: 1px solid var(--edge); background: var(--wash); opacity: 0.5;
+  font-family: var(--font-data); font-size: 12px; line-height: 1; color: var(--surface); display: flex; align-items: center; justify-content: center; }
+.tgrid button.run { opacity: 1; }
+.tgrid button.s1 { background: var(--same); border-color: var(--same); }
+.tgrid button.s0 { background: var(--surface); }
+.tgrid button.gain { background: var(--gain); border-color: var(--gain); }
+.tgrid button.loss { background: var(--loss); border-color: var(--loss); }
+.tgrid button.now { box-shadow: 0 0 0 2px var(--ink-title); }
+.tgrid button.sel { outline: 2px solid var(--focus); outline-offset: 1px; }
+.side { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; min-width: 0; }
+.tabs { display: flex; border-bottom: 1px solid var(--edge); }
+.tabs button { flex: 1; border: 0; border-radius: 0; background: none; padding: 9px 6px; font-family: var(--font-data); font-size: 12px; color: var(--ink-mute); }
+.tabs button[aria-selected="true"] { color: var(--ink-title); box-shadow: inset 0 -2px 0 var(--focus); }
+.pane { overflow-y: auto; padding: 12px; display: grid; gap: 12px; align-content: start; min-height: 0; }
+.empty { color: var(--ink-mute); font-size: 13.5px; margin: 0; }
+.meet { border: 1px solid var(--edge); border-radius: var(--radius); padding: 8px 10px; display: grid; gap: 4px; background: var(--wash); }
+.meet .mh { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--ink-title); }
+.meet .mh b { font-weight: 600; }
+.meet p { font-size: 12.5px; color: var(--ink); }
+.meet p small { font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); }
+.chip { font-family: var(--font-data); font-size: 11px; font-weight: 400; border-radius: 4px; padding: 1px 6px; color: var(--ink-title);
+  background: var(--wash); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--k); }
+ul.alist { list-style: none; margin: 0; padding: 0; }
+.alist li { font-size: 12.5px; color: var(--ink); }
+.alist li.grp { font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); padding: 10px 4px 3px; border-bottom: 1px solid var(--edge); }
+.alist li.al { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 6px 4px; border-bottom: 1px solid var(--edge); cursor: pointer; }
+.alist li.al:hover, .alist li.al.cur { background: var(--wash); }
+.alist .chip { justify-self: start; }
+.alist .what { overflow-wrap: anywhere; }
+.alist small { display: block; font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); margin-top: 2px; }
+.th { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.th h3 { font-size: 15px; overflow-wrap: anywhere; }
+.th button { padding: 3px 9px; font-size: 12px; }
+.kv { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 10px; font-size: 13px; margin: 0; }
+.kv dt { font-family: var(--font-data); font-size: 11.5px; color: var(--ink-mute); padding-top: 1px; }
+.kv dd { margin: 0; color: var(--ink-title); font-family: var(--font-data); font-size: 12.5px; }
+.kv small { font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); margin-left: 6px; }
+.qpick { display: grid; gap: 6px; }
+.qpick select { width: 100%; padding: 5px 6px; font-size: 13px; }
+.qfull { font-size: 12.5px; color: var(--ink); }
+.qfull small { display: block; font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); margin-top: 2px; }
+.ans { border-left: 3px solid var(--k, var(--edge)); padding: 2px 0 2px 10px; display: grid; gap: 3px; }
+.ans .lab { font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); }
+.ans p { font-size: 13px; color: var(--ink); }
+.analysis { padding: 16px; display: grid; gap: 14px; }
+.agrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 28px; align-items: start; }
+.fig { display: grid; gap: 6px; min-width: 0; }
+#a-err { display: block; width: 100%; height: 260px; }
+#a-err text { font-family: var(--font-data); font-size: 11px; fill: var(--ink-mute); }
+.acc { display: grid; gap: 5px; }
+.acc .hd { font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); padding-top: 6px; }
+.acc .r { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr) 92px; gap: 10px; align-items: center; font-size: 12.5px; }
+.acc .r span:first-child { color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acc .r.me span:first-child { color: var(--ink-title); font-weight: 600; }
+.acc .trk { height: 10px; background: var(--wash); border-radius: 0 4px 4px 0; overflow: hidden; }
+.acc .trk i { display: block; height: 100%; background: var(--before); border-radius: 0 4px 4px 0; min-width: 2px; }
+.acc .r.me .trk i { background: var(--focus); }
+.acc .v { font-family: var(--font-data); font-size: 12px; color: var(--ink-title); text-align: right; white-space: nowrap; }
+ul.sum { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 13.5px; }
+ul.sum small { font-family: var(--font-data); font-size: 11px; color: var(--ink-mute); }
+footer a { color: inherit; }
+@media (max-width: 960px) {
+  .main { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .plotcard { height: 640px; }
+  .side { height: 600px; }
+  .stats { margin-left: 0; }
+}
+@media (max-width: 760px) { .agrid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .tgrid { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  .plotcard { height: 720px; }
+  .bar select, .bar select#pair { max-width: 100%; }
+  .bar .grp.pick { flex-wrap: wrap; }
+}
+@media (max-width: 480px) {
+  .alist li.al { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .acc .r { grid-template-columns: minmax(0, 110px) minmax(0, 1fr) 84px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="mark" href="/" aria-label="Helivan home"><svg viewBox="0 0 96 96" width="48" height="48" aria-hidden="true"><g fill="currentColor"><rect x="16" y="44.5" width="64" height="7" rx="2" transform="rotate(-28.6 48 48)"/><rect x="30" y="26" width="14" height="56" rx="3"/><rect x="52" y="14" width="14" height="56" rx="3"/></g></svg></a>
+    <h1>Evaluate an agent's behavior efficiently</h1>
+    <div class="lede">
+      <p>Your agent's behavior changes whenever its base model, harness or memory changes. Re-running a full benchmark each time is slow and costly, so we run the new agent on a few well-chosen tasks and predict the rest.</p>
+    </div>
+  </header>
+
+  <div class="sec-head">
+    <span class="label">Re-evaluate</span>
+    <p>Pick a change to a coding agent: a before agent and an after agent, both real SWE-bench Verified submissions. Press play to run the after agent one task at a time. After each task, the other agents on the leaderboard serve as a reference panel to predict its score on all 500 tasks, and the grid shows which tasks it now solves or fails compared with the before agent. Click a task to read what each agent did on it.</p>
+    <p class="note">Tasks come from a fixed 100-task panel; the full benchmark has 500. The before and after agents are left out of the reference panel.</p>
+  </div>
+
+  <div class="console">
+    <div class="bar" role="toolbar" aria-label="Agent change and playback">
+      <div class="grp">
+        <button id="play" class="primary" type="button"></button>
+        <button id="prev" class="step" type="button" aria-label="One task fewer"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0h2v10H0zM10 0v10L3 5z"/></svg></button>
+        <button id="next" class="step" type="button" aria-label="One task more"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M8 0h2v10H8zM0 0v10l7-5z"/></svg></button>
+      </div>
+      <div class="grp"><label class="lbl" for="pair">Change</label><select id="pair"></select></div>
+      <div class="grp pick">
+        <label class="lbl" for="sel-a">Before</label><select id="sel-a"></select>
+        <span class="arrow" aria-hidden="true">→</span>
+        <label class="lbl" for="sel-b">After</label><select id="sel-b"></select>
+      </div>
+      <div class="grp"><span class="lbl">Task order</span>
+        <div class="seg" role="group" aria-label="Task order">
+          <button id="ord-a" type="button" aria-pressed="true">Most informative</button>
+          <button id="ord-r" type="button" aria-pressed="false">Random</button>
+        </div>
+      </div>
+      <div class="clock"><span class="label" id="c-lab">Tasks run</span><b id="c-n"></b></div>
+      <div class="stats" aria-live="polite">
+        <span>Predicted <b id="s-pred"></b></span>
+        <span>Plain average <b id="s-naive"></b></span>
+        <span>Before <b id="s-before"></b></span>
+        <span>Flipped <b id="s-flip"></b></span>
+      </div>
+    </div>
+
+    <div class="main">
+      <div class="card plotcard">
+        <svg id="plot" tabindex="0" role="img" aria-label="Predicted full-benchmark score of the after agent against the number of tasks run, with its 90% interval, the plain average of the tasks run, the before agent's score and the after agent's true score. Arrow keys add or remove tasks."></svg>
+        <div class="legend" id="legend"></div>
+        <div class="tasks">
+          <div class="th2"><span id="g-lab"></span><span id="g-key"></span></div>
+          <div class="tgrid" id="tgrid" role="group" aria-label="The 100 panel tasks in the order they are run"></div>
+        </div>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+      <div class="card side">
+        <div class="tabs" role="tablist">
+          <button role="tab" id="tab-chg" aria-selected="true" aria-controls="pane-chg">What changed</button>
+          <button role="tab" id="tab-task" aria-selected="false" aria-controls="pane-task">Task</button>
+        </div>
+        <div class="pane" id="pane-chg" role="tabpanel" aria-labelledby="tab-chg"></div>
+        <div class="pane" id="pane-task" role="tabpanel" aria-labelledby="tab-task" hidden></div>
+      </div>
+    </div>
+  </div>
+
+  <section class="card analysis" aria-label="Post-hoc analysis">
+    <h2>Post-hoc analysis</h2>
+    <div class="agrid">
+      <div class="fig">
+        <h3>Error against the number of tasks run</h3>
+        <svg id="a-err" role="img" aria-label="Mean absolute error of the score estimate against the number of tasks run, for each method"></svg>
+        <p class="caption" id="a-ecap"></p>
+      </div>
+      <div class="fig">
+        <h3>What we found</h3>
+        <ul class="sum" id="a-sum"></ul>
+      </div>
+      <div class="fig">
+        <h3>Tasks needed for a given accuracy</h3>
+        <div class="acc" id="a-cost"></div>
+        <p class="caption" id="a-ccap"></p>
+      </div>
+      <div class="fig">
+        <h3>How the prediction works</h3>
+        <ul class="sum" id="a-how"></ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>A slice of <a href="/p/quench">Quench</a>, our query-efficient evaluation product. Predictions run in your browser from a 100-task reference panel.</p>
+    <p>Data: public SWE-bench Verified leaderboard submissions (swe-bench/experiments): official per-task resolved labels for 107 agents, their resolve rates on all 500 tasks, and per-task rubrics and summaries of each agent's trajectory written by a language model (DeepSeek V4 Flash). Agent names are shortened from the submission names.</p>
+  </footer>
+</div>
+
+<script src="/p/effv/effv_data.js"></script>
+<script src="/p/effv/effv.js"></script>
+</body>
+</html>
