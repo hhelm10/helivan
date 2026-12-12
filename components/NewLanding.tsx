@@ -139,7 +139,11 @@ export const NewLanding = () => {
             tools for monitoring, detection, and intervention of multi-agent systems.
           </p>
 
-          <FadeIn delay={300}>
+          {/* buttons arrive after the headline and the description */}
+          <div
+            className={`transition-all duration-700 ${built ? "opacity-100 translate-y-0 delay-[1300ms]" : "opacity-0 translate-y-2 pointer-events-none"}`}
+            aria-hidden={!built}
+          >
             <div className="flex flex-col sm:flex-row gap-4 justify-center mt-10">
               <a
                 href="#interactables"
@@ -150,20 +154,11 @@ export const NewLanding = () => {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                 </svg>
               </a>
-              <Link
-                href="/research"
-                className="group inline-flex items-center justify-center gap-2 px-[18px] py-[11px] bg-white/80 border border-steel-tint text-steel text-sm font-semibold rounded-[10px] hover:border-steel transition-colors duration-200"
-              >
-                read the research
-                <svg className="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
-              </Link>
             </div>
             <p className="hidden md:block mt-8 font-mono text-[11.5px] text-brand-muted">
               live simulation · hover to inspect agents · click an agent to isolate it · click empty space to sweep
             </p>
-          </FadeIn>
+          </div>
         </div>
       </section>
 
@@ -190,25 +185,22 @@ export const NewLanding = () => {
       <section id="interactables" className="relative py-16 md:py-24 scroll-mt-16">
         <div className="max-w-6xl mx-auto px-4 md:px-8 mb-6">
           <h2 className="font-grotesk text-3xl md:text-4xl font-semibold text-midnight tracking-tight">interactables</h2>
-        </div>
-        <InteractablesCarousel />
-      </section>
-
-      {/* Closing */}
-      <section className="relative px-4 md:px-8 py-20 bg-white border-t border-hairline">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center gap-8 justify-between">
-          <div>
-            <h2 className="font-grotesk text-3xl md:text-4xl font-semibold text-midnight tracking-tight">the science behind it</h2>
-            <p className="text-brand-muted text-lg mt-3 max-w-xl leading-relaxed">
+          <div className="mt-3 flex flex-col md:flex-row md:items-end gap-4 md:gap-10 justify-between">
+            <p className="text-brand-muted text-lg max-w-2xl leading-relaxed">
               the interactables come out of our research on perspective spaces and on monitoring, evaluating and detecting behavior in models, agents and multi-agent systems.
             </p>
-          </div>
-          <div className="flex gap-3">
-            <Link href="/research" className="inline-flex items-center gap-2 px-[18px] py-[11px] bg-midnight text-white text-sm font-semibold rounded-[10px] hover:bg-steel-deep transition-colors">
-              read the research →
+            <Link
+              href="/research"
+              className="group shrink-0 inline-flex items-center gap-2 px-[18px] py-[11px] bg-white border border-steel-tint text-steel text-sm font-semibold rounded-[10px] hover:border-steel transition-colors"
+            >
+              read the research
+              <svg className="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+              </svg>
             </Link>
           </div>
         </div>
+        <InteractablesCarousel />
       </section>
 
       <Footer />
