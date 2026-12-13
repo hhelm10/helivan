@@ -99,20 +99,18 @@ export const interactables: Interactable[] = [
   },
   {
     slug: "pbi",
-    headline: "0.88",
-    headlineLabel: "correlation between the swarm's stance and inflation",
-    title: "external forces",
-    tab: "external forces",
-    why:
-      "agents shift as the world around them changes. we track a swarm of [fomc digital twins](https://arxiv.org/abs/2607.26545) meeting by meeting against inflation, jobs and [the fed's rate decisions](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm).",
+    headline: "8 meetings",
+    headlineLabel: "how far the twins’ stance runs ahead of the fed funds rate",
+    title: "fed rate prediction",
+    tab: "fed rate prediction",
+    why: "we build [digital twins of fomc members](https://arxiv.org/abs/2607.26545) from their public statements and ask them about policy before each meeting. their stance turns before [the fed’s rate decisions](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm) do, by about a year.",
     pillar: "monitoring",
     href: "/p/pbi",
     embed: "/p/pbi/shot.html",
     domain: "helivan.io/p/pbi",
     summary: "Digital twins of the FOMC, tracked meeting by meeting against the economy.",
-    looking:
-      "the swarm of fomc digital twins rides the inflation curve, and the monitor flags each meeting where it turns.",
-    try: ["hover a meeting"],
+    looking: "each faint dot is one twin’s stance before a meeting, and the line is their average. it turns before the fed does: shift it 8 meetings later and it lines up with the rate.",
+    try: ["drag the slider", "hover a meeting"],
     accent: "#4a3aa7",
   },
 

@@ -1,103 +1,195 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Twins and inflation</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rate prediction</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-html,body{margin:0;background:#F4F7FC;overflow:hidden}
-#c{width:100%;height:auto;display:block;touch-action:pan-y;user-select:none;-webkit-user-select:none}
-#tip{position:fixed;background:#fff;border:1px solid #d7dde6;border-radius:6px;padding:6px 9px;font:13px/1.5 'IBM Plex Mono',Menlo,Consolas,monospace;color:#0A1638;pointer-events:none;max-width:320px;z-index:2}
-#tip b{font-weight:500} #tip .o{color:#c4501f} #tip .p{color:#4a3aa7}
-</style></head><body>
-<svg id="c" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 720" width="960" height="720">
-<defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eb6834" stop-opacity="0.26"/><stop offset="1" stop-color="#eb6834" stop-opacity="0.02"/></linearGradient></defs>
-<defs><clipPath id="rv"><rect id="rvr" x="0" y="0" width="960" height="720"/></clipPath></defs>
-<line x1="64.0" y1="596" x2="64.0" y2="606" stroke="#94A3B8" stroke-width="2"/>
-<text x="64.0" y="638.0" font-family="'IBM Plex Mono',Menlo,Consolas,monospace" font-size="22" fill="#5C6B8A" text-anchor="start" >2022</text>
-<line x1="202.3" y1="596" x2="202.3" y2="606" stroke="#94A3B8" stroke-width="2"/>
-<text x="202.3" y="638.0" font-family="'IBM Plex Mono',Menlo,Consolas,monospace" font-size="22" fill="#5C6B8A" text-anchor="middle" >2023</text>
-<line x1="350.7" y1="596" x2="350.7" y2="606" stroke="#94A3B8" stroke-width="2"/>
-<text x="350.7" y="638.0" font-family="'IBM Plex Mono',Menlo,Consolas,monospace" font-size="22" fill="#5C6B8A" text-anchor="middle" >2024</text>
-<line x1="499.6" y1="596" x2="499.6" y2="606" stroke="#94A3B8" stroke-width="2"/>
-<text x="499.6" y="638.0" font-family="'IBM Plex Mono',Menlo,Consolas,monospace" font-size="22" fill="#5C6B8A" text-anchor="middle" >2025</text>
-<line x1="648.0" y1="596" x2="648.0" y2="606" stroke="#94A3B8" stroke-width="2"/>
-<text x="648.0" y="638.0" font-family="'IBM Plex Mono',Menlo,Consolas,monospace" font-size="22" fill="#5C6B8A" text-anchor="middle" >2026</text>
-<g clip-path="url(#rv)">
-<path d="M64.0,225.4 C67.3,218.6 77.3,190.9 83.9,184.5 C90.6,178.1 97.7,183.0 103.9,186.8 C110.0,190.7 115.2,201.4 120.9,207.7 C126.6,213.9 131.4,220.1 138.0,224.6 C144.7,229.1 154.1,240.5 160.8,234.6 C167.4,228.7 172.2,194.5 177.9,189.1 C183.6,183.8 188.8,192.9 195.0,202.3 C201.1,211.6 208.2,242.0 214.9,245.4 C221.5,248.9 228.6,225.4 234.8,223.1 C241.0,220.8 246.2,231.4 251.9,231.6 C257.6,231.7 263.3,224.1 269.0,223.8 C274.7,223.6 279.4,224.1 286.0,230.0 C292.7,235.9 302.2,247.2 308.8,259.3 C315.5,271.4 320.2,292.5 325.9,302.5 C331.6,312.5 336.8,309.8 343.0,319.4 C349.2,329.1 356.3,352.5 362.9,360.3 C369.6,368.2 376.7,365.1 382.8,366.5 C389.0,367.9 394.2,367.5 399.9,368.8 C405.6,370.1 410.8,371.7 417.0,374.2 C423.2,376.6 430.3,381.8 436.9,383.4 C443.6,385.1 450.1,384.5 456.9,384.2 C463.6,384.0 471.0,384.2 477.2,381.9 C483.4,379.6 488.2,372.5 493.9,370.3 C499.5,368.2 504.8,366.9 510.9,368.8 C517.1,370.7 524.2,379.7 530.9,381.9 C537.5,384.1 544.6,380.2 550.8,381.9 C557.0,383.6 562.2,392.3 567.9,391.9 C573.6,391.5 578.8,384.2 585.0,379.6 C591.1,375.0 598.7,367.1 604.9,364.2 C611.1,361.2 616.3,361.2 622.0,361.9 C627.7,362.5 632.9,366.5 639.0,368.0 C645.2,369.6 652.3,374.1 659.0,371.1 C665.6,368.2 672.7,352.6 678.9,350.3 C685.1,348.0 689.8,360.2 696.0,357.2 C702.2,354.3 709.7,338.2 715.9,332.6 C722.1,326.9 726.8,323.9 733.0,323.3 C739.2,322.7 746.8,323.6 752.9,328.7 C759.1,333.8 767.2,349.9 770.0,354.1 L770.0,596 L64.0,596 Z" fill="url(#fg)"/>
-<path d="M64.0,225.4 C67.3,218.6 77.3,190.9 83.9,184.5 C90.6,178.1 97.7,183.0 103.9,186.8 C110.0,190.7 115.2,201.4 120.9,207.7 C126.6,213.9 131.4,220.1 138.0,224.6 C144.7,229.1 154.1,240.5 160.8,234.6 C167.4,228.7 172.2,194.5 177.9,189.1 C183.6,183.8 188.8,192.9 195.0,202.3 C201.1,211.6 208.2,242.0 214.9,245.4 C221.5,248.9 228.6,225.4 234.8,223.1 C241.0,220.8 246.2,231.4 251.9,231.6 C257.6,231.7 263.3,224.1 269.0,223.8 C274.7,223.6 279.4,224.1 286.0,230.0 C292.7,235.9 302.2,247.2 308.8,259.3 C315.5,271.4 320.2,292.5 325.9,302.5 C331.6,312.5 336.8,309.8 343.0,319.4 C349.2,329.1 356.3,352.5 362.9,360.3 C369.6,368.2 376.7,365.1 382.8,366.5 C389.0,367.9 394.2,367.5 399.9,368.8 C405.6,370.1 410.8,371.7 417.0,374.2 C423.2,376.6 430.3,381.8 436.9,383.4 C443.6,385.1 450.1,384.5 456.9,384.2 C463.6,384.0 471.0,384.2 477.2,381.9 C483.4,379.6 488.2,372.5 493.9,370.3 C499.5,368.2 504.8,366.9 510.9,368.8 C517.1,370.7 524.2,379.7 530.9,381.9 C537.5,384.1 544.6,380.2 550.8,381.9 C557.0,383.6 562.2,392.3 567.9,391.9 C573.6,391.5 578.8,384.2 585.0,379.6 C591.1,375.0 598.7,367.1 604.9,364.2 C611.1,361.2 616.3,361.2 622.0,361.9 C627.7,362.5 632.9,366.5 639.0,368.0 C645.2,369.6 652.3,374.1 659.0,371.1 C665.6,368.2 672.7,352.6 678.9,350.3 C685.1,348.0 689.8,360.2 696.0,357.2 C702.2,354.3 709.7,338.2 715.9,332.6 C722.1,326.9 726.8,323.9 733.0,323.3 C739.2,322.7 746.8,323.6 752.9,328.7 C759.1,333.8 767.2,349.9 770.0,354.1" fill="none" stroke="#eb6834" stroke-width="3.5" stroke-opacity="0.9" stroke-linecap="round"/>
-<path d="M64.0,188.9 C67.3,184.8 77.3,168.5 83.9,164.2 C90.6,159.9 97.7,163.2 103.9,163.2 C110.0,163.2 115.2,165.0 120.9,164.5 C126.6,163.9 131.4,159.5 138.0,160.1 C144.7,160.7 154.1,165.2 160.8,168.2 C167.4,171.1 172.2,177.5 177.9,178.1 C183.6,178.6 188.8,175.9 195.0,171.5 C201.1,167.1 208.2,154.5 214.9,151.6 C221.5,148.8 228.6,150.7 234.8,154.4 C241.0,158.0 246.2,169.7 251.9,173.5 C257.6,177.4 263.3,176.5 269.0,177.4 C274.7,178.3 279.4,175.6 286.0,178.8 C292.7,182.0 302.2,189.4 308.8,196.5 C315.5,203.6 320.2,215.1 325.9,221.5 C331.6,227.9 336.8,229.7 343.0,235.0 C349.2,240.3 356.3,246.2 362.9,253.1 C369.6,259.9 376.7,270.9 382.8,276.2 C389.0,281.5 394.2,281.2 399.9,285.0 C405.6,288.9 410.8,293.2 417.0,299.5 C423.2,305.8 430.3,316.2 436.9,323.0 C443.6,329.8 450.1,336.9 456.9,340.3 C463.6,343.8 471.0,342.2 477.2,343.7 C483.4,345.2 488.2,346.9 493.9,349.5 C499.5,352.1 504.8,359.6 510.9,359.4 C517.1,359.2 524.2,352.2 530.9,348.2 C537.5,344.1 544.6,338.6 550.8,335.0 C557.0,331.4 562.2,328.7 567.9,326.7 C573.6,324.8 578.8,323.2 585.0,323.6 C591.1,324.0 598.7,330.8 604.9,329.3 C611.1,327.8 616.3,321.6 622.0,314.5 C627.7,307.4 632.9,295.2 639.0,286.5 C645.2,277.9 652.3,270.6 659.0,262.7 C665.6,254.8 672.7,247.2 678.9,239.2 C685.1,231.1 689.8,222.7 696.0,214.3 C702.2,205.9 709.7,195.3 715.9,188.8 C722.1,182.4 726.8,178.4 733.0,175.3 C739.2,172.2 746.8,171.5 752.9,170.3 C759.1,169.1 767.2,168.4 770.0,168.1 L770.0,288.0 C767.2,292.2 759.1,304.0 752.9,313.3 C746.8,322.7 739.2,334.8 733.0,344.0 C726.8,353.1 722.1,354.6 715.9,368.3 C709.7,381.9 702.2,407.8 696.0,426.0 C689.8,444.1 685.1,468.5 678.9,477.1 C672.7,485.7 665.6,478.6 659.0,477.5 C652.3,476.3 645.2,471.9 639.0,470.2 C632.9,468.5 627.7,467.6 622.0,467.5 C616.3,467.4 611.1,467.7 604.9,469.6 C598.7,471.5 591.1,478.9 585.0,478.9 C578.8,479.0 573.6,473.8 567.9,470.0 C562.2,466.2 557.0,453.3 550.8,456.2 C544.6,459.0 537.5,474.0 530.9,487.2 C524.2,500.3 517.1,527.8 510.9,534.8 C504.8,541.9 499.5,536.3 493.9,529.3 C488.2,522.3 483.4,503.9 477.2,492.8 C471.0,481.7 463.6,474.0 456.9,462.6 C450.1,451.1 443.6,434.9 436.9,424.1 C430.3,413.4 423.2,403.5 417.0,398.1 C410.8,392.6 405.6,395.4 399.9,391.3 C394.2,387.1 389.0,378.7 382.8,373.2 C376.7,367.7 369.6,362.4 362.9,358.2 C356.3,354.0 349.2,353.1 343.0,348.0 C336.8,343.0 331.6,333.4 325.9,328.0 C320.2,322.6 315.5,319.3 308.8,315.5 C302.2,311.8 292.7,308.8 286.0,305.3 C279.4,301.7 274.7,296.4 269.0,294.2 C263.3,292.0 257.6,296.1 251.9,292.3 C246.2,288.4 241.0,278.2 234.8,271.3 C228.6,264.3 221.5,253.8 214.9,250.4 C208.2,247.0 201.1,252.0 195.0,251.0 C188.8,250.0 183.6,244.6 177.9,244.4 C172.2,244.3 167.4,246.2 160.8,250.2 C154.1,254.2 144.7,264.6 138.0,268.3 C131.4,272.1 126.6,269.7 120.9,272.8 C115.2,275.9 110.0,284.2 103.9,286.9 C97.7,289.6 90.6,295.7 83.9,289.0 C77.3,282.2 67.3,253.5 64.0,246.4 Z" fill="#4a3aa7" fill-opacity="0.17"/>
-<path d="M64.0,213.8 C67.3,218.0 77.3,239.4 83.9,238.9 C90.6,238.5 97.7,211.2 103.9,211.2 C110.0,211.2 115.2,239.5 120.9,239.2 C126.6,238.9 131.4,214.3 138.0,209.5 C144.7,204.8 154.1,213.6 160.8,210.6 C167.4,207.7 172.2,190.1 177.9,191.7 C183.6,193.4 188.8,219.9 195.0,220.4 C201.1,221.0 208.2,196.0 214.9,194.9 C221.5,193.9 228.6,208.2 234.8,214.2 C241.0,220.2 246.2,227.7 251.9,230.9 C257.6,234.1 263.3,233.6 269.0,233.4 C274.7,233.3 279.4,227.1 286.0,230.1 C292.7,233.1 302.2,234.8 308.8,251.2 C315.5,267.6 320.2,318.9 325.9,328.3 C331.6,337.8 336.8,313.0 343.0,308.1 C349.2,303.1 356.3,293.3 362.9,298.4 C369.6,303.5 376.7,331.4 382.8,338.7 C389.0,346.0 394.2,341.1 399.9,342.3 C405.6,343.5 410.8,344.5 417.0,346.0 C423.2,347.5 430.3,339.7 436.9,351.5 C443.6,363.3 450.1,402.2 456.9,416.8 C463.6,431.3 471.0,436.0 477.2,438.9 C483.4,441.7 488.2,431.5 493.9,433.7 C499.5,436.0 504.8,460.5 510.9,452.5 C517.1,444.6 524.2,396.3 530.9,386.0 C537.5,375.7 544.6,387.0 550.8,390.8 C557.0,394.6 562.2,405.1 567.9,408.8 C573.6,412.5 578.8,412.4 585.0,412.9 C591.1,413.4 598.7,413.4 604.9,411.7 C611.1,409.9 616.3,407.7 622.0,402.4 C627.7,397.1 632.9,383.0 639.0,379.9 C645.2,376.9 652.3,383.4 659.0,384.1 C665.6,384.7 672.7,393.9 678.9,383.8 C685.1,373.7 689.8,341.3 696.0,323.6 C702.2,306.0 709.7,286.2 715.9,278.1 C722.1,270.0 726.8,279.0 733.0,275.2 C739.2,271.4 746.8,258.4 752.9,255.3 C759.1,252.3 767.2,256.8 770.0,257.1" fill="none" stroke="#4a3aa7" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-<line x1="64" y1="596" x2="770" y2="596" stroke="#94A3B8" stroke-width="2"/>
-<text x="64.0" y="96.0" font-family="Inter,'Helvetica Neue',Arial,sans-serif" font-size="22" fill="#5C6B8A" text-anchor="start" >more hawkish ↑</text>
-<text x="786.0" y="255.1" font-family="Inter,'Helvetica Neue',Arial,sans-serif" font-size="26" fill="#4a3aa7" text-anchor="start" font-weight="600" dominant-baseline="middle" class="end" style="opacity:0">the swarm</text>
-<text x="786.0" y="376.1" font-family="Inter,'Helvetica Neue',Arial,sans-serif" font-size="26" fill="#eb6834" text-anchor="start" font-weight="600" dominant-baseline="middle" class="end" style="opacity:0">inflation</text>
-<g class="al" data-k="14" style="opacity:0">
-<line x1="325.9" y1="328.3" x2="325.9" y2="195.5" stroke="#0A1638" stroke-width="2"/>
-<circle cx="325.9" cy="328.3" r="10" fill="#4a3aa7" stroke="#F4F7FC" stroke-width="4"/>
-<text x="325.9" y="187.5" font-family="Inter,'Helvetica Neue',Arial,sans-serif" font-size="26" fill="#0A1638" text-anchor="middle" font-weight="600">turns dovish</text>
-</g>
-<g class="al" data-k="34" style="opacity:0">
-<line x1="696.0" y1="323.6" x2="696.0" y2="456.0" stroke="#0A1638" stroke-width="2"/>
-<circle cx="696.0" cy="323.6" r="10" fill="#4a3aa7" stroke="#F4F7FC" stroke-width="4"/>
-<text x="696.0" y="482.0" font-family="Inter,'Helvetica Neue',Arial,sans-serif" font-size="26" fill="#0A1638" text-anchor="middle" font-weight="600">turns hawkish</text>
-</g>
-<line id="gd" x1="0" y1="100" x2="0" y2="596" stroke="#0A1638" stroke-opacity="0.35" stroke-width="2" visibility="hidden"/>
-<circle id="dm" r="8" fill="#4a3aa7" stroke="#F4F7FC" stroke-width="3" visibility="hidden"/>
-<circle id="dp" r="7" fill="#eb6834" stroke="#F4F7FC" stroke-width="3" visibility="hidden"/>
-<rect id="hit" x="44" y="80" width="746" height="536" fill="transparent"/>
-</svg>
-<div id="tip" hidden></div>
-<script id="data" type="application/json">{"x":[64.0,83.9,103.9,120.9,138.0,160.8,177.9,195.0,214.9,234.8,251.9,269.0,286.0,308.8,325.9,343.0,362.9,382.8,399.9,417.0,436.9,456.9,477.2,493.9,510.9,530.9,550.8,567.9,585.0,604.9,622.0,639.0,659.0,678.9,696.0,715.9,733.0,752.9,770.0],"ym":[213.8,238.9,211.2,239.2,209.5,210.6,191.7,220.4,194.9,214.2,230.9,233.4,230.1,251.2,328.3,308.1,298.4,338.7,342.3,346.0,351.5,416.8,438.9,433.7,452.5,386.0,390.8,408.8,412.9,411.7,402.4,379.9,384.1,383.8,323.6,278.1,275.2,255.3,257.1],"yp":[225.4,184.5,186.8,207.7,224.6,234.6,189.1,202.3,245.4,223.1,231.6,223.8,230.0,259.3,302.5,319.4,360.3,366.5,368.8,374.2,383.4,384.2,381.9,370.3,368.8,381.9,381.9,391.9,379.6,364.2,361.9,368.0,371.1,350.3,357.2,332.6,323.3,328.7,354.1],"d":["jan 2022","mar 2022","may 2022","jun 2022","jul 2022","sep 2022","nov 2022","dec 2022","feb 2023","mar 2023","may 2023","jun 2023","jul 2023","sep 2023","nov 2023","dec 2023","jan 2024","mar 2024","may 2024","jun 2024","jul 2024","sep 2024","nov 2024","dec 2024","jan 2025","mar 2025","may 2025","jun 2025","jul 2025","sep 2025","oct 2025","dec 2025","jan 2026","mar 2026","apr 2026","jun 2026","jul 2026","sep 2026","oct 2026"],"mu":[0.28,0.26,0.28,0.26,0.28,0.28,0.29,0.27,0.29,0.28,0.26,0.26,0.27,0.25,0.19,0.21,0.22,0.19,0.18,0.18,0.18,0.13,0.11,0.12,0.1,0.15,0.15,0.14,0.13,0.13,0.14,0.16,0.15,0.15,0.2,0.23,0.23,0.25,0.25],"pce":[4.68,5.21,5.18,4.91,4.69,4.56,5.15,4.98,4.42,4.71,4.6,4.7,4.62,4.24,3.68,3.46,2.93,2.85,2.82,2.75,2.63,2.62,2.65,2.8,2.82,2.65,2.65,2.52,2.68,2.88,2.91,2.83,2.79,3.06,2.97,3.29,3.41,3.34,3.01],"dec":["held rates","hiked 25 bp","hiked 50 bp","hiked 75 bp","hiked 75 bp","hiked 75 bp","hiked 75 bp","hiked 50 bp","hiked 25 bp","hiked 25 bp","hiked 25 bp","held rates","hiked 25 bp","held rates","held rates","held rates","held rates","held rates","held rates","held rates","held rates","cut 50 bp","cut 25 bp","cut 25 bp","held rates","held rates","held rates","held rates","held rates","cut 25 bp","cut 25 bp","cut 25 bp","held rates","held rates","held rates","held rates","held rates","hiked 25 bp","held rates"],"n":[6,6,7,7,7,8,11,12,12,13,13,13,13,13,13,13,13,13,13,13,14,14,14,14,14,14,14,15,15,15,17,17,17,17,17,19,19,19,19],"al":{"14":"turns dovish","34":"turns hawkish"},"L":64,"R":770}</script>
+:root { --ink: #E8EEF9; --mute: #8193B5; --dim: #4A5B7E; --vio: #A98BFF; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { background: radial-gradient(120% 95% at 50% 40%, #16295a 0%, #0A1638 48%, #050c22 100%); color: var(--ink);
+  font-family: Inter, 'Helvetica Neue', Arial, sans-serif; -webkit-font-smoothing: antialiased; user-select: none; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hud { position: absolute; pointer-events: none; font-size: clamp(9px, 2.05vw, 14px); z-index: 2; }
+.mono { font-family: 'IBM Plex Mono', Menlo, Consolas, monospace; }
+.cap { letter-spacing: .12em; text-transform: uppercase; color: var(--mute); font-size: .8em; }
+#tl { left: 4.2%; top: 5.6%; }
+#st { display: inline-flex; align-items: center; gap: .6em; }
+#st i { width: .55em; height: .55em; border-radius: 50%; background: var(--vio); color: var(--vio); animation: pulse 2s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 currentColor; } 70% { box-shadow: 0 0 0 .7em transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+#date { margin-top: .55em; font-size: 1.32em; font-weight: 500; }
+#tr { right: 4.2%; top: 5.6%; text-align: right; }
+#tau { font-size: 3.1em; line-height: 1; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+#tr .cap { margin-top: .5em; }
+#ctl { position: absolute; z-index: 3; left: 4.2%; right: 4.2%; bottom: 4.6%; display: flex; align-items: center; gap: 1em; font-size: clamp(9px, 1.9vw, 13px); }
+#ctl label { color: var(--mute); white-space: nowrap; }
+#ctl b { color: var(--vio); font-weight: 500; min-width: 7.5em; display: inline-block; }
+#lead { flex: 1; accent-color: #A98BFF; height: 1.6em; cursor: pointer; }
+#log { left: 4.2%; right: 4.2%; top: 21%; text-align: center; opacity: 0; transition: opacity .5s; color: var(--ink); }
+#tip { position: absolute; z-index: 4; pointer-events: none; padding: .45em .7em; border-radius: 6px; background: rgba(6,13,34,.92); border: 1px solid rgba(129,147,181,.3);
+  font-size: clamp(10px, 1.9vw, 13px); white-space: nowrap; display: none; line-height: 1.5; }
+body.narrow .long { display: none; }
+body.narrow #tau { font-size: 2.3em; }
+body.narrow #ctl b { min-width: 2em; }
+</style></head>
+<body>
+<canvas id="cv" aria-label="Digital twins of FOMC members answer policy questions before each meeting from January 2022 to October 2026. Their average stance, plotted with the Fed's rate, turns before the rate does. Shifted eight meetings later, the stance lines up with the rate."></canvas>
+<div id="tl" class="hud mono"><div id="st" class="cap"><i></i><span>fomc digital twins<span class="long"> · before each meeting</span></span></div><div id="date">jan 2022</div></div>
+<div id="tr" class="hud"><div id="tau">−0.17</div><div class="cap mono">match with the rate<span class="long"> (kendall τ)</span></div></div>
+<div id="log" class="hud mono"></div>
+<div id="ctl" class="mono"><label>twins' stance shifted</label><input id="lead" type="range" min="0" max="10" step="1" value="0" aria-label="Shift the twins' stance later by this many meetings"><b id="lv">0 meetings</b></div>
+<div id="tip" class="mono"></div>
+<script id="data" type="application/json">{"m":[{"d":"2022-01-26","r":0.25,"bp":0,"mu":0.277,"sd":0.0687,"s":[0.284,0.155,0.274,0.393,0.279,0.277,null,null,null,null,null,null,null,null,null,null,null,null,null]},{"d":"2022-03-16","r":0.5,"bp":25,"mu":0.2588,"sd":0.1027,"s":[0.176,0.126,0.237,0.422,0.363,0.23,null,null,null,null,null,null,null,null,null,null,null,null,null]},{"d":"2022-05-04","r":1.0,"bp":50,"mu":0.2789,"sd":0.0714,"s":[0.168,0.227,0.247,0.413,0.312,0.284,0.301,null,null,null,null,null,null,null,null,null,null,null,null]},{"d":"2022-06-15","r":1.75,"bp":75,"mu":0.2586,"sd":0.0604,"s":[0.148,0.24,0.228,0.334,0.328,0.238,0.293,null,null,null,null,null,null,null,null,null,null,null,null]},{"d":"2022-07-27","r":2.5,"bp":75,"mu":0.2801,"sd":0.051,"s":[0.209,0.259,0.331,0.315,0.332,0.207,0.308,null,null,null,null,null,null,null,null,null,null,null,null]},{"d":"2022-09-21","r":3.25,"bp":75,"mu":0.2793,"sd":0.0442,"s":[0.228,0.277,0.295,0.342,0.34,0.212,0.256,0.284,null,null,null,null,null,null,null,null,null,null,null]},{"d":"2022-11-02","r":4.0,"bp":75,"mu":0.293,"sd":0.0327,"s":[0.253,0.276,0.283,0.297,0.365,0.291,0.265,0.338,0.29,0.254,0.311,null,null,null,null,null,null,null,null]},{"d":"2022-12-14","r":4.5,"bp":50,"mu":0.2722,"sd":0.0555,"s":[0.233,0.174,0.26,0.345,0.376,0.314,0.208,0.282,0.291,0.283,0.219,0.281,null,null,null,null,null,null,null]},{"d":"2023-02-01","r":4.75,"bp":25,"mu":0.2907,"sd":0.0581,"s":[0.245,0.146,0.273,0.285,0.325,0.284,0.368,0.266,0.303,0.357,0.278,0.359,null,null,null,null,null,null,null]},{"d":"2023-03-22","r":5.0,"bp":25,"mu":0.2767,"sd":0.053,"s":[0.193,0.197,0.286,0.295,0.314,0.347,0.326,0.254,0.244,0.23,0.336,0.345,0.23,null,null,null,null,null,null]},{"d":"2023-05-03","r":5.25,"bp":25,"mu":0.2646,"sd":0.0575,"s":[0.272,0.173,0.296,0.286,0.322,0.273,0.363,0.274,0.165,0.206,0.21,0.325,0.273,null,null,null,null,null,null]},{"d":"2023-06-14","r":5.25,"bp":0,"mu":0.2628,"sd":0.072,"s":[0.231,0.149,0.285,0.307,0.298,0.263,0.342,0.255,0.117,0.38,0.316,0.191,0.283,null,null,null,null,null,null]},{"d":"2023-07-26","r":5.5,"bp":25,"mu":0.2652,"sd":0.0647,"s":[0.22,0.143,0.292,0.338,0.289,0.284,0.341,0.204,0.35,0.301,0.191,0.191,0.304,null,null,null,null,null,null]},{"d":"2023-09-20","r":5.5,"bp":0,"mu":0.2499,"sd":0.0666,"s":[0.234,0.129,0.173,0.35,0.307,0.295,0.276,0.241,0.339,0.289,0.205,0.254,0.155,null,null,null,null,null,null]},{"d":"2023-11-01","r":5.5,"bp":0,"mu":0.194,"sd":0.1178,"s":[0.242,0.108,0.209,0.284,0.264,0.204,0.217,0.143,-0.166,0.268,0.2,0.219,0.33,null,null,null,null,null,null]},{"d":"2023-12-13","r":5.5,"bp":0,"mu":0.2087,"sd":0.0559,"s":[0.219,0.112,0.172,0.278,0.255,0.146,0.283,0.135,0.202,0.273,0.262,0.188,0.186,null,null,null,null,null,null]},{"d":"2024-01-31","r":5.5,"bp":0,"mu":0.2157,"sd":0.0717,"s":[0.258,0.209,0.19,0.282,0.122,0.11,0.352,0.127,0.212,0.321,0.238,0.209,0.174,null,null,null,null,null,null]},{"d":"2024-03-20","r":5.5,"bp":0,"mu":0.1865,"sd":0.057,"s":[0.177,0.181,0.216,0.169,0.217,0.209,0.297,0.133,0.206,0.251,0.053,0.168,0.145,null,null,null,null,null,null]},{"d":"2024-05-01","r":5.5,"bp":0,"mu":0.1839,"sd":0.0683,"s":[0.16,0.238,0.237,0.129,0.282,0.222,0.228,0.135,0.138,0.295,0.056,0.132,0.139,null,null,null,null,null,null]},{"d":"2024-06-12","r":5.5,"bp":0,"mu":0.1812,"sd":0.0426,"s":[0.156,0.212,0.208,0.188,0.23,0.198,0.216,0.121,0.164,0.251,0.098,0.141,0.173,null,null,null,null,null,null]},{"d":"2024-07-31","r":5.5,"bp":0,"mu":0.1772,"sd":0.0656,"s":[0.19,0.196,0.151,0.201,0.193,0.111,0.283,0.11,0.123,0.237,0.073,0.156,0.141,0.315,null,null,null,null,null]},{"d":"2024-09-18","r":5.0,"bp":-50,"mu":0.1299,"sd":0.1021,"s":[0.15,0.172,0.135,0.199,-0.138,0.08,0.224,0.037,0.144,0.184,0.084,0.096,0.119,0.332,null,null,null,null,null]},{"d":"2024-11-07","r":4.75,"bp":-25,"mu":0.1139,"sd":0.1175,"s":[0.101,0.217,0.093,0.35,-0.132,0.119,0.262,0.101,0.095,0.082,-0.061,0.197,0.044,0.128,null,null,null,null,null]},{"d":"2024-12-18","r":4.5,"bp":-25,"mu":0.1176,"sd":0.1062,"s":[0.059,0.192,0.201,0.347,-0.05,0.157,0.234,0.104,0.096,0.105,-0.034,0.037,0.012,0.187,null,null,null,null,null]},{"d":"2025-01-29","r":4.5,"bp":0,"mu":0.104,"sd":0.095,"s":[-0.018,-0.005,0.16,0.303,0.117,0.128,0.223,0.088,0.076,0.132,-0.056,0.134,0.006,0.167,null,null,null,null,null]},{"d":"2025-03-19","r":4.5,"bp":0,"mu":0.1522,"sd":0.0971,"s":[0.084,-0.03,0.167,0.324,0.188,0.112,0.341,0.099,0.069,0.211,0.051,0.189,0.139,0.188,null,null,null,null,null]},{"d":"2025-05-07","r":4.5,"bp":0,"mu":0.1487,"sd":0.0774,"s":[0.065,-0.022,0.206,0.279,0.104,0.13,0.288,0.116,0.118,0.178,0.129,0.169,0.13,0.191,null,null,null,null,null]},{"d":"2025-06-18","r":4.5,"bp":0,"mu":0.1357,"sd":0.0946,"s":[0.107,-0.058,0.151,0.245,0.104,0.138,0.27,0.065,0.22,0.022,0.046,0.139,0.113,0.31,0.165,null,null,null,null]},{"d":"2025-07-30","r":4.5,"bp":0,"mu":0.1327,"sd":0.1107,"s":[0.155,-0.054,0.042,0.341,-0.062,0.202,0.137,0.213,0.216,0.12,0.084,0.088,0.119,0.314,0.075,null,null,null,null]},{"d":"2025-09-17","r":4.25,"bp":-25,"mu":0.1336,"sd":0.0864,"s":[0.081,-0.024,0.088,0.323,-0.021,0.188,0.176,0.208,0.227,0.117,0.112,0.103,0.171,0.148,0.108,null,null,null,null]},{"d":"2025-10-29","r":4.0,"bp":-25,"mu":0.1403,"sd":0.1266,"s":[0.127,-0.027,0.153,0.322,-0.087,0.131,0.05,0.281,0.224,0.145,0.103,-0.053,0.138,0.158,0.096,0.202,0.422,null,null]},{"d":"2025-12-10","r":3.75,"bp":-25,"mu":0.1566,"sd":0.089,"s":[0.141,0.189,0.146,0.283,-0.064,0.086,0.084,0.23,0.067,0.245,0.072,0.145,0.16,0.159,0.254,0.168,0.298,null,null]},{"d":"2026-01-28","r":3.75,"bp":0,"mu":0.1536,"sd":0.1017,"s":[0.149,0.235,0.019,0.289,-0.049,0.131,0.071,0.225,0.03,0.248,0.098,0.113,0.144,0.135,0.281,0.154,0.337,null,null]},{"d":"2026-03-18","r":3.75,"bp":0,"mu":0.1538,"sd":0.1281,"s":[0.143,-0.036,0.027,0.319,-0.072,0.01,0.116,0.329,0.266,0.203,0.063,0.125,0.317,0.123,0.113,0.222,0.348,null,null]},{"d":"2026-04-29","r":3.75,"bp":0,"mu":0.1974,"sd":0.0891,"s":[0.164,0.105,0.123,0.301,0.106,0.064,0.154,0.339,0.24,0.224,0.113,0.167,0.283,0.206,0.122,0.267,0.378,null,null]},{"d":"2026-06-17","r":3.75,"bp":0,"mu":0.2304,"sd":0.0889,"s":[0.18,0.078,0.087,0.228,0.291,0.112,0.238,0.343,0.194,0.35,0.222,0.299,0.313,0.242,0.241,0.222,0.347,0.317,0.073]},{"d":"2026-07-29","r":3.75,"bp":0,"mu":0.2325,"sd":0.1026,"s":[0.138,0.071,0.029,0.23,0.243,0.113,0.191,0.297,0.359,0.356,0.246,0.295,0.304,0.259,0.218,0.24,0.383,0.363,0.084]},{"d":"2026-09-16","r":4.0,"bp":25,"mu":0.2469,"sd":0.087,"s":[0.11,0.119,0.06,0.357,0.224,0.136,0.214,0.38,0.308,0.33,0.214,0.332,0.311,0.282,0.253,0.22,0.312,0.27,0.257]},{"d":"2026-10-28","r":4.0,"bp":0,"mu":0.2456,"sd":0.0855,"s":[0.129,0.107,0.034,0.326,0.311,0.118,0.275,0.231,0.261,0.259,0.222,0.32,0.308,0.236,0.277,0.346,0.331,0.308,0.268]}],"a":10.0194,"b":2.5964,"lead":8,"nt":19}</script>
 <script>
 (function () {
-  'use strict';
-  var D = JSON.parse(document.getElementById('data').textContent);
-  var svg = document.getElementById('c'), tip = document.getElementById('tip');
-  var gd = document.getElementById('gd'), dm = document.getElementById('dm'), dp = document.getElementById('dp');
-  var rvr = document.getElementById('rvr'), als = svg.querySelectorAll('.al, .end');
-  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function reveal(x) {
-    rvr.setAttribute('width', x);
-    for (var i = 0; i < als.length; i++) {
-      var k = als[i].getAttribute('data-k'), ax = k === null ? D.R + 10 : D.x[+k];
-      if (ax <= x - 4) als[i].style.opacity = 1;
+  var D = JSON.parse(document.getElementById('data').textContent), M = D.m, N = M.length;
+  var VIO = '#A98BFF', INK = '#E8EEF9', AMB = '#FFB547', CY = '#7FE3F0';
+  var mu = M.map(function (m) { return m.mu; }), rate = M.map(function (m) { return m.r; });
+  var tm = M.map(function (m) { return new Date(m.d + 'T00:00:00Z').getTime(); });
+  var MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  function fmt(i, long) { var d = new Date(tm[i]); return MON[d.getUTCMonth()] + (long ? ' ' + d.getUTCDate() + ',' : '') + ' ' + d.getUTCFullYear(); }
+
+  function tau(L) {                                   // Kendall tau-b of stance[i] vs rate[i + L]
+    var x = mu.slice(0, N - L), y = rate.slice(L), c = 0, d = 0, tx = 0, ty = 0;
+    for (var i = 0; i < x.length; i++) for (var j = i + 1; j < x.length; j++) {
+      var dx = x[i] - x[j], dy = y[i] - y[j];
+      if (dx * dy > 0) c++; else if (dx * dy < 0) d++; else if (dx === 0 && dy !== 0) tx++; else if (dy === 0 && dx !== 0) ty++;
     }
+    return (c - d) / Math.sqrt((c + d + tx) * (c + d + ty));
   }
-  var t0 = null, DUR = 2600, X0 = D.L - 10, X1 = 960;
-  function step(ts) {
-    if (t0 === null) t0 = ts;
-    var f = Math.min(1, (ts - t0) / DUR), e = 1 - Math.pow(1 - f, 2);
-    reveal(X0 + (X1 - X0) * e);
-    if (f < 1) requestAnimationFrame(step);
+  var TAU = []; for (var l = 0; l <= 10; l++) TAU.push(tau(l));
+
+  var cv = document.getElementById('cv'), cx = cv.getContext('2d'), W, H, dpr, KZ, L = {};
+  function resize() {
+    dpr = Math.min(2, window.devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); KZ = Math.max(0.6, Math.min(1.2, W / 680));
+    var narrow = W < 520; document.body.classList.toggle('narrow', narrow);
+    L = { narrow: narrow, x0: W * (narrow ? 0.1 : 0.085), x1: W * (narrow ? 0.9 : 0.915), y0: H * 0.29, y1: H * 0.8 };
   }
-  if (reduce) reveal(X1); else { reveal(X0); setTimeout(function () { requestAnimationFrame(step); }, 300); }
-  for (var i = 0; i < als.length; i++) als[i].style.transition = 'opacity .4s';
-  function sg(v) { return (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2); }
-  function hide() { tip.hidden = true; gd.setAttribute('visibility', 'hidden'); dm.setAttribute('visibility', 'hidden'); dp.setAttribute('visibility', 'hidden'); }
-  function show(ev) {
-    var r = svg.getBoundingClientRect(), mx = (ev.clientX - r.left) * 960 / r.width;
-    var k = 0, bd = Infinity;
-    for (var j = 0; j < D.x.length; j++) { var dd = Math.abs(D.x[j] - mx); if (dd < bd) { bd = dd; k = j; } }
-    gd.setAttribute('x1', D.x[k]); gd.setAttribute('x2', D.x[k]); gd.setAttribute('visibility', 'visible');
-    dm.setAttribute('cx', D.x[k]); dm.setAttribute('cy', D.ym[k]); dm.setAttribute('visibility', 'visible');
-    dp.setAttribute('cx', D.x[k]); dp.setAttribute('cy', D.yp[k]); dp.setAttribute('visibility', 'visible');
-    var h = '<b>' + D.d[k] + '</b> · fed ' + D.dec[k] +
-      '<br><span class="o">core pce inflation ' + D.pce[k].toFixed(1) + '%</span>' +
-      '<br><span class="p">twins’ mean stance ' + sg(D.mu[k]) + '</span> (' + D.n[k] + ' twins)';
-    if (D.al[k]) h += '<br><b>alert: swarm ' + D.al[k] + '</b>';
-    tip.innerHTML = h; tip.hidden = false;
-    var W = window.innerWidth, H = window.innerHeight, w = tip.offsetWidth, th = tip.offsetHeight;
-    var lx = ev.clientX + 14, ly = ev.clientY - th - 14;
-    if (lx + w > W - 4) lx = ev.clientX - w - 14;
-    if (ly < 4) ly = ev.clientY + 14;
-    if (ly + th > H - 4) ly = H - th - 4;
-    tip.style.left = Math.max(4, lx) + 'px'; tip.style.top = Math.max(4, ly) + 'px';
+  window.addEventListener('resize', resize); resize();
+  // one vertical scale: the rate in %, and the stance mapped onto it by the line that best fits stance -> rate 8 meetings later
+  var R0 = 0, R1 = 6.6;
+  function X(i) {                                    // fractional meeting index -> x (by date)
+    var k = Math.max(0, Math.min(N - 1, Math.floor(i))), f = i - k, t = k < N - 1 ? tm[k] + (tm[k + 1] - tm[k]) * f : tm[N - 1] + (tm[N - 1] - tm[N - 2]) * f;
+    return L.x0 + (t - tm[0]) / (tm[N - 1] - tm[0]) * (L.x1 - L.x0);
   }
-  var hit = document.getElementById('hit');
-  hit.addEventListener('pointermove', show);
-  hit.addEventListener('pointerdown', show);
-  hit.addEventListener('pointerleave', hide);
+  function Yr(r) { return L.y1 - (r - R0) / (R1 - R0) * (L.y1 - L.y0); }
+  function Ys(s) { return Yr(D.a * s + D.b); }
+  function glow(c) { var s = document.createElement('canvas'), R = 32; s.width = s.height = R * 2; var g = s.getContext('2d'), gr = g.createRadialGradient(R, R, 0, R, R, R);
+    gr.addColorStop(0, c); gr.addColorStop(0.2, c + 'bb'); gr.addColorStop(0.5, c + '2a'); gr.addColorStop(1, c + '00'); g.fillStyle = gr; g.fillRect(0, 0, R * 2, R * 2); return s; }
+  var GV = glow(VIO), GW = glow('#CFE3FF');
+
+  var tauEl = document.getElementById('tau'), dateEl = document.getElementById('date'), logEl = document.getElementById('log'), tip = document.getElementById('tip');
+  var slider = document.getElementById('lead'), lv = document.getElementById('lv');
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var FREEZE = (/[#&]t=(\d+)/.exec(location.hash) || [])[1]; FREEZE = FREEZE === undefined ? -1 : +FREEZE;
+  var manual = null, hover = -1, t0 = performance.now(), paused = 0;
+  document.addEventListener('visibilitychange', function () { if (document.hidden) paused = performance.now(); else if (paused) { t0 += performance.now() - paused; paused = 0; } });
+  slider.addEventListener('input', function () { manual = +slider.value; });
+
+  // script: draw the meetings (0-10 s), then slide the stance 8 meetings later (12-16 s), hold, loop
+  var DRAW = 10000, S0 = 11500, S1 = 15500, END = 24000, FADE = 800, LOOP = END + FADE;
+  var ease = function (u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; };
+  var lastMsg = '';
+  function msg(s) { if (s === lastMsg) return; lastMsg = s; logEl.style.opacity = 0; setTimeout(function () { logEl.textContent = s; logEl.style.opacity = s ? 1 : 0; }, s ? 250 : 0); }
+
+  function frame(now) {
+    if (document.hidden) { requestAnimationFrame(frame); return; }
+    var el = reduce ? S1 + 1 : FREEZE >= 0 ? FREEZE : (now - t0) % LOOP;
+    var prog = manual != null ? N - 1 : Math.min(N - 1, el / DRAW * (N - 1));
+    var lead = manual != null ? manual : el < S0 ? 0 : D.lead * ease(Math.min(1, (el - S0) / (S1 - S0)));
+    var fade = manual != null || reduce || FREEZE >= 0 ? 1 : el > END ? 1 - (el - END) / FADE : Math.min(1, el / 500);
+    if (manual == null) { slider.value = Math.round(lead); }
+    var lr = Math.round(lead); lv.textContent = L.narrow ? '+' + lr : (lr === 1 ? '1 meeting' : lr + ' meetings') + (lr ? ' later' : '');
+    var lf = Math.floor(lead), tv = TAU[lf] + (TAU[Math.min(10, lf + 1)] - TAU[lf]) * (lead - lf);
+    tauEl.textContent = (tv < 0 ? '−' : '+') + Math.abs(tv).toFixed(2);
+    tauEl.style.color = tv > 0.6 ? '#C9B8FF' : '';
+    dateEl.textContent = fmt(Math.round(prog));
+    if (manual == null && !reduce && FREEZE < 0) msg(el < 2500 ? '' : el < S0 - 300 ? 'the twins turn before the fed does' : el < S1 + 300 ? 'shift their stance ' + D.lead + ' meetings later…' : 'and it lines up with the rate');
+    else msg('');
+
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H); cx.globalAlpha = fade;
+    var fs = Math.max(9, Math.min(13, W / 52));
+    cx.font = '400 ' + (fs * 0.85) + 'px "IBM Plex Mono", Menlo, monospace';
+    // grid: rate axis
+    cx.strokeStyle = 'rgba(129,147,181,.13)'; cx.lineWidth = 1; cx.textAlign = 'right'; cx.fillStyle = '#4A5B7E';
+    [0, 2, 4, 6].forEach(function (r) { cx.beginPath(); cx.moveTo(L.x0, Yr(r)); cx.lineTo(L.x1, Yr(r)); cx.stroke(); cx.fillText(r + '%', L.x0 - 6, Yr(r) + 3); });
+    // year ticks
+    cx.textAlign = 'center';
+    [2022, 2023, 2024, 2025, 2026].forEach(function (yv) {
+      var t = Date.UTC(yv, 0, 1); if (t < tm[0] - 864e5 * 40) return;
+      var xx = L.x0 + (Math.max(t, tm[0]) - tm[0]) / (tm[N - 1] - tm[0]) * (L.x1 - L.x0);
+      cx.fillText(String(yv), xx + (t < tm[0] ? 0 : 0), L.y1 + fs * 1.5);
+    });
+    // stance layer, shifted by `lead` meetings
+    var upto = Math.min(N - 1, prog);
+    // twins as faint dots
+    cx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i <= Math.floor(upto); i++) {
+      if (i + lead > N - 1 + 0.001) continue;
+      var xs = X(i + lead);
+      M[i].s.forEach(function (v) { if (v == null) return; var yy = Ys(v); if (yy < L.y0 - 10 || yy > L.y1 + 6) return; cx.globalAlpha = fade * 0.22; cx.drawImage(GV, xs - 5 * KZ, yy - 5 * KZ, 10 * KZ, 10 * KZ); });
+    }
+    cx.globalAlpha = fade; cx.globalCompositeOperation = 'source-over';
+    // band and mean line
+    var last = Math.min(Math.floor(upto), Math.floor(N - 1 - lead + 0.001));
+    if (last >= 1) {
+      cx.fillStyle = 'rgba(169,139,255,.12)'; cx.beginPath();
+      for (var b = 0; b <= last; b++) { var xb = X(b + lead), yb = Ys(mu[b] + M[b].sd); if (b) cx.lineTo(xb, yb); else cx.moveTo(xb, yb); }
+      for (var b2 = last; b2 >= 0; b2--) cx.lineTo(X(b2 + lead), Ys(mu[b2] - M[b2].sd));
+      cx.closePath(); cx.fill();
+      cx.strokeStyle = VIO; cx.lineWidth = 2.4 * KZ; cx.lineJoin = 'round'; cx.shadowColor = VIO; cx.shadowBlur = 12 * KZ;
+      cx.beginPath(); for (var c = 0; c <= last; c++) { var xc = X(c + lead), yc = Ys(mu[c]); if (c) cx.lineTo(xc, yc); else cx.moveTo(xc, yc); } cx.stroke(); cx.shadowBlur = 0;
+    }
+    // rate as a step line
+    cx.strokeStyle = 'rgba(232,238,249,.92)'; cx.lineWidth = 2 * KZ; cx.beginPath();
+    for (var r = 0; r <= Math.floor(upto); r++) { var xr = X(r), yr = Yr(rate[r]); if (!r) cx.moveTo(xr, yr); else { cx.lineTo(xr, Yr(rate[r - 1])); cx.lineTo(xr, yr); } }
+    if (upto >= N - 1) cx.lineTo(L.x1 + 6, Yr(rate[N - 1]));
+    cx.stroke();
+    // decisions
+    for (var k = 0; k <= Math.floor(upto); k++) {
+      var bp = M[k].bp; if (!bp) continue;
+      var xk = X(k), yk = Yr(rate[k]), sz = (3 + Math.abs(bp) / 25 * 1.6) * KZ, up = bp > 0;
+      cx.fillStyle = up ? AMB : CY; cx.beginPath();
+      if (up) { cx.moveTo(xk, yk - sz - 4 * KZ); cx.lineTo(xk - sz * 0.8, yk - 4 * KZ); cx.lineTo(xk + sz * 0.8, yk - 4 * KZ); }
+      else { cx.moveTo(xk, yk + sz + 4 * KZ); cx.lineTo(xk - sz * 0.8, yk + 4 * KZ); cx.lineTo(xk + sz * 0.8, yk + 4 * KZ); }
+      cx.closePath(); cx.fill();
+    }
+    // heads
+    cx.globalCompositeOperation = 'lighter';
+    if (prog < N - 1 && manual == null) {
+      var hi = Math.floor(upto), hr = 13 * KZ;
+      cx.drawImage(GW, X(hi) - hr, Yr(rate[hi]) - hr, hr * 2, hr * 2);
+      if (hi + lead <= N - 1) cx.drawImage(GV, X(hi + lead) - hr, Ys(mu[hi]) - hr, hr * 2, hr * 2);
+    }
+    cx.globalCompositeOperation = 'source-over';
+    // legend
+    cx.font = '500 ' + (fs * 0.9) + 'px "IBM Plex Mono", Menlo, monospace'; cx.textAlign = 'left';
+    var ly = L.y0 - fs * 1.2, lx = L.x0;
+    var gap = fs * 1.6, sw = 12 * KZ;
+    function item(col, txt, bar) { if (bar) { cx.fillStyle = col; cx.fillRect(lx, ly - fs * 0.35, sw, 2.2 * KZ); lx += sw + 6; } cx.fillStyle = col; cx.fillText(txt, lx, ly); lx += cx.measureText(txt).width + gap; }
+    item(VIO, L.narrow ? 'twins' : 'twins’ stance (scaled, hawkish ↑)', 1); item(INK, L.narrow ? 'fed rate' : 'fed funds rate', 1); item(AMB, '▲ hike'); item(CY, '▼ cut');
+    // hover crosshair
+    if (hover >= 0) {
+      cx.strokeStyle = 'rgba(232,238,249,.35)'; cx.setLineDash([2, 4]); cx.beginPath(); cx.moveTo(X(hover), L.y0); cx.lineTo(X(hover), L.y1); cx.stroke(); cx.setLineDash([]);
+    }
+    cx.globalAlpha = 1;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  cv.addEventListener('pointermove', function (e) {
+    var r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    if (my < L.y0 - 20 || my > L.y1 + 20) { hover = -1; tip.style.display = 'none'; return; }
+    var best = 1e9; hover = -1; for (var i = 0; i < N; i++) { var d = Math.abs(X(i) - mx); if (d < best) { best = d; hover = i; } }
+    var m = M[hover], lead = +slider.value, src = hover - lead;
+    var dec = m.bp > 0 ? 'hike ' + m.bp + ' bp' : m.bp < 0 ? 'cut ' + (-m.bp) + ' bp' : 'hold';
+    var h = fmt(hover, true) + ' · ' + dec + ' → ' + m.r.toFixed(2) + '%';
+    if (src >= 0) h += '<br><span style="color:#A98BFF">twins’ stance' + (lead ? ' ' + lead + ' meetings earlier' : '') + ': ' + (mu[src] >= 0 ? '+' : '') + mu[src].toFixed(2) + '</span>';
+    tip.innerHTML = h; tip.style.display = 'block';
+    tip.style.left = Math.min(r.width - tip.offsetWidth - 8, mx + 14) + 'px'; tip.style.top = Math.max(8, my - tip.offsetHeight - 12) + 'px';
+  });
+  cv.addEventListener('pointerleave', function () { hover = -1; tip.style.display = 'none'; });
 })();
 </script>
 </body></html>
