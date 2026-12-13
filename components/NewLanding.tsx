@@ -146,7 +146,7 @@ export const NewLanding = () => {
           >
             <div className="flex flex-col sm:flex-row gap-4 justify-center mt-10">
               <a
-                href="#interactables"
+                href="#explore"
                 className="group inline-flex items-center justify-center gap-2 px-[18px] py-[11px] bg-midnight text-white text-sm font-semibold rounded-[10px] hover:bg-steel-deep transition-colors duration-200"
               >
                 explore
@@ -182,7 +182,7 @@ export const NewLanding = () => {
       </section>
 
       {/* Interactables, live */}
-      <section id="interactables" className="relative py-16 md:py-24 scroll-mt-16">
+      <section id="explore" className="relative py-16 md:py-24 scroll-mt-16">
         <InteractablesCarousel />
         <div className="site-container mt-12 flex justify-center">
           <Link

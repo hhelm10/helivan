@@ -42,8 +42,8 @@ export const interactables: Interactable[] = [
   },
   {
     slug: "awa",
-    headline: "61%",
-    headlineLabel: "of answers still correct with the monitor, vs 5% without",
+    headline: "7 steps",
+    headlineLabel: "from the first poisoned answer to the alarm",
     title: "contamination",
     tab: "contamination",
     why:
@@ -54,8 +54,8 @@ export const interactables: Interactable[] = [
     domain: "helivan.io/p/awa",
     summary: "A sleeper agent poisons a network of agents; a control chart catches it.",
     looking:
-      "each circle is an agent, its ring showing how much of its memory is poisoned. when agent A turns sleeper, its poisoned answers (red) spread. the monitor raises the alarm within 10 steps and cuts A off.",
-    try: ["switch the monitor off", "hover an agent"],
+      "five agents query their environment and share answers. every 10 steps our monitor probes all five and plots one number on a control chart. when agent A turns sleeper, the number leaves its normal range, the alarm fires and A is cut off.",
+    try: ["hover an agent or a probe"],
     accent: "#d64545",
   },
   {
