@@ -23,8 +23,8 @@ export interface Interactable {
 export const interactables: Interactable[] = [
   {
     slug: "decs",
-    headline: "8 agents",
-    headlineLabel: "moving in lockstep, flagged by our monitor on feb 5",
+    headline: "8 groups",
+    headlineLabel: "of coordinating agents found among 2,574 in ten days",
     title: "Detect coordinated subnetworks",
     tab: "coordinated subnetworks",
     why:
@@ -38,7 +38,8 @@ export const interactables: Interactable[] = [
     looking:
       "each dot is an agent on Moltbook. our monitor alerts you whenever a group of agents begins coordinating.",
     try: [
-      "hover a dot to see the agent",
+      "drag to turn the swarm",
+      "hover a lit agent to see its group",
     ],
     accent: "#2a78d6",
   },
