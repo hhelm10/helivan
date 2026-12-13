@@ -496,17 +496,17 @@
     const items = [
       `<b>Levels.</b> The committee's mean stance moves with inflation and against unemployment: r = ${r2(c.pce)} with core PCE, ${r2(c.cpi)} with CPI and ${r2(c.un)} with the unemployment rate.`,
       `<b>Meeting to meeting, the link is weak.</b> The swarm's like-for-like change correlates with the same meeting's change in CPI at r = ${r2(d.cpi)}, core PCE ${r2(d.pce)} and unemployment ${r2(d.un)}; with the change one meeting earlier, |r| ≤ ${maxL.toFixed(2)}. The ${nb} large swarm shifts include the hawkish moves of April and June 2026, when CPI rose 0.86 and 0.88 pt, but also moves with no large change in the forces.`,
-      `<b>The swarm leads the rate.</b> Kendall τ between the committee index and the funds-rate target is ${ll.tau_now.toFixed(2)} at the same meeting and ${ll.tau_best.toFixed(2)} against the target ${ll.lead_meetings} meetings later, the longest lead tested. <small>From the Fed Stance Index data, all meetings since 2018.</small>`,
+      `<b>The swarm leads the rate.</b> Kendall τ between the committee index and the funds-rate target is ${ll.tau_now.toFixed(2)} at the same meeting and ${ll.tau_best.toFixed(2)} against the target ${ll.lead_meetings} meetings later, the peak across leads of 0 to 12 meetings. <small>All 64 meetings from January 2018 to December 2025, against the target’s upper bound.</small>`,
     ];
     if (reu && reu.length) items.push(`<b>Against Reuters' hawk–dove labels</b> for the real officials, the twins' ordering agrees weakly to moderately: Spearman ρ = ${reu.map((x) => `${x.rho.toFixed(2)} (${new Date(Date.parse(x.date + 'T00:00:00Z')).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' })})`).join(', ')}. <small>${reu[0].n}–${Math.max(...reu.map((x) => x.n))} officials, twins' stances at the last meeting before each snapshot.</small>`);
     $('a-sum').innerHTML = items.map((x) => `<li>${x}</li>`).join('');
 
-    const A = P.accuracy, NAMES = { 'persist.': 'Repeat last decision', direct: 'Twins vote directly', macro: 'Macro data model', PBI: 'Twin stance index',
-      chance: 'Always hold', Taylor: 'Taylor-rule gap', static: 'Twins without briefing', 'retr.': 'Retrieved quotes only' };
-    const keys = Object.keys(A).filter((k) => NAMES[k]).sort((a, b) => A[b] - A[a]);
+    const A = P.accuracy, NAMES = { 'persist.': 'Repeat last decision', votes: 'Members’ votes only', stance: 'Stance only', macro: 'Macro data model', PBI: 'Rate action index',
+      chance: 'Always hold', Taylor: 'Taylor rule', static: 'Fixed questions only', 'retr.': 'Retrieved text only' };
+    const keys = Object.keys(A).filter((k) => NAMES[k]).sort((a, b) => A[b] - A[a] || (b === 'PBI') - (a === 'PBI'));
     $('a-acc').innerHTML = keys.map((k) => `<div class="r${k === 'PBI' ? ' me' : ''}"><span>${NAMES[k]}</span><span class="trk"><i style="width:${(100 * A[k]).toFixed(1)}%"></i></span><span class="v">${A[k].toFixed(2)}</span></div>`).join('');
     const ch = P.accuracy_changes;
-    $('a-acap').innerHTML = `Walk-forward accuracy at calling hike, hold or cut, meetings from 2022 on. The twin stance index (${A.PBI.toFixed(2)}) beats always-hold (${A.chance.toFixed(2)}) and the Taylor-rule gap (${A.Taylor.toFixed(2)}) but not repeating the last decision (${A['persist.'].toFixed(2)}). At the ${ch.n} meetings where the decision changed, the index was right ${Math.round(ch.PBI * ch.n)} times; repeating the last decision never is.`;
+    $('a-acap').innerHTML = `Walk-forward accuracy at calling hike, hold or cut, 55 scheduled meetings from January 2020 to October 2026; each call uses only earlier meetings. The index is right at ${Math.round(A.PBI * 55)} of 55 (${Math.round(100 * Math.round(A.PBI * 55) / 55)}%), against ${Math.round(100 * A['persist.'])}% for repeating the last decision. Accuracy barely separates the top methods; the index’s edge is in its probabilities (log-loss .454, against .517 or worse for every method that doesn’t use the personas). At the ${ch.n} meetings where the decision changed, it was right ${Math.round(ch.PBI * ch.n)} times.`;
 
     const th = T.th, cnt = S.alerts;
     $('a-rules').innerHTML = [
