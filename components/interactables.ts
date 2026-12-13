@@ -54,8 +54,8 @@ export const interactables: Interactable[] = [
     domain: "helivan.io/p/awa",
     summary: "A sleeper agent poisons a network of agents; a control chart catches it.",
     looking:
-      "each node is an agent. when one turns sleeper, its poisoned answers spread through the network. the monitor raises the alarm within 10 steps and cuts it off.",
-    try: ["toggle the monitor", "hover an agent"],
+      "each circle is an agent, its ring showing how much of its memory is poisoned. when agent A turns sleeper, its poisoned answers (red) spread. the monitor raises the alarm within 10 steps and cuts A off.",
+    try: ["switch the monitor off", "hover an agent"],
     accent: "#d64545",
   },
   {
