@@ -13,6 +13,8 @@ export interface Interactable {
   domain: string; // shown in the frame's address bar
   summary: string; // one line, for cards
   why: string; // the security / control reason it matters, shown under the title
+  headline: string; // one big number or short phrase next to the chart
+  headlineLabel: string; // what the headline means, in a few words
   looking: string; // "what you're looking at"
   try: string[]; // things to try
   accent: string; // card glow
@@ -21,6 +23,8 @@ export interface Interactable {
 export const interactables: Interactable[] = [
   {
     slug: "decs",
+    headline: "8 agents",
+    headlineLabel: "moving in lockstep, flagged by our monitor on feb 5",
     title: "Detect coordinated subnetworks",
     tab: "coordinated subnetworks",
     why:
@@ -34,13 +38,14 @@ export const interactables: Interactable[] = [
     looking:
       "each dot is an agent on Moltbook. our monitor alerts you whenever a group of agents begins coordinating.",
     try: [
-      "switch between feb 2, 4 and 5 to watch the group form",
       "hover a dot to see the agent",
     ],
     accent: "#2a78d6",
   },
   {
     slug: "awa",
+    headline: "61% vs 5%",
+    headlineLabel: "answers still correct with the monitor vs without",
     title: "Detect contamination",
     tab: "contamination",
     why:
@@ -51,15 +56,17 @@ export const interactables: Interactable[] = [
     domain: "helivan.io/p/awa",
     summary: "A sleeper agent poisons a network of agents; a control chart catches it.",
     looking:
-      "five agents share what they learn. at step 400 one turns sleeper; the control chart alarms ten steps later, and cutting it off keeps the rest at 61% accuracy instead of 5%.",
+      "one agent turns sleeper and its poisoned answers spread through the network. our monitor raises the alarm within 10 steps and cuts it off.",
     try: [
-      "switch between the fast, slow and clean runs",
-      "hover to read any step",
+      "switch between with and without the monitor",
+      "hover an agent to see how much of its memory is poisoned",
     ],
     accent: "#d64545",
   },
   {
     slug: "mrs",
+    headline: "39 moves",
+    headlineLabel: "agents redirected off duplicate, stalled or dead-end work",
     title: "Monitoring and allocation in a research swarm",
     tab: "research swarm",
     why:
@@ -71,15 +78,17 @@ export const interactables: Interactable[] = [
     summary:
       "40 research agents on a $3 budget, reallocated by a monitor as they work.",
     looking:
-      "each line is one research agent's line of work over the run. when agents duplicate each other, stall or head for a dead end, the monitor moves them (green). stars are real 2025–26 papers the swarm anticipated.",
+      "each dot is a research agent in idea space. the monitor spots agents doubling up, stalling or nearing a dead end, and moves or stops them (green).",
     try: [
-      "scrub the rounds with the slider",
-      "hover a path to see what that agent worked on",
+      "pick an example: redundant, dead end or stalled",
+      "hover a dot to see what that agent works on",
     ],
     accent: "#1baf7a",
   },
   {
     slug: "effv",
+    headline: "10 of 500",
+    headlineLabel: "tasks re-run · typical error under 5 points",
     title: "Evaluate an agent's behavior efficiently",
     tab: "agent evaluation",
     why:
@@ -91,15 +100,16 @@ export const interactables: Interactable[] = [
     summary:
       "Predict a model's benchmark scores from a fraction of the queries.",
     looking:
-      "we re-ran the new claude 3.5 sonnet agent on 10 well-chosen tasks out of 500. the band is our 90% interval for its full score; the grey line is the plain average of the tasks run.",
+      "when your agent changes, we re-run a few well-chosen tasks. our estimate of its full score (amber) closes in on the true one.",
     try: [
-      "switch between most informative and random task order",
-      "hover to see each task and whether it flipped",
+      "hover a lit square to see the task and whether it changed",
     ],
     accent: "#eda100",
   },
   {
     slug: "pbi",
+    headline: "0.88",
+    headlineLabel: "correlation between the swarm's stance and inflation",
     title: "Monitor swarm change to external forces",
     tab: "external forces",
     why:
@@ -110,10 +120,9 @@ export const interactables: Interactable[] = [
     domain: "helivan.io/p/pbi",
     summary: "Digital twins of the FOMC, tracked meeting by meeting against the economy.",
     looking:
-      "each grey line is a digital twin of an FOMC member. the swarm's mean stance (purple) tracks inflation, and our monitor flags when it splits or shifts.",
+      "a swarm of FOMC digital twins rides the inflation curve, and our monitor flags each meeting where it turns.",
     try: [
-      "switch between core PCE and CPI",
-      "hover a meeting or a twin's line",
+      "hover a meeting for the Fed's decision and the swarm's stance",
     ],
     accent: "#4a3aa7",
   },

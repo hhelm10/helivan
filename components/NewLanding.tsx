@@ -141,7 +141,7 @@ export const NewLanding = () => {
 
           {/* buttons arrive after the headline and the description */}
           <div
-            className={`transition-all duration-700 ${built ? "opacity-100 translate-y-0 delay-[1300ms]" : "opacity-0 translate-y-2 pointer-events-none"}`}
+            className={`transition-all duration-700 ${built ? "opacity-100 translate-y-0 [transition-delay:1300ms]" : "opacity-0 translate-y-2 pointer-events-none"}`}
             aria-hidden={!built}
           >
             <div className="flex flex-col sm:flex-row gap-4 justify-center mt-10">

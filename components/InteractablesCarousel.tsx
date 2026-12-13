@@ -125,25 +125,38 @@ export const InteractablesCarousel = () => {
             className={`w-full shrink-0 snap-start transition-opacity duration-500 ${i === active ? "opacity-100" : "opacity-30"}`}
           >
             <div className="site-container">
-              <div className="grid md:grid-cols-[1fr_1.15fr] gap-6 md:gap-14 mb-8 md:mb-10 items-end">
-                <div>
+              <div className="grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-8 md:gap-14 items-center">
+                {/* the story */}
+                <div className="min-w-0">
                   <h3 className="font-grotesk text-3xl md:text-4xl font-semibold text-midnight leading-[1.1] tracking-tight">
                     {it.title}
                   </h3>
-                  <p className="mt-4 text-brand-muted text-base md:text-lg leading-relaxed max-w-md">{it.why}</p>
+                  <p className="mt-4 text-brand-muted text-base md:text-lg leading-relaxed">{it.why}</p>
+                  <div className="mt-8 md:mt-10 pl-5 border-l-2" style={{ borderColor: it.accent }}>
+                    <div className="font-grotesk text-5xl md:text-6xl font-semibold text-midnight tracking-tight leading-none">
+                      {it.headline}
+                    </div>
+                    <div className="mt-2 text-sm md:text-[15px] text-brand-muted">{it.headlineLabel}</div>
+                  </div>
+                  <a
+                    href={it.href}
+                    className="group mt-8 md:mt-10 inline-flex items-center gap-2 px-[18px] py-[11px] bg-midnight text-white text-sm font-semibold rounded-[10px] hover:bg-steel-deep transition-colors"
+                  >
+                    open full demo
+                    <svg className="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+                  </a>
                 </div>
-                <div>
-                  <div className="text-[11.5px] uppercase tracking-[0.12em] text-brand-muted font-medium mb-2">what you&rsquo;re looking at</div>
-                  <p className="text-midnight/90 text-base md:text-lg leading-relaxed">{it.looking}</p>
-                  {it.try.length > 0 && (
-                    <p className="mt-3 text-sm text-brand-muted">
-                      <span className="font-medium text-steel">try: </span>
-                      {it.try.join(" · ")}
-                    </p>
-                  )}
-                </div>
+                {/* the money shot */}
+                <figure className="min-w-0 m-0">
+                  <InteractableFrame src={it.embed} title={it.title} />
+                  <figcaption className="mt-4 text-sm text-brand-muted leading-relaxed">
+                    {it.looking}
+                    {it.try.length > 0 && (
+                      <span className="block mt-1.5 font-mono text-[12px] text-steel">{it.try.join(" · ")}</span>
+                    )}
+                  </figcaption>
+                </figure>
               </div>
-              <InteractableFrame src={it.embed} href={it.href} domain={it.domain} title={it.title} />
             </div>
           </div>
         ))}
