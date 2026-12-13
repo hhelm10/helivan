@@ -147,6 +147,7 @@ canvas:active { cursor: grabbing; }
 
   var trailBuf = new Float32Array(3);
   function frame(now) {
+    if (t0 > now) t0 = now;
     if (document.hidden) { requestAnimationFrame(frame); return; }
     var dt = Math.min(0.05, (now - lastNow) / 1000); lastNow = now;
     if (!drag) yaw += autoSpin * dt;

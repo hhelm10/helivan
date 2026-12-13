@@ -119,6 +119,7 @@ body.narrow #z { font-size: 2.3em; }
   }
 
   function frame(now) {
+    if (t0 > now) t0 = now;
     if (document.hidden) { requestAnimationFrame(frame); return; }
     var el = reduce ? RUN : (FREEZE >= 0 ? FREEZE : (now - t0) % LOOP);
     if (live && el < 40 && lastStep > A + 5) { parts.length = 0; fired = {}; landed = {}; scans.length = 0; lastStep = A - 1; }

@@ -70,6 +70,7 @@ body.narrow #nav { top: calc(5.6% + 3.6em); }
   var LEAD = 900, STEP = 520, REVEAL = LEAD + 10 * STEP + 400, DWELL = REVEAL + 3600;
   function pct(v) { return (100 * v).toFixed(0) + '%'; }
   function frame(now) {
+    if (t0 > now) t0 = now;
     if (document.hidden) { requestAnimationFrame(frame); return; }
     var el = reduce ? DWELL - 1 : FREEZE >= 0 ? FREEZE : now - t0;
     if (el > DWELL && FREEZE < 0 && !reduce) { go(cur + 1); el = 0; }

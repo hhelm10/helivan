@@ -59,6 +59,7 @@ body.narrow .long { display: none; } body.narrow #ct { font-size: 2.3em; }
   document.addEventListener('visibilitychange', function () { if (document.hidden) paused = performance.now(); else if (paused) { t0 += performance.now() - paused; paused = 0; } });
 
   function frame(now) {
+    if (t0 > now) t0 = now;
     if (document.hidden) { requestAnimationFrame(frame); return; }
     var el = reduce ? RUN : FREEZE >= 0 ? FREEZE : (now - t0) % LOOP;
     var r = Math.min(T - 1, el / RUN * (T - 1)), ri = Math.floor(r);

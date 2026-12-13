@@ -94,6 +94,7 @@ body.narrow #ctl b { min-width: 2em; }
   function msg(s) { if (s === lastMsg) return; lastMsg = s; logEl.style.opacity = 0; setTimeout(function () { logEl.textContent = s; logEl.style.opacity = s ? 1 : 0; }, s ? 250 : 0); }
 
   function frame(now) {
+    if (t0 > now) t0 = now;
     if (document.hidden) { requestAnimationFrame(frame); return; }
     var el = reduce ? S1 + 1 : FREEZE >= 0 ? FREEZE : (now - t0) % LOOP;
     var prog = manual != null ? N - 1 : Math.min(N - 1, el / DRAW * (N - 1));
