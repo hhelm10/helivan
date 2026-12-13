@@ -157,7 +157,7 @@ export const InteractablesCarousel = () => {
                     <div className="font-grotesk text-5xl md:text-6xl font-semibold text-midnight tracking-tight leading-none">
                       {it.headline}
                     </div>
-                    <div className="mt-2 text-sm md:text-[15px] text-brand-muted">{it.headlineLabel}</div>
+                    <div className="mt-2 text-sm md:text-[15px] text-brand-muted"><Linked text={it.headlineLabel} /></div>
                   </div>
                   <a
                     href={it.href}

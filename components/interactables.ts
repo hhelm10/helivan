@@ -42,33 +42,30 @@ export const interactables: Interactable[] = [
   },
   {
     slug: "awa",
-    headline: "61% vs 5%",
-    headlineLabel: "answers still correct with the monitor vs without",
-    title: "Detect contamination",
+    headline: "61%",
+    headlineLabel: "of answers still correct with the monitor, vs 5% without",
+    title: "contamination",
     tab: "contamination",
     why:
-      "one compromised agent can poison the memory of every agent it talks to. detect contamination as it spreads, and cut it off.",
+      "one compromised agent can poison the memory of every agent it talks to, [spreading like an infection](https://arxiv.org/abs/2410.07283). our [control charts](https://arxiv.org/abs/2605.11135) catch it as it spreads.",
     pillar: "evaluation & detection",
     href: "/p/awa",
     embed: "/p/awa/shot.html",
     domain: "helivan.io/p/awa",
     summary: "A sleeper agent poisons a network of agents; a control chart catches it.",
     looking:
-      "one agent turns sleeper and its poisoned answers spread through the network. our monitor raises the alarm within 10 steps and cuts it off.",
-    try: [
-      "switch between with and without the monitor",
-      "hover an agent to see how much of its memory is poisoned",
-    ],
+      "each node is an agent. when one turns sleeper, its poisoned answers spread through the network. the monitor raises the alarm within 10 steps and cuts it off.",
+    try: ["toggle the monitor", "hover an agent"],
     accent: "#d64545",
   },
   {
     slug: "mrs",
-    headline: "39 moves",
-    headlineLabel: "agents redirected off duplicate, stalled or dead-end work",
-    title: "Monitoring and allocation in a research swarm",
+    headline: "39",
+    headlineLabel: "agents moved off duplicate, stalled or dead-end work in one $3 run",
+    title: "research swarm",
     tab: "research swarm",
     why:
-      "research swarms trade money for time. our system intelligently allocates agents to different promising lines of work, reducing redundant work by 13% and increasing discovery by 15%.",
+      "research swarms trade money for time: [multi-agent systems use about 15× the tokens of a chat](https://www.anthropic.com/engineering/multi-agent-research-system). we steer agents toward promising work, cutting duplicated work by 13% and finding 15% more distinct ideas.",
     pillar: "intervention",
     href: "/p/mrs",
     embed: "/p/mrs/shot.html",
@@ -76,21 +73,19 @@ export const interactables: Interactable[] = [
     summary:
       "40 research agents on a $3 budget, reallocated by a monitor as they work.",
     looking:
-      "each dot is a research agent in idea space. the monitor spots agents doubling up, stalling or nearing a dead end, and moves or stops them (green).",
-    try: [
-      "pick an example: redundant, dead end or stalled",
-      "hover a dot to see what that agent works on",
-    ],
+      "each point is a research agent, placed by the ideas it works on. when agents double up, stall or near a dead end, the monitor moves or stops them.",
+    try: ["pick an example", "hover an agent"],
     accent: "#1baf7a",
   },
   {
     slug: "effv",
     headline: "10 of 500",
-    headlineLabel: "tasks re-run · typical error under 5 points",
-    title: "Evaluate an agent's behavior efficiently",
+    headlineLabel:
+      "[swe-bench verified](https://openai.com/index/introducing-swe-bench-verified/) tasks re-run to estimate the full score, typically within 5 points",
+    title: "agent evaluation",
     tab: "agent evaluation",
     why:
-      "your agent's behavior changes whenever its base model, harness, memory system, etc. changes. we efficiently re-evaluate your agent to see exactly what changed.",
+      "an agent's behavior shifts whenever its model, harness or memory changes, [often without notice](https://arxiv.org/abs/2307.09009). we re-run a few well-chosen tasks and [predict the rest](https://arxiv.org/abs/2611.06803).",
     pillar: "evaluation & detection",
     href: "/p/effv",
     embed: "/p/effv/shot.html",
@@ -98,30 +93,26 @@ export const interactables: Interactable[] = [
     summary:
       "Predict a model's benchmark scores from a fraction of the queries.",
     looking:
-      "when your agent changes, we re-run a few well-chosen tasks. our estimate of its full score (amber) closes in on the true one.",
-    try: [
-      "hover a lit square to see the task and whether it changed",
-    ],
+      "each square is a task. as tasks are re-run, our estimate of the full score (amber) closes in on the true one.",
+    try: ["hover a lit square"],
     accent: "#eda100",
   },
   {
     slug: "pbi",
     headline: "0.88",
     headlineLabel: "correlation between the swarm's stance and inflation",
-    title: "Monitor swarm change to external forces",
+    title: "external forces",
     tab: "external forces",
     why:
-      "a swarm of agents shifts as the world around it changes. we monitor how a swarm of FOMC digital twins moves with inflation, jobs and rate decisions.",
+      "agents shift as the world around them changes. we track a swarm of [fomc digital twins](https://arxiv.org/abs/2607.26545) meeting by meeting against inflation, jobs and [the fed's rate decisions](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm).",
     pillar: "monitoring",
     href: "/p/pbi",
     embed: "/p/pbi/shot.html",
     domain: "helivan.io/p/pbi",
     summary: "Digital twins of the FOMC, tracked meeting by meeting against the economy.",
     looking:
-      "a swarm of FOMC digital twins rides the inflation curve, and our monitor flags each meeting where it turns.",
-    try: [
-      "hover a meeting for the Fed's decision and the swarm's stance",
-    ],
+      "the swarm of fomc digital twins rides the inflation curve, and the monitor flags each meeting where it turns.",
+    try: ["hover a meeting"],
     accent: "#4a3aa7",
   },
 
