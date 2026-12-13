@@ -79,9 +79,8 @@ export const interactables: Interactable[] = [
   },
   {
     slug: "effv",
-    headline: "10 of 500",
-    headlineLabel:
-      "[swe-bench verified](https://openai.com/index/introducing-swe-bench-verified/) tasks re-run to estimate the full score, typically within 5 points",
+    headline: "4.9 pts",
+    headlineLabel: "average error predicting a full [swe-bench verified](https://openai.com/index/introducing-swe-bench-verified/) score from 10 re-run tasks, across 107 held-out agents",
     title: "agent evaluation",
     tab: "agent evaluation",
     why:
@@ -92,9 +91,8 @@ export const interactables: Interactable[] = [
     domain: "helivan.io/p/effv",
     summary:
       "Predict a model's benchmark scores from a fraction of the queries.",
-    looking:
-      "each square is a task. as tasks are re-run, our estimate of the full score (amber) closes in on the true one.",
-    try: ["hover a lit square"],
+    looking: "an agent changes. we re-run 10 well-chosen tasks, predict its full score with a 90% interval, then reveal the true score. below: how far off the prediction was for each of 107 held-out agents.",
+    try: ["step through 8 real changes", "hover a bar"],
     accent: "#eda100",
   },
   {
