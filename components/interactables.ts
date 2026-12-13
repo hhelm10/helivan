@@ -60,21 +60,19 @@ export const interactables: Interactable[] = [
   },
   {
     slug: "mrs",
-    headline: "39",
-    headlineLabel: "agents moved off duplicate, stalled or dead-end work in one $3 run",
+    headline: "73 of 570",
+    headlineLabel: "real 2025–26 papers the swarm anticipated without seeing them, on a $3 budget",
     title: "research swarm",
     tab: "research swarm",
-    why:
-      "research swarms trade money for time: [multi-agent systems use about 15× the tokens of a chat](https://www.anthropic.com/engineering/multi-agent-research-system). we steer agents toward promising work, cutting duplicated work by 13% and finding 15% more distinct ideas.",
+    why: "research swarms trade money for time: [multi-agent systems use about 15× the tokens of a chat](https://www.anthropic.com/engineering/multi-agent-research-system). our monitor tracks where each agent is working in idea space and moves agents off redundant, stalled or dead-end work.",
     pillar: "intervention",
     href: "/p/mrs",
     embed: "/p/mrs/shot.html",
     domain: "helivan.io/p/mrs",
     summary:
       "40 research agents on a $3 budget, reallocated by a monitor as they work.",
-    looking:
-      "each point is a research agent, placed by the ideas it works on. when agents double up, stall or near a dead end, the monitor moves or stops them.",
-    try: ["pick an example", "hover an agent"],
+    looking: "each trail is one of 40 research agents moving through idea space, round by round. green rings start a new line of work, dashed lines are the monitor moving an agent, and colored ends show why a line was stopped. white sparks mark ideas that match papers published later.",
+    try: ["hover a trail"],
     accent: "#1baf7a",
   },
   {
