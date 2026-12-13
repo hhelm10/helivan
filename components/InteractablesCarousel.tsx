@@ -3,6 +3,27 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { interactables } from "./interactables";
 import { InteractableFrame } from "./InteractableFrame";
 
+/* Slide text may link sources inline as [text](url); external links open in a new tab. */
+const Linked = ({ text }: { text: string }) => (
+  <>
+    {text.split(/(\[[^\]]+\]\([^)\s]+\))/g).map((part, i) => {
+      const m = part.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
+      if (!m) return part;
+      const ext = /^https?:/.test(m[2]);
+      return (
+        <a
+          key={i}
+          href={m[2]}
+          {...(ext ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+          className="text-midnight underline decoration-steel-tint decoration-1 underline-offset-[3px] hover:decoration-steel transition-colors"
+        >
+          {m[1]}
+        </a>
+      );
+    })}
+  </>
+);
+
 /* Homepage carousel of the live interactables: one slide per demo (text + live frame).
    Move with the tabs, the arrows, the arrow keys while the carousel is on screen, or by swiping
    over the text. Each demo loads when its slide is first shown and stays loaded. */
@@ -131,7 +152,7 @@ export const InteractablesCarousel = () => {
                   <h3 className="font-grotesk text-3xl md:text-4xl font-semibold text-midnight leading-[1.1] tracking-tight">
                     {it.title}
                   </h3>
-                  <p className="mt-4 text-brand-muted text-base md:text-lg leading-relaxed">{it.why}</p>
+                  <p className="mt-4 text-brand-muted text-base md:text-lg leading-relaxed"><Linked text={it.why} /></p>
                   <div className="mt-8 md:mt-10 pl-5 border-l-2" style={{ borderColor: it.accent }}>
                     <div className="font-grotesk text-5xl md:text-6xl font-semibold text-midnight tracking-tight leading-none">
                       {it.headline}
@@ -150,7 +171,7 @@ export const InteractablesCarousel = () => {
                 <figure className="min-w-0 m-0">
                   <InteractableFrame src={it.embed} title={it.title} />
                   <figcaption className="mt-4 text-sm text-brand-muted leading-relaxed">
-                    {it.looking}
+                    <Linked text={it.looking} />
                     {it.try.length > 0 && (
                       <span className="block mt-1.5 font-mono text-[12px] text-steel">{it.try.join(" · ")}</span>
                     )}

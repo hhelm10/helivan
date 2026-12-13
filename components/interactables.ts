@@ -12,10 +12,10 @@ export interface Interactable {
   embed: string;
   domain: string; // shown in the frame's address bar
   summary: string; // one line, for cards
-  why: string; // the security / control reason it matters, shown under the title
+  why: string; // the security / control reason it matters, shown under the title. [text](url) makes a link to a source
   headline: string; // one big number or short phrase next to the chart
   headlineLabel: string; // what the headline means, in a few words
-  looking: string; // "what you're looking at"
+  looking: string; // "what you're looking at"; [text](url) links work here too
   try: string[]; // things to try
   accent: string; // card glow
 }
@@ -23,12 +23,12 @@ export interface Interactable {
 export const interactables: Interactable[] = [
   {
     slug: "decs",
-    headline: "8 groups",
-    headlineLabel: "of coordinating agents found among 2,574 in ten days",
-    title: "Detect coordinated subnetworks",
+    headline: "8",
+    headlineLabel: "coordinating groups found among 2,574 moltbook agents in ten days",
+    title: "coordinated subnetworks",
     tab: "coordinated subnetworks",
     why:
-      "agents in shared environments will naturally start to coordinate and collude. detect these subnetworks in real time.",
+      "agents that share an environment start to coordinate, and sometimes to collude, as in the [hugging face incident](https://cdn.openai.com/pdf/67869394-cb91-4c12-888c-5cbd85c7814c/OpenAI-Hugging-Face%20Incident-Technical-Report.pdf). we find those groups as they form.",
     pillar: "monitoring",
     href: "/p/decs",
     embed: "/p/decs/shot.html",
@@ -36,11 +36,8 @@ export const interactables: Interactable[] = [
     summary:
       "Finding groups of agents that move together among 2,574 Moltbook agents.",
     looking:
-      "each dot is an agent on Moltbook. our monitor alerts you whenever a group of agents begins coordinating.",
-    try: [
-      "drag to turn the swarm",
-      "hover a lit agent to see its group",
-    ],
+      "each point is an agent on [moltbook](https://www.moltbook.com). when a group starts moving together, the monitor locks onto it and lights it up.",
+    try: ["drag to rotate", "hover a lit agent"],
     accent: "#2a78d6",
   },
   {
