@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root { --ink: #E8EEF9; --mute: #8193B5; --dim: #4A5B7E; --red: #FF4D5E; --ok: #3FD8A4; --cyan: #7FE3F0; }
+:root { --ink: #E8EEF9; --mute: #8193B5; --dim: #4A5B7E; --red: #ff5e6c; --ok: #3FD8A4; --cyan: #7FE3F0; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
 body { background: radial-gradient(120% 95% at 50% 36%, #132a55 0%, #0A1638 48%, #050c22 100%); color: var(--ink);
@@ -40,7 +40,7 @@ body.narrow #z { font-size: 2.3em; }
 (function () {
   var D = JSON.parse(document.getElementById('data').textContent);
   var N = D.N, SL = D.SL, A = D.A, B = D.B, PR = D.probes;
-  var RED = '#FF4D5E', BLUE = '#8FC3FF', OK = '#3FD8A4', CYAN = '#7FE3F0', AMB = '#FFB547';
+  var RED = '#ff5e6c', BLUE = '#8FC3FF', OK = '#3FD8A4', CYAN = '#7FE3F0', AMB = '#FFB547';
 
   var cv = document.getElementById('cv'), cx = cv.getContext('2d');
   var W = 0, H = 0, dpr = 1, KZ = 1, L = {};
@@ -139,7 +139,7 @@ body.narrow #z { font-size: 2.3em; }
     var lastP = -1; PR.forEach(function (p, k) { if (landed[k] != null) lastP = k; });
     var z = lastP >= 0 ? zOf(PR[lastP]) : 0;
     zEl.textContent = (z >= 0 ? '+' : '−') + Math.abs(z).toFixed(1) + 'σ';
-    zEl.style.color = Math.abs(z) > D.K ? '#FF6B78' : Math.abs(z) > D.KW ? AMB : '';
+    zEl.style.color = Math.abs(z) > D.K ? '#ff5e6c' : Math.abs(z) > D.KW ? AMB : '';
     stEl.className = 'cap ' + (alarmOn && !cut ? 'alarm' : '');
     var calib = t < 300;
     stTx.textContent = cut ? (L.narrow ? 'A isolated' : 'monitor · agent A isolated') : alarmOn ? (L.narrow ? 'alarm' : 'monitor · alarm') : (L.narrow ? 'monitoring' : 'monitor · probing every 10 steps');
@@ -188,7 +188,7 @@ body.narrow #z { font-size: 2.3em; }
     // agents
     for (var n = 0; n < N; n++) {
       var x2 = L.ax[n], y2 = L.ay, isSl = n === SL, share = contAt(t, n) / 100, turned = isSl && t >= D.TURN, gone = cut && isSl;
-      var heat = Math.min(1, share / 0.55), col = lerpC('#8FC3FF', '#FF4D5E', heat), R0 = nr * (hover && hover.a === n ? 1.12 : 1);
+      var heat = Math.min(1, share / 0.55), col = lerpC('#8FC3FF', '#ff5e6c', heat), R0 = nr * (hover && hover.a === n ? 1.12 : 1);
       cx.globalCompositeOperation = 'lighter';
       var gr = R0 * (2.5 + (turned && !gone ? 0.4 + 0.25 * Math.sin(now / 170) : 0));
       cx.globalAlpha = fade * (0.3 + 0.55 * heat) * (gone ? 0.4 : 1); cx.drawImage(heat > 0.08 ? GL.r : GL.b, x2 - gr, y2 - gr, gr * 2, gr * 2);
@@ -219,7 +219,7 @@ body.narrow #z { font-size: 2.3em; }
     // alarm shockwave from A
     for (var w = 0; w < 2; w++) {
       var ka = (now - alarmAt - w * 350) / 1400; if (ka < 0 || ka > 1) continue;
-      cx.strokeStyle = 'rgba(255,77,94,' + (0.8 * (1 - ka) * fade) + ')'; cx.lineWidth = 2 * KZ;
+      cx.strokeStyle = 'rgba(255,94,108,' + (0.8 * (1 - ka) * fade) + ')'; cx.lineWidth = 2 * KZ;
       cx.beginPath(); cx.arc(L.ax[SL], L.ay, nr * (1.3 + 4 * ka), 0, Math.PI * 2); cx.stroke();
     }
 
@@ -231,10 +231,10 @@ body.narrow #z { font-size: 2.3em; }
     var bx0 = X(PR[0][0]), bx1 = L.cx1;
     cx.fillStyle = 'rgba(129,147,181,.07)'; cx.fillRect(bx0, Y(D.K), bx1 - bx0, Y(-D.K) - Y(D.K));
     cx.fillStyle = 'rgba(129,147,181,.08)'; cx.fillRect(bx0, Y(D.KW), bx1 - bx0, Y(-D.KW) - Y(D.KW));
-    cx.strokeStyle = 'rgba(255,77,94,.35)'; cx.setLineDash([4, 4]); cx.lineWidth = 1;
+    cx.strokeStyle = 'rgba(255,94,108,.35)'; cx.setLineDash([4, 4]); cx.lineWidth = 1;
     cx.beginPath(); cx.moveTo(bx0, Y(D.K)); cx.lineTo(bx1, Y(D.K)); cx.stroke(); cx.setLineDash([]);
     cx.strokeStyle = 'rgba(129,147,181,.3)'; cx.beginPath(); cx.moveTo(bx0, Y(0)); cx.lineTo(bx1, Y(0)); cx.stroke();
-    cx.textAlign = 'right'; cx.fillStyle = 'rgba(255,107,120,.75)'; cx.fillText('alarm line +' + D.K + 'σ', bx1, Y(D.K) - 5);
+    cx.textAlign = 'right'; cx.fillStyle = 'rgba(255,94,108,.75)'; cx.fillText('alarm line +' + D.K + 'σ', bx1, Y(D.K) - 5);
     cx.textAlign = 'left'; cx.fillStyle = '#4A5B7E'; cx.fillText(L.narrow ? 'normal' : 'normal range', bx0 + 4, Y(-D.K) - 5);
     cx.textAlign = 'right'; cx.fillText('0σ', L.cx0 - 6, Y(0) + 3); cx.fillText('+6σ', L.cx0 - 6, Y(6) + 3);
     if (vis.length > 1) {
@@ -255,7 +255,7 @@ body.narrow #z { font-size: 2.3em; }
       cx.globalAlpha = fade; cx.fillStyle = c; cx.textAlign = row ? 'left' : 'right'; cx.fillText(txt, xx + (row ? 5 : -5), L.cy1 + fs * 1.35);
     }
     if (t >= D.TURN) mark(D.TURN, '#FF8A95', 'sleeper turns', 0);
-    if (alarmOn) mark(D.ALARM, '#FF6B78', 'alarm', 1);
+    if (alarmOn) mark(D.ALARM, '#ff5e6c', 'alarm', 1);
     cx.textAlign = 'right'; cx.fillStyle = '#4A5B7E'; if (!alarmOn) cx.fillText('step ' + B, L.cx1, L.cy1 + fs * 1.35);
     if (t < 300) { cx.textAlign = 'left'; cx.fillStyle = '#4A5B7E'; cx.fillText('calibrating…', L.cx0, L.cy1 + fs * 1.35); }
     cx.globalAlpha = 1;

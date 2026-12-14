@@ -14,20 +14,20 @@
    turns its outcomes into a predicted full-benchmark score, and the task grid shows which tasks flipped against the
    "before" agent. Tokens follow project.css. */
 :root {
-  --pred: #2a78d6; --naive: #d4a20a; --before: #8a9fb4;
-  --gain: #1a9a6c; --loss: #c43d3d; --same: #afbec6;
+  --pred: var(--c-blue); --naive: var(--c-amber); --before: #8a9fb4;
+  --gain: var(--c-green); --loss: var(--c-red); --same: #afbec6;
   --band: rgba(42, 120, 214, 0.16);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --pred: #5aa2f0; --naive: #f2c94c; --before: #5d7593;
-    --gain: #2fc78f; --loss: #e86060; --same: #4d6380;
+    --pred: var(--c-blue); --naive: var(--c-amber); --before: #5d7593;
+    --gain: var(--c-green); --loss: var(--c-red); --same: #4d6380;
     --band: rgba(90, 162, 240, 0.2);
   }
 }
 :root[data-theme="dark"] {
-  --pred: #5aa2f0; --naive: #f2c94c; --before: #5d7593;
-  --gain: #2fc78f; --loss: #e86060; --same: #4d6380;
+  --pred: var(--c-blue); --naive: var(--c-amber); --before: #5d7593;
+  --gain: var(--c-green); --loss: var(--c-red); --same: #4d6380;
   --band: rgba(90, 162, 240, 0.2);
 }
 /* the toolbar, buttons, cards, tabs, tooltip, legend, chips and alert list come from project.css; below is this page's own */

@@ -3,9 +3,14 @@
    Page structure: <div class="wrap"> <header> a.mark, h1, .lede </header> .sec-head, the demo, the analysis, <footer>.
    a.mark is the Helivan "H" (public/brand/helivan-mark-*.svg) inlined with fill="currentColor", linking to "/". */
 :root {
-  --bg: #f6f8fb; --surface: #ffffff; --wash: #eef2f7; --edge: #d7dde6; --grid: #e5e7eb;
-  --ink-title: #0a2245; --ink: #213c66; --ink-mute: #486884;
-  --focus: #3596ff;
+  /* neutrals: the site's Steel system (tailwind.config.js: mist, hairline, midnight, steel-deep, brand-muted) */
+  --bg: #f4f7fc; --surface: #ffffff; --wash: #eef3fa; --edge: #dfe6f2; --grid: #e6ecf5;
+  --ink-title: #0a1638; --ink: #263c5c; --ink-mute: #5c6b8a;
+  --focus: #2a78d6;
+  /* one semantic palette for every demo. Light values match the homepage tab colours; dark values match the
+     homepage figures. Pages map their own names onto these (e.g. --hawk: var(--c-red)). */
+  --c-blue: #2a78d6; --c-red: #d64545; --c-green: #1baf7a; --c-amber: #c98a00;
+  --c-violet: #4a3aa7; --c-teal: #0f8f8a; --c-orange: #e0662e; --c-pink: #d9659a;
   --font-display: "Source Serif 4", "Iowan Old Style", Georgia, serif;
   --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
   --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -18,17 +23,21 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #0b1422; --surface: #111e31; --wash: #16263d; --edge: #263a57; --grid: #1d2e47;
-    --ink-title: #eaf1fa; --ink: #c9d7e8; --ink-mute: #8ea5c0;
-    --focus: #5aa9ff;
+    --bg: #071029; --surface: #0c1a3c; --wash: #11214a; --edge: #22386a; --grid: #182a55;
+    --ink-title: #e8eef9; --ink: #c9d6e8; --ink-mute: #8193b5;
+    --focus: #5ab0ff;
+    --c-blue: #5ab0ff; --c-red: #ff5e6c; --c-green: #3fd8a4; --c-amber: #ffb547;
+    --c-violet: #a98bff; --c-teal: #7fe3f0; --c-orange: #ff9a62; --c-pink: #ff8bd1;
     --shadow-pop: 0 4px 16px rgba(0, 0, 0, 0.45);
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b1422; --surface: #111e31; --wash: #16263d; --edge: #263a57; --grid: #1d2e47;
-  --ink-title: #eaf1fa; --ink: #c9d7e8; --ink-mute: #8ea5c0;
-  --focus: #5aa9ff;
+  --bg: #071029; --surface: #0c1a3c; --wash: #11214a; --edge: #22386a; --grid: #182a55;
+  --ink-title: #e8eef9; --ink: #c9d6e8; --ink-mute: #8193b5;
+  --focus: #5ab0ff;
+  --c-blue: #5ab0ff; --c-red: #ff5e6c; --c-green: #3fd8a4; --c-amber: #ffb547;
+  --c-violet: #a98bff; --c-teal: #7fe3f0; --c-orange: #ff9a62; --c-pink: #ff8bd1;
   --shadow-pop: 0 4px 16px rgba(0, 0, 0, 0.45);
 }
 

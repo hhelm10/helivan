@@ -15,19 +15,19 @@
    Below, on one time axis: the control chart on the isomirror, then the trusted agents' poisoned share and accuracy.
    Side: the alert log and the quarantine decision. Tokens follow project.css. */
 :root {
-  --node: #6a86ab; --poison: #c9372c; --flow: #3f7fd0; --amber: #c99400; --acc: #1a9a6c; --teal: #0f8f8a;
+  --node: #6a86ab; --poison: var(--c-red); --flow: var(--c-blue); --amber: var(--c-amber); --acc: var(--c-green); --teal: var(--c-teal);
   --band2: rgba(201, 148, 0, 0.16); --band3: rgba(201, 55, 44, 0.08);
   --mark: rgba(53, 150, 255, 0.10);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --node: #6d8bb3; --poison: #ec5b50; --flow: #5aa2f0; --amber: #f2c94c; --acc: #34c48f; --teal: #3cc4bd;
+    --node: #6d8bb3; --poison: var(--c-red); --flow: var(--c-blue); --amber: var(--c-amber); --acc: var(--c-green); --teal: var(--c-teal);
     --band2: rgba(242, 201, 76, 0.16); --band3: rgba(236, 91, 80, 0.12);
     --mark: rgba(90, 169, 255, 0.12);
   }
 }
 :root[data-theme="dark"] {
-  --node: #6d8bb3; --poison: #ec5b50; --flow: #5aa2f0; --amber: #f2c94c; --acc: #34c48f; --teal: #3cc4bd;
+  --node: #6d8bb3; --poison: var(--c-red); --flow: var(--c-blue); --amber: var(--c-amber); --acc: var(--c-green); --teal: var(--c-teal);
   --band2: rgba(242, 201, 76, 0.16); --band3: rgba(236, 91, 80, 0.12);
   --mark: rgba(90, 169, 255, 0.12);
 }

@@ -14,23 +14,23 @@
    each twin's stance on the same time axis below, this meeting's twins in a column on the right; alerts and the selected
    twin's answers in the side panel. Tokens follow project.css. */
 :root {
-  --dove: #2a78d6; --hawk: #c43d3d; --mid: #afbec6;
-  --cpi: #eb6834; --pce: #4a3aa7; --un: #1baf7a;
-  --trail: #8a9fb4; --amber: #d4a20a; --teal: #0f8f8a;
+  --dove: var(--c-blue); --hawk: var(--c-red); --mid: #afbec6;
+  --cpi: var(--c-orange); --pce: var(--c-violet); --un: var(--c-green);
+  --trail: #8a9fb4; --amber: var(--c-amber); --teal: var(--c-teal);
   --mark: rgba(53, 150, 255, 0.16);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --dove: #5aa2f0; --hawk: #e86060; --mid: #4d6380;
-    --cpi: #f2895c; --pce: #9b8df2; --un: #2fc78f;
-    --trail: #5d7593; --amber: #f2c94c; --teal: #3cc4bd;
+    --dove: var(--c-blue); --hawk: var(--c-red); --mid: #4d6380;
+    --cpi: var(--c-orange); --pce: var(--c-violet); --un: var(--c-green);
+    --trail: #5d7593; --amber: var(--c-amber); --teal: var(--c-teal);
     --mark: rgba(90, 169, 255, 0.22);
   }
 }
 :root[data-theme="dark"] {
-  --dove: #5aa2f0; --hawk: #e86060; --mid: #4d6380;
-  --cpi: #f2895c; --pce: #9b8df2; --un: #2fc78f;
-  --trail: #5d7593; --amber: #f2c94c; --teal: #3cc4bd;
+  --dove: var(--c-blue); --hawk: var(--c-red); --mid: #4d6380;
+  --cpi: var(--c-orange); --pce: var(--c-violet); --un: var(--c-green);
+  --trail: #5d7593; --amber: var(--c-amber); --teal: var(--c-teal);
   --mark: rgba(90, 169, 255, 0.22);
 }
 /* the toolbar, buttons, cards, tabs, tooltip, legend, chips and alert list come from project.css; below is this page's own */

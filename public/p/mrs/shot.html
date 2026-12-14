@@ -37,7 +37,7 @@ body.narrow .long { display: none; } body.narrow #ct { font-size: 2.3em; }
 <script>
 (function () {
   var D = JSON.parse(document.getElementById('data').textContent), T = D.T, AG = D.ag;
-  var OK = '#3FD8A4', COL = { red: '#A98BFF', sink: '#F2C94C', dead: '#FF5E6C' }, NAME = { red: 'redundant', sink: 'stalled', dead: 'dead end' };
+  var OK = '#3FD8A4', COL = { red: '#A98BFF', sink: '#ffb547', dead: '#FF5E6C' }, NAME = { red: 'redundant', sink: 'stalled', dead: 'dead end' };
   var cv = document.getElementById('cv'), cx = cv.getContext('2d'), W, H, dpr, KZ, L = {};
   function resize() {
     dpr = Math.min(2, window.devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight;

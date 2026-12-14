@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root { --ink: #E8EEF9; --mute: #8193B5; --dim: #4A5B7E; --amb: #FFB547; --ok: #3FD8A4; --red: #FF4D5E; }
+:root { --ink: #E8EEF9; --mute: #8193B5; --dim: #4A5B7E; --amb: #FFB547; --ok: #3FD8A4; --red: #ff5e6c; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
 body { background: radial-gradient(120% 95% at 50% 36%, #132a55 0%, #0A1638 48%, #050c22 100%); color: var(--ink);
@@ -41,7 +41,7 @@ body.narrow #nav { top: calc(5.6% + 3.6em); }
 <script>
 (function () {
   var D = JSON.parse(document.getElementById('data').textContent), PS = D.pairs, E = D.err;
-  var AMB = '#FFB547', OK = '#3FD8A4', RED = '#FF4D5E', INK = '#E8EEF9', Z = 1.645;
+  var AMB = '#FFB547', OK = '#3FD8A4', RED = '#ff5e6c', INK = '#E8EEF9', Z = 1.645;
   var cv = document.getElementById('cv'), cx = cv.getContext('2d'), W, H, dpr, KZ, L = {};
   function resize() {
     dpr = Math.min(2, window.devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight;
@@ -93,7 +93,7 @@ body.narrow #nav { top: calc(5.6% + 3.6em); }
       cx.lineWidth = 1; cx.strokeStyle = live ? AMB : 'rgba(129,147,181,.28)'; cx.fillStyle = 'rgba(6,13,34,.4)';
       cx.beginPath(); cx.roundRect(x, y, cs, cs * 0.62, 4 * KZ); cx.fill(); cx.stroke();
       if (run) {
-        var pass = p.res[i] === 1; cx.fillStyle = pass ? 'rgba(63,216,164,.2)' : 'rgba(255,77,94,.18)'; cx.strokeStyle = pass ? OK : RED;
+        var pass = p.res[i] === 1; cx.fillStyle = pass ? 'rgba(63,216,164,.2)' : 'rgba(255,94,108,.18)'; cx.strokeStyle = pass ? OK : RED;
         cx.beginPath(); cx.roundRect(x, y, cs, cs * 0.62, 4 * KZ); cx.fill(); cx.stroke();
         cx.fillStyle = pass ? OK : '#FF8A95'; cx.font = mono(500, fs); cx.textAlign = 'center'; cx.fillText(pass ? '✓' : '✗', x + cs / 2, y + cs * 0.31 + fs * 0.36);
       } else if (live) { cx.fillStyle = AMB; cx.globalAlpha = 0.5 + 0.5 * Math.sin(now / 120); cx.fillRect(x + cs / 2 - 1.5, y + cs * 0.31 - 1.5, 3, 3); cx.globalAlpha = 1; }

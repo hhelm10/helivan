@@ -334,12 +334,9 @@ export default function Research() {
       <section className="relative py-20 bg-mist">
         <div className="site-container text-center">
           <FadeIn>
-            <h2 className="font-grotesk text-2xl md:text-3xl font-semibold text-midnight mb-4">
+            <h2 className="font-grotesk text-2xl md:text-3xl font-semibold text-midnight mb-12">
               research partners
             </h2>
-            <p className="text-brand-muted text-lg mb-12">
-              collaborating with leading institutions to advance AI research
-            </p>
           </FadeIn>
 
           <FadeIn delay={100}>
@@ -383,16 +380,6 @@ export default function Research() {
             </div>
           </FadeIn>
         </div>
-      </section>
-
-      {/* Contact */}
-      <section className="pb-16 pt-4">
-        <p className="site-container text-center text-sm text-brand-muted">
-          research partners and collaborators:{" "}
-          <a href="mailto:info@helivan.io" className="text-midnight font-medium underline underline-offset-4 decoration-steel-tint hover:decoration-midnight transition-colors">
-            get in touch
-          </a>
-        </p>
       </section>
 
       <Footer />

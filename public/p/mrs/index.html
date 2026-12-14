@@ -14,17 +14,17 @@
    the page; the operator's log, the selected agent's deployment history, and a summary beside it. Tokens follow index.html. */
 :root {
   --trail: #8a9fb4;
-  --dead: #c43d3d; --sink: #d4a20a; --red: #4a3aa7; --wake: #1baf7a;
+  --dead: var(--c-red); --sink: var(--c-amber); --red: var(--c-violet); --wake: var(--c-green);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --trail: #5d7593;
-    --dead: #e05a5a; --sink: #f2c94c; --red: #8b7cf0; --wake: #2fc78f;
+    --dead: var(--c-red); --sink: var(--c-amber); --red: var(--c-violet); --wake: var(--c-green);
   }
 }
 :root[data-theme="dark"] {
   --trail: #5d7593;
-  --dead: #e05a5a; --sink: #f2c94c; --red: #8b7cf0; --wake: #2fc78f;
+  --dead: var(--c-red); --sink: var(--c-amber); --red: var(--c-violet); --wake: var(--c-green);
 }
 /* the console's toolbar, cards, tabs, tooltip, legend and chips come from project.css; below are this page's panels */
 .meter { width: 90px; height: 6px; background: var(--wash); border-radius: 3px; overflow: hidden; display: inline-block; vertical-align: middle; }
