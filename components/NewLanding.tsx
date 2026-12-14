@@ -182,7 +182,7 @@ export const NewLanding = () => {
       </section>
 
       {/* Interactables, live */}
-      <section id="explore" className="relative py-16 md:py-24 scroll-mt-16">
+      <section id="explore" className="relative pt-8 pb-16 md:pt-8 md:pb-24 scroll-mt-16">
         <InteractablesCarousel />
         <div className="site-container mt-12 flex justify-center">
           <Link

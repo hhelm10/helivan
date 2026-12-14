@@ -77,7 +77,7 @@ export const InteractablesCarousel = () => {
       />
 
       {/* controls */}
-      <div className="relative site-container flex flex-wrap items-center gap-3 mb-10">
+      <div className="relative site-container flex flex-wrap items-center gap-3 mb-6 md:mb-8">
         <div className="min-w-0 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div
             className="inline-flex items-center gap-1 rounded-full border border-hairline bg-mist p-1"
@@ -149,31 +149,32 @@ export const InteractablesCarousel = () => {
               <div className="grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-8 md:gap-14 items-center">
                 {/* the story */}
                 <div className="min-w-0">
-                  <h3 className="font-grotesk text-3xl md:text-4xl font-semibold text-midnight leading-[1.1] tracking-tight">
+                  <h3 className="font-grotesk text-3xl md:text-4xl short:text-3xl font-semibold text-midnight leading-[1.1] tracking-tight">
                     {it.title}
                   </h3>
-                  <p className="mt-4 text-brand-muted text-base md:text-lg leading-relaxed"><Linked text={it.why} /></p>
-                  <div className="mt-8 md:mt-10 pl-5 border-l-2" style={{ borderColor: it.accent }}>
-                    <div className="font-grotesk text-5xl md:text-6xl font-semibold text-midnight tracking-tight leading-none">
+                  <p className="mt-4 short:mt-3 text-brand-muted text-base md:text-lg short:text-base leading-relaxed"><Linked text={it.why} /></p>
+                  <div className="mt-8 md:mt-10 short:mt-5 pl-5 border-l-2" style={{ borderColor: it.accent }}>
+                    <div className="font-grotesk text-5xl md:text-6xl short:text-5xl font-semibold text-midnight tracking-tight leading-none">
                       {it.headline}
                     </div>
                     <div className="mt-2 text-sm md:text-[15px] text-brand-muted"><Linked text={it.headlineLabel} /></div>
                   </div>
                   <a
                     href={it.href}
-                    className="group mt-8 md:mt-10 inline-flex items-center gap-2 px-[18px] py-[11px] bg-midnight text-white text-sm font-semibold rounded-[10px] hover:bg-steel-deep transition-colors"
+                    className="group mt-8 md:mt-10 short:mt-5 inline-flex items-center gap-2 px-[18px] py-[11px] bg-midnight text-white text-sm font-semibold rounded-[10px] hover:bg-steel-deep transition-colors"
                   >
                     open full demo
                     <svg className="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
                   </a>
                 </div>
                 {/* the money shot */}
-                <figure className="min-w-0 m-0">
+                {/* capped by screen height so the whole slide fits on screen after clicking "explore" */}
+                <figure className="min-w-0 m-0 w-full md:max-w-[calc((100svh-320px)*4/3)] short:max-w-[calc((100svh-330px)*4/3)] md:justify-self-end">
                   <InteractableFrame src={it.embed} title={it.title} />
-                  <figcaption className="mt-4 text-sm text-brand-muted leading-relaxed">
+                  <figcaption className="mt-4 short:mt-3 text-sm short:text-[13px] text-brand-muted leading-relaxed short:leading-snug">
                     <Linked text={it.looking} />
                     {it.try.length > 0 && (
-                      <span className="block mt-1.5 font-mono text-[12px] text-steel">{it.try.join(" · ")}</span>
+                      <span className="block mt-1.5 short:mt-1 font-mono text-[12px] text-steel">{it.try.join(" · ")}</span>
                     )}
                   </figcaption>
                 </figure>
