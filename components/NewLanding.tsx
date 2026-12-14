@@ -155,9 +155,6 @@ export const NewLanding = () => {
                 </svg>
               </a>
             </div>
-            <p className="hidden md:block mt-8 font-mono text-[11.5px] text-brand-muted">
-              live simulation · hover to inspect agents · click an agent to isolate it · click empty space to sweep
-            </p>
           </div>
         </div>
       </section>
