@@ -119,7 +119,8 @@ export const NewLanding = () => {
       <section className="relative flex flex-col w-full min-h-[82vh] justify-center items-center px-4 py-20 md:py-28 overflow-hidden">
         <GridPattern />
         <SwarmField className="absolute inset-0 w-full h-full opacity-80" title={titleRef} onBuilt={() => setBuilt(true)} />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(244,247,252,0.88)_0%,rgba(244,247,252,0.5)_40%,rgba(244,247,252,0)_75%)] pointer-events-none" />
+        {/* the white glow behind the headline only comes up with it, so the full swarm shows first */}
+        <div className={`absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(244,247,252,0.88)_0%,rgba(244,247,252,0.5)_40%,rgba(244,247,252,0)_75%)] pointer-events-none transition-opacity duration-1000 ${built ? "opacity-100" : "opacity-0"}`} />
 
         <div className="relative z-10 max-w-5xl mx-auto text-center">
           <h1

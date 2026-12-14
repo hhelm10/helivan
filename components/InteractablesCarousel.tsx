@@ -158,9 +158,9 @@ export const InteractablesCarousel = () => {
                     className="group mt-8 md:mt-10 short:mt-6 inline-flex items-center gap-3 rounded-full bg-white pl-5 pr-1.5 py-1.5 text-[14px] font-medium text-midnight ring-1 ring-hairline shadow-[0_1px_2px_rgba(10,22,56,0.06),0_10px_24px_-14px_rgba(10,22,56,0.35)] hover:ring-steel-tint hover:shadow-[0_1px_2px_rgba(10,22,56,0.08),0_14px_30px_-14px_rgba(10,22,56,0.45)] transition-all duration-300"
                   >
                     <span className="w-2 h-2 rounded-full" style={{ background: it.accent, boxShadow: `0 0 0 3px ${it.accent}26` }} aria-hidden="true" />
-                    open full demo
-                    <span className="grid place-items-center w-8 h-8 rounded-full bg-midnight text-white transition-transform duration-300 group-hover:translate-x-0.5" aria-hidden="true">
-                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
+                    open demo
+                    <span className="grid place-items-center w-8 h-8 rounded-full bg-midnight text-white transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true">
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8" /></svg>
                     </span>
                   </a>
                 </div>

@@ -61,7 +61,7 @@ export const SwarmField = ({
     let w = 0, h = 0, raf = 0, t = 0, firstInc = true;
     let res: Res[] = [], ext: Res = { name: EXT, x: 0, y: 0, hit: 0, deny: 0 };
     let agents: Agent[] = [], packets: Packet[] = [], ripples: Ripple[] = [];
-    let inc: Incident | null = null, nextAt = 90;
+    let inc: Incident | null = null, nextAt = 90, callScale = 1;
     let log: Line[] = [];
     const ptr = { x: -1e4, y: -1e4, sx: -1e4, sy: -1e4, in: false, a: 0 };
 
@@ -113,7 +113,15 @@ export const SwarmField = ({
       for (const p of targets) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); }
       // each target is built by one of the nearest few agents, so work flows out of the swarm
       build.pts = targets.map((p) => {
-        const near = [...srcs].sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 6);
+        const near: Agent[] = [], nd: number[] = [];       // the 6 nearest, without sorting every agent
+        for (const a of srcs) {
+          const d = (a.x - p.x) ** 2 + (a.y - p.y) ** 2;
+          if (near.length < 6 || d < nd[near.length - 1]) {
+            let k = Math.min(near.length, 5);
+            while (k > 0 && nd[k - 1] > d) { near[k] = near[k - 1]; nd[k] = nd[k - 1]; k--; }
+            near[k] = a; nd[k] = d;
+          }
+        }
         const src = near[Math.floor(Math.random() * near.length)];
         return {
           src, sx: 0, sy: 0, tx: p.x, ty: p.y, cx: 0, cy: 0,
@@ -194,10 +202,12 @@ export const SwarmField = ({
       const half = Math.ceil(names.length / 2);
       res = names.map((name, i) => {
         const top = i < half, k = top ? i : i - half, m = top ? half : names.length - half;
-        return { name, x: w * ((k + 0.5) / m) * 0.86 + w * 0.05, y: top ? h * 0.1 : h * 0.9, hit: 0, deny: 0 };
+        return { name, x: w * ((k + 0.5) / m) * 0.86 + w * 0.05, y: top ? h * 0.1 : h * 0.9, hit: -1e9, deny: -1e9 };
       });
-      ext = { name: EXT, x: w - 26, y: h * 0.5, hit: 0, deny: 0 };
-      const n = Math.round(Math.min(36, Math.max(16, (w * h) / 30000)));
+      ext = { name: EXT, x: w - 26, y: h * 0.5, hit: -1e9, deny: -1e9 };
+      // a dense field: ~70 agents on a phone up to ~320 on a large screen
+      const n = Math.round(Math.min(320, Math.max(70, (w * h) / 3000)));
+      callScale = Math.sqrt(36 / n); // keep overall tool-call traffic close to what ~36 agents made
       const ids = new Set<number>();
       agents = Array.from({ length: n }, () => {
         let id = 100 + Math.floor(Math.random() * 900);
@@ -205,7 +215,7 @@ export const SwarmField = ({
         ids.add(id);
         const safe = res.filter((r) => r.name !== "secrets" && r.name !== "shell");
         return {
-          id, x: w * (0.06 + Math.random() * 0.82), y: h * (0.22 + Math.random() * 0.56),
+          id, x: w * (0.04 + Math.random() * 0.86), y: h * (0.16 + Math.random() * 0.68),
           vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4,
           fav: [safe[Math.floor(Math.random() * safe.length)], safe[Math.floor(Math.random() * safe.length)]],
           state: "ok" as State, act: "idle", risk: Math.random() * 0.12, release: 0, ox: 0, oy: 0,
@@ -313,7 +323,7 @@ export const SwarmField = ({
         }
         a.x += a.vx; a.y += a.vy;
         if (a.x < w * 0.04 || a.x > w * 0.9) { a.vx *= -1; a.x = Math.max(w * 0.04, Math.min(w * 0.9, a.x)); }
-        if (a.y < h * 0.2 || a.y > h * 0.8) { a.vy *= -1; a.y = Math.max(h * 0.2, Math.min(h * 0.8, a.y)); }
+        if (a.y < h * 0.16 || a.y > h * 0.84) { a.vy *= -1; a.y = Math.max(h * 0.16, Math.min(h * 0.84, a.y)); }
 
         // risk drifts toward what the agent is doing
         const target = a.state === "ok" ? 0.08 : a.state === "sus" ? 0.75 : a.state === "flag" ? 0.95 : 0.3;
@@ -326,7 +336,7 @@ export const SwarmField = ({
           if (inc!.kind === "collusion" && Math.random() < 0.012) call(a, resByName("secrets"), C.warn);
           if (inc!.kind === "injection" && Math.random() < 0.025) call(a, ext, C.alert);
           if (inc!.kind === "escalation" && Math.random() < 0.02) call(a, resByName(Math.random() < 0.6 ? "shell" : "secrets"), C.warn);
-        } else if (Math.random() < (a.state === "iso" ? 0.006 : build.phase === "done" ? 0.0018 : 0.004)) {
+        } else if (Math.random() < (a.state === "iso" ? 0.006 : (build.phase === "done" ? 0.0018 : 0.004) * callScale)) {
           call(a, a.state === "iso" && inInc && inc!.kind === "injection" ? ext : a.fav[Math.floor(Math.random() * 2)]);
         }
       }
@@ -406,7 +416,7 @@ export const SwarmField = ({
         }
         const col = a.state === "flag" ? C.alert : C.agent;
         ctx.fillStyle = col;
-        ctx.globalAlpha = a.state === "flag" ? 0.95 : seen ? 0.85 : 0.35;
+        ctx.globalAlpha = a.state === "flag" ? 0.95 : seen ? 0.85 : build.phase === "done" ? 0.35 : 0.5;  // a touch stronger before the headline
         ctx.beginPath(); ctx.arc(a.x, a.y, a.state === "flag" ? 3.2 : seen ? 2.8 : 2.2, 0, Math.PI * 2); ctx.fill();
         if (a.state === "flag") brackets(a.x, a.y, 8 + Math.sin(t / 6), C.alert, 0.85);
       }
