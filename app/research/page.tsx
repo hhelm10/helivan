@@ -366,7 +366,7 @@ export default function Research() {
                 </div>
               </a>
               <a href="https://www.jataware.com/" target="_blank" rel="noopener noreferrer" className="flex flex-col items-center gap-2 opacity-70 hover:opacity-100 transition-opacity">
-                <div className="h-16 w-16 flex items-center justify-center bg-brand-muted rounded text-white font-bold text-lg">J</div>
+                <img src="/jataware_logo.png" alt="Jataware" className="h-16 w-16 object-contain brightness-0" />
                 <div className="text-midnight font-semibold text-lg">
                   Jataware Corp
                 </div>
