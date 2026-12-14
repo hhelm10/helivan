@@ -153,18 +153,15 @@ export const InteractablesCarousel = () => {
                     {it.title}
                   </h3>
                   <p className="mt-4 short:mt-3 text-brand-muted text-base md:text-lg short:text-base leading-relaxed"><Linked text={it.why} /></p>
-                  <div className="mt-8 md:mt-10 short:mt-5 pl-5 border-l-2" style={{ borderColor: it.accent }}>
-                    <div className="font-grotesk text-5xl md:text-6xl short:text-5xl font-semibold text-midnight tracking-tight leading-none">
-                      {it.headline}
-                    </div>
-                    <div className="mt-2 text-sm md:text-[15px] text-brand-muted"><Linked text={it.headlineLabel} /></div>
-                  </div>
                   <a
                     href={it.href}
-                    className="group mt-8 md:mt-10 short:mt-5 inline-flex items-center gap-2 px-[18px] py-[11px] bg-midnight text-white text-sm font-semibold rounded-[10px] hover:bg-steel-deep transition-colors"
+                    className="group mt-8 md:mt-10 short:mt-6 inline-flex items-center gap-3 rounded-full bg-white pl-5 pr-1.5 py-1.5 text-[14px] font-medium text-midnight ring-1 ring-hairline shadow-[0_1px_2px_rgba(10,22,56,0.06),0_10px_24px_-14px_rgba(10,22,56,0.35)] hover:ring-steel-tint hover:shadow-[0_1px_2px_rgba(10,22,56,0.08),0_14px_30px_-14px_rgba(10,22,56,0.45)] transition-all duration-300"
                   >
+                    <span className="w-2 h-2 rounded-full" style={{ background: it.accent, boxShadow: `0 0 0 3px ${it.accent}26` }} aria-hidden="true" />
                     open full demo
-                    <svg className="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+                    <span className="grid place-items-center w-8 h-8 rounded-full bg-midnight text-white transition-transform duration-300 group-hover:translate-x-0.5" aria-hidden="true">
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
+                    </span>
                   </a>
                 </div>
                 {/* the money shot */}

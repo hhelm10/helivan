@@ -13,8 +13,6 @@ export interface Interactable {
   domain: string; // shown in the frame's address bar
   summary: string; // one line, for cards
   why: string; // the security / control reason it matters, shown under the title. [text](url) makes a link to a source
-  headline: string; // one big number or short phrase next to the chart
-  headlineLabel: string; // what the headline means, in a few words
   looking: string; // "what you're looking at"; [text](url) links work here too
   try: string[]; // things to try
   accent: string; // card glow
@@ -23,8 +21,6 @@ export interface Interactable {
 export const interactables: Interactable[] = [
   {
     slug: "decs",
-    headline: "8",
-    headlineLabel: "coordinating groups found among 2,574 moltbook agents in ten days",
     title: "coordinated subnetworks",
     tab: "coordinated subnetworks",
     why:
@@ -42,8 +38,6 @@ export const interactables: Interactable[] = [
   },
   {
     slug: "awa",
-    headline: "7 steps",
-    headlineLabel: "from the first poisoned answer to the alarm",
     title: "contamination",
     tab: "contamination",
     why:
@@ -60,8 +54,6 @@ export const interactables: Interactable[] = [
   },
   {
     slug: "mrs",
-    headline: "73 of 570",
-    headlineLabel: "real 2025–26 papers the swarm anticipated without seeing them, on a $3 budget",
     title: "research swarm",
     tab: "research swarm",
     why: "research swarms trade money for time: [multi-agent systems use about 15× the tokens of a chat](https://www.anthropic.com/engineering/multi-agent-research-system). our monitor tracks where each agent is working in idea space and moves agents off redundant, stalled or dead-end work.",
@@ -77,8 +69,6 @@ export const interactables: Interactable[] = [
   },
   {
     slug: "effv",
-    headline: "4.9 pts",
-    headlineLabel: "average error predicting a full [swe-bench verified](https://openai.com/index/introducing-swe-bench-verified/) score from 10 re-run tasks, across 107 held-out agents",
     title: "agent evaluation",
     tab: "agent evaluation",
     why:
@@ -95,8 +85,6 @@ export const interactables: Interactable[] = [
   },
   {
     slug: "pbi",
-    headline: "85%",
-    headlineLabel: "of fed rate decisions called correctly at 55 meetings since 2020, vs 78% for repeating the last decision",
     title: "fed rate prediction",
     tab: "fed rate prediction",
     why: "we build [personas of fomc members](https://arxiv.org/abs/2607.26545) from their public statements and ask them about policy before each meeting. from their answers we call hike, hold or cut. their stance turns before [the fed’s rate decisions](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm) do, by about a year.",
