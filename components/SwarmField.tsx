@@ -8,7 +8,8 @@ import { useEffect, useRef } from "react";
      Each one goes suspicious -> monitor alert -> containment (agents isolated, access revoked) -> all clear.
    - A status line and an event log sit in the corners.
    - The cursor inspects agents (id, current action, risk). Clicking an agent isolates it;
-     clicking empty space runs a sweep, which raises a brewing incident early.
+     clicking empty space runs a sweep, which raises a brewing incident early. A click before the
+     headline is up skips its build and fades the text in.
    Draws one still frame when the visitor prefers reduced motion. */
 
 const C = {
@@ -64,7 +65,7 @@ export const SwarmField = ({
     let log: Line[] = [];
     const ptr = { x: -1e4, y: -1e4, sx: -1e4, sy: -1e4, in: false, a: 0 };
 
-    /* Headline build: after buildAfterMs (or the first click) agents send out builders that
+    /* Headline build: after buildAfterMs (or a scroll) agents send out builders that
        assemble the headline's letters left to right, linking up as they land. Then the real
        text fades in (onBuilt) and the builders fade out. Drawn on a second canvas above the
        hero's white fade so the letters stay crisp. */
@@ -495,7 +496,9 @@ export const SwarmField = ({
       if ((e.target as HTMLElement)?.closest?.("a,button,input,textarea,select,label")) return;
       const p = local(e);
       if (!p.inside) return;
-      if (build.phase === "wait") { startBuild(); return; }
+      // a click before the headline is up skips ahead: the builders fade out and the text fades in
+      if (build.phase === "wait") { finishBuild(); return; }
+      if (build.phase === "run") { build.phase = "fade"; build.end = t + 55; builtCb.current?.(); return; }
       let best: Agent | null = null, bd = 26;
       for (const a of agents) { const d = Math.hypot(a.x - p.x, a.y - p.y); if (d < bd && a.state !== "iso") { bd = d; best = a; } }
       if (best) {
