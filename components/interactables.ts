@@ -48,8 +48,8 @@ export const interactables: Interactable[] = [
     domain: "helivan.io/p/awa",
     summary: "A sleeper agent poisons a network of agents; a control chart catches it.",
     looking:
-      "five agents query their environment and share answers. every 10 steps our monitor probes all five and plots one number on a control chart. when agent A turns sleeper, the number leaves its normal range, the alarm fires and A is cut off.",
-    try: ["hover an agent or a probe"],
+      "five agents share answers; each bar shows how much of an agent's memory is poisoned. agent A turns sleeper and slips in a planted answer. every 10 steps our monitor reads how unusual the answers are, and when the reading crosses the alarm line, A is cut off. dashed: without the monitor.",
+    try: ["hover an agent"],
     accent: "#d64545",
   },
   {
@@ -93,8 +93,8 @@ export const interactables: Interactable[] = [
     embed: "/p/pbi/shot.html",
     domain: "helivan.io/p/pbi",
     summary: "Digital twins of the FOMC, tracked meeting by meeting against the economy.",
-    looking: "each faint dot is one twin’s stance before a meeting, and the line is their average. it turns before the fed does: shift it 8 meetings later and it lines up with the rate.",
-    try: ["drag the slider", "hover a meeting"],
+    looking: "each line is one fomc member’s twin, from dove (blue) to hawk (red); the violet line is their average, and the column on the right is where each stands at this meeting. below: the fed funds rate, with the average stance from 8 meetings earlier dashed on top.",
+    try: ["hover a member"],
     accent: "#4a3aa7",
   },
 

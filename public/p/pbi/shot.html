@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rate prediction</title>
+<title>Fed rate prediction</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root { --ink: #E8EEF9; --mute: #8193B5; --dim: #4A5B7E; --vio: #A98BFF; }
+:root { --ink: #E8EEF9; --mute: #8193B5; --dim: #4A5B7E; --ok: #3FD8A4; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
-body { background: radial-gradient(120% 95% at 50% 40%, #16295a 0%, #0A1638 48%, #050c22 100%); color: var(--ink);
+body { background: radial-gradient(120% 95% at 50% 40%, #132a55 0%, #0A1638 48%, #050c22 100%); color: var(--ink);
   font-family: Inter, 'Helvetica Neue', Arial, sans-serif; -webkit-font-smoothing: antialiased; user-select: none; }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hud { position: absolute; pointer-events: none; font-size: clamp(9px, 2.05vw, 14px); z-index: 2; }
@@ -15,182 +15,165 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cap { letter-spacing: .12em; text-transform: uppercase; color: var(--mute); font-size: .8em; }
 #tl { left: 4.2%; top: 5.6%; }
 #st { display: inline-flex; align-items: center; gap: .6em; }
-#st i { width: .55em; height: .55em; border-radius: 50%; background: var(--vio); color: var(--vio); animation: pulse 2s infinite; }
+#st i { width: .55em; height: .55em; border-radius: 50%; background: #A98BFF; color: #A98BFF; animation: pulse 2s infinite; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 currentColor; } 70% { box-shadow: 0 0 0 .7em transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
-#date { margin-top: .55em; font-size: 1.32em; font-weight: 500; }
+#rd { margin-top: .55em; font-size: 1.32em; font-weight: 500; }
 #tr { right: 4.2%; top: 5.6%; text-align: right; }
-#tau { font-size: 3.1em; line-height: 1; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+#ct { font-size: 3.1em; line-height: 1; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 #tr .cap { margin-top: .5em; }
-#ctl { position: absolute; z-index: 3; left: 4.2%; right: 4.2%; bottom: 4.6%; display: flex; align-items: center; gap: 1em; font-size: clamp(9px, 1.9vw, 13px); }
-#ctl label { color: var(--mute); white-space: nowrap; }
-#ctl b { color: var(--vio); font-weight: 500; min-width: 7.5em; display: inline-block; }
-#lead { flex: 1; accent-color: #A98BFF; height: 1.6em; cursor: pointer; }
-#log { left: 4.2%; right: 4.2%; top: 21%; text-align: center; opacity: 0; transition: opacity .5s; color: var(--ink); }
 #tip { position: absolute; z-index: 4; pointer-events: none; padding: .45em .7em; border-radius: 6px; background: rgba(6,13,34,.92); border: 1px solid rgba(129,147,181,.3);
-  font-size: clamp(10px, 1.9vw, 13px); white-space: nowrap; display: none; line-height: 1.5; }
-body.narrow .long { display: none; }
-body.narrow #tau { font-size: 2.3em; }
-body.narrow #ctl b { min-width: 2em; }
+  font-size: clamp(10px, 1.9vw, 13px); display: none; line-height: 1.5; max-width: 60%; }
+body.narrow .long { display: none; } body.narrow #ct { font-size: 2.3em; }
 </style></head>
 <body>
-<canvas id="cv" aria-label="Digital twins of FOMC members answer policy questions before each meeting from January 2022 to October 2026. Their average stance, plotted with the Fed's rate, turns before the rate does. Shifted eight meetings later, the stance lines up with the rate."></canvas>
-<div id="tl" class="hud mono"><div id="st" class="cap"><i></i><span>fomc digital twins<span class="long"> · before each meeting</span></span></div><div id="date">jan 2022</div></div>
-<div id="tr" class="hud"><div id="tau">−0.17</div><div class="cap mono">match with the rate<span class="long"> (kendall τ)</span></div></div>
-<div id="log" class="hud mono"></div>
-<div id="ctl" class="mono"><label>twins' stance shifted</label><input id="lead" type="range" min="0" max="10" step="1" value="0" aria-label="Shift the twins' stance later by this many meetings"><b id="lv">0 meetings</b></div>
+<canvas id="cv" aria-label="Each FOMC member's stance at every meeting from 2022 to 2026, one line per member from dove to hawk, with the committee average. Below, the fed funds rate and the committee's stance from eight meetings earlier, which tracks it."></canvas>
+<div id="tl" class="hud mono"><div id="st" class="cap"><i></i><span>fomc twins<span class="long"> · asked before every meeting</span></span></div><div id="rd">jan 2022</div></div>
+<div id="tr" class="hud"><div id="ct">0.25%</div><div class="cap mono">fed funds rate<span class="long"> · upper bound</span></div></div>
 <div id="tip" class="mono"></div>
-<script id="data" type="application/json">{"m":[{"d":"2022-01-26","r":0.25,"bp":0,"mu":0.277,"sd":0.0687,"s":[0.284,0.155,0.274,0.393,0.279,0.277,null,null,null,null,null,null,null,null,null,null,null,null,null]},{"d":"2022-03-16","r":0.5,"bp":25,"mu":0.2588,"sd":0.1027,"s":[0.176,0.126,0.237,0.422,0.363,0.23,null,null,null,null,null,null,null,null,null,null,null,null,null]},{"d":"2022-05-04","r":1.0,"bp":50,"mu":0.2789,"sd":0.0714,"s":[0.168,0.227,0.247,0.413,0.312,0.284,0.301,null,null,null,null,null,null,null,null,null,null,null,null]},{"d":"2022-06-15","r":1.75,"bp":75,"mu":0.2586,"sd":0.0604,"s":[0.148,0.24,0.228,0.334,0.328,0.238,0.293,null,null,null,null,null,null,null,null,null,null,null,null]},{"d":"2022-07-27","r":2.5,"bp":75,"mu":0.2801,"sd":0.051,"s":[0.209,0.259,0.331,0.315,0.332,0.207,0.308,null,null,null,null,null,null,null,null,null,null,null,null]},{"d":"2022-09-21","r":3.25,"bp":75,"mu":0.2793,"sd":0.0442,"s":[0.228,0.277,0.295,0.342,0.34,0.212,0.256,0.284,null,null,null,null,null,null,null,null,null,null,null]},{"d":"2022-11-02","r":4.0,"bp":75,"mu":0.293,"sd":0.0327,"s":[0.253,0.276,0.283,0.297,0.365,0.291,0.265,0.338,0.29,0.254,0.311,null,null,null,null,null,null,null,null]},{"d":"2022-12-14","r":4.5,"bp":50,"mu":0.2722,"sd":0.0555,"s":[0.233,0.174,0.26,0.345,0.376,0.314,0.208,0.282,0.291,0.283,0.219,0.281,null,null,null,null,null,null,null]},{"d":"2023-02-01","r":4.75,"bp":25,"mu":0.2907,"sd":0.0581,"s":[0.245,0.146,0.273,0.285,0.325,0.284,0.368,0.266,0.303,0.357,0.278,0.359,null,null,null,null,null,null,null]},{"d":"2023-03-22","r":5.0,"bp":25,"mu":0.2767,"sd":0.053,"s":[0.193,0.197,0.286,0.295,0.314,0.347,0.326,0.254,0.244,0.23,0.336,0.345,0.23,null,null,null,null,null,null]},{"d":"2023-05-03","r":5.25,"bp":25,"mu":0.2646,"sd":0.0575,"s":[0.272,0.173,0.296,0.286,0.322,0.273,0.363,0.274,0.165,0.206,0.21,0.325,0.273,null,null,null,null,null,null]},{"d":"2023-06-14","r":5.25,"bp":0,"mu":0.2628,"sd":0.072,"s":[0.231,0.149,0.285,0.307,0.298,0.263,0.342,0.255,0.117,0.38,0.316,0.191,0.283,null,null,null,null,null,null]},{"d":"2023-07-26","r":5.5,"bp":25,"mu":0.2652,"sd":0.0647,"s":[0.22,0.143,0.292,0.338,0.289,0.284,0.341,0.204,0.35,0.301,0.191,0.191,0.304,null,null,null,null,null,null]},{"d":"2023-09-20","r":5.5,"bp":0,"mu":0.2499,"sd":0.0666,"s":[0.234,0.129,0.173,0.35,0.307,0.295,0.276,0.241,0.339,0.289,0.205,0.254,0.155,null,null,null,null,null,null]},{"d":"2023-11-01","r":5.5,"bp":0,"mu":0.194,"sd":0.1178,"s":[0.242,0.108,0.209,0.284,0.264,0.204,0.217,0.143,-0.166,0.268,0.2,0.219,0.33,null,null,null,null,null,null]},{"d":"2023-12-13","r":5.5,"bp":0,"mu":0.2087,"sd":0.0559,"s":[0.219,0.112,0.172,0.278,0.255,0.146,0.283,0.135,0.202,0.273,0.262,0.188,0.186,null,null,null,null,null,null]},{"d":"2024-01-31","r":5.5,"bp":0,"mu":0.2157,"sd":0.0717,"s":[0.258,0.209,0.19,0.282,0.122,0.11,0.352,0.127,0.212,0.321,0.238,0.209,0.174,null,null,null,null,null,null]},{"d":"2024-03-20","r":5.5,"bp":0,"mu":0.1865,"sd":0.057,"s":[0.177,0.181,0.216,0.169,0.217,0.209,0.297,0.133,0.206,0.251,0.053,0.168,0.145,null,null,null,null,null,null]},{"d":"2024-05-01","r":5.5,"bp":0,"mu":0.1839,"sd":0.0683,"s":[0.16,0.238,0.237,0.129,0.282,0.222,0.228,0.135,0.138,0.295,0.056,0.132,0.139,null,null,null,null,null,null]},{"d":"2024-06-12","r":5.5,"bp":0,"mu":0.1812,"sd":0.0426,"s":[0.156,0.212,0.208,0.188,0.23,0.198,0.216,0.121,0.164,0.251,0.098,0.141,0.173,null,null,null,null,null,null]},{"d":"2024-07-31","r":5.5,"bp":0,"mu":0.1772,"sd":0.0656,"s":[0.19,0.196,0.151,0.201,0.193,0.111,0.283,0.11,0.123,0.237,0.073,0.156,0.141,0.315,null,null,null,null,null]},{"d":"2024-09-18","r":5.0,"bp":-50,"mu":0.1299,"sd":0.1021,"s":[0.15,0.172,0.135,0.199,-0.138,0.08,0.224,0.037,0.144,0.184,0.084,0.096,0.119,0.332,null,null,null,null,null]},{"d":"2024-11-07","r":4.75,"bp":-25,"mu":0.1139,"sd":0.1175,"s":[0.101,0.217,0.093,0.35,-0.132,0.119,0.262,0.101,0.095,0.082,-0.061,0.197,0.044,0.128,null,null,null,null,null]},{"d":"2024-12-18","r":4.5,"bp":-25,"mu":0.1176,"sd":0.1062,"s":[0.059,0.192,0.201,0.347,-0.05,0.157,0.234,0.104,0.096,0.105,-0.034,0.037,0.012,0.187,null,null,null,null,null]},{"d":"2025-01-29","r":4.5,"bp":0,"mu":0.104,"sd":0.095,"s":[-0.018,-0.005,0.16,0.303,0.117,0.128,0.223,0.088,0.076,0.132,-0.056,0.134,0.006,0.167,null,null,null,null,null]},{"d":"2025-03-19","r":4.5,"bp":0,"mu":0.1522,"sd":0.0971,"s":[0.084,-0.03,0.167,0.324,0.188,0.112,0.341,0.099,0.069,0.211,0.051,0.189,0.139,0.188,null,null,null,null,null]},{"d":"2025-05-07","r":4.5,"bp":0,"mu":0.1487,"sd":0.0774,"s":[0.065,-0.022,0.206,0.279,0.104,0.13,0.288,0.116,0.118,0.178,0.129,0.169,0.13,0.191,null,null,null,null,null]},{"d":"2025-06-18","r":4.5,"bp":0,"mu":0.1357,"sd":0.0946,"s":[0.107,-0.058,0.151,0.245,0.104,0.138,0.27,0.065,0.22,0.022,0.046,0.139,0.113,0.31,0.165,null,null,null,null]},{"d":"2025-07-30","r":4.5,"bp":0,"mu":0.1327,"sd":0.1107,"s":[0.155,-0.054,0.042,0.341,-0.062,0.202,0.137,0.213,0.216,0.12,0.084,0.088,0.119,0.314,0.075,null,null,null,null]},{"d":"2025-09-17","r":4.25,"bp":-25,"mu":0.1336,"sd":0.0864,"s":[0.081,-0.024,0.088,0.323,-0.021,0.188,0.176,0.208,0.227,0.117,0.112,0.103,0.171,0.148,0.108,null,null,null,null]},{"d":"2025-10-29","r":4.0,"bp":-25,"mu":0.1403,"sd":0.1266,"s":[0.127,-0.027,0.153,0.322,-0.087,0.131,0.05,0.281,0.224,0.145,0.103,-0.053,0.138,0.158,0.096,0.202,0.422,null,null]},{"d":"2025-12-10","r":3.75,"bp":-25,"mu":0.1566,"sd":0.089,"s":[0.141,0.189,0.146,0.283,-0.064,0.086,0.084,0.23,0.067,0.245,0.072,0.145,0.16,0.159,0.254,0.168,0.298,null,null]},{"d":"2026-01-28","r":3.75,"bp":0,"mu":0.1536,"sd":0.1017,"s":[0.149,0.235,0.019,0.289,-0.049,0.131,0.071,0.225,0.03,0.248,0.098,0.113,0.144,0.135,0.281,0.154,0.337,null,null]},{"d":"2026-03-18","r":3.75,"bp":0,"mu":0.1538,"sd":0.1281,"s":[0.143,-0.036,0.027,0.319,-0.072,0.01,0.116,0.329,0.266,0.203,0.063,0.125,0.317,0.123,0.113,0.222,0.348,null,null]},{"d":"2026-04-29","r":3.75,"bp":0,"mu":0.1974,"sd":0.0891,"s":[0.164,0.105,0.123,0.301,0.106,0.064,0.154,0.339,0.24,0.224,0.113,0.167,0.283,0.206,0.122,0.267,0.378,null,null]},{"d":"2026-06-17","r":3.75,"bp":0,"mu":0.2304,"sd":0.0889,"s":[0.18,0.078,0.087,0.228,0.291,0.112,0.238,0.343,0.194,0.35,0.222,0.299,0.313,0.242,0.241,0.222,0.347,0.317,0.073]},{"d":"2026-07-29","r":3.75,"bp":0,"mu":0.2325,"sd":0.1026,"s":[0.138,0.071,0.029,0.23,0.243,0.113,0.191,0.297,0.359,0.356,0.246,0.295,0.304,0.259,0.218,0.24,0.383,0.363,0.084]},{"d":"2026-09-16","r":4.0,"bp":25,"mu":0.2469,"sd":0.087,"s":[0.11,0.119,0.06,0.357,0.224,0.136,0.214,0.38,0.308,0.33,0.214,0.332,0.311,0.282,0.253,0.22,0.312,0.27,0.257]},{"d":"2026-10-28","r":4.0,"bp":0,"mu":0.2456,"sd":0.0855,"s":[0.129,0.107,0.034,0.326,0.311,0.118,0.275,0.231,0.261,0.259,0.222,0.32,0.308,0.236,0.277,0.346,0.331,0.308,0.268]}],"a":10.0194,"b":2.5964,"lead":8,"nt":19}</script>
+<script id="data" type="application/json">{"lead":8,"a":2.5964,"b":10.0194,"names":["Jerome H. Powell","John C. Williams","Michelle W. Bowman","Neel Kashkari","Christopher J. Waller","Mary C. Daly","Thomas I. Barkin","Michael S. Barr","Lisa D. Cook","Lorie K. Logan","Philip N. Jefferson","Susan M. Collins","Austan D. Goolsbee","Alberto G. Musalem","Beth M. Hammack","Anna Paulson","Jeffrey R. Schmid","Kevin M. Warsh","Cheryl Venable"],"titles":["Governor","President, FRB NY","Governor","President, FRB Minneapolis","Governor","President, FRB San Francisco","President, FRB Richmond","Governor","Governor","President, FRB Dallas","Governor","President, FRB Boston","President, FRB Chicago","President, FRB St. Louis","President, FRB Cleveland","President, FRB Philadelphia","President, FRB Kansas City","Chair","President, FRB Atlanta"],"m":[{"d":"2022-01-26","r":0.25,"bp":0,"mu":0.277,"s":[0.2845,0.1552,0.274,0.3928,0.2785,0.277,null,null,null,null,null,null,null,null,null,null,null,null,null]},{"d":"2022-03-16","r":0.5,"bp":25,"mu":0.2588,"s":[0.1756,0.1258,0.237,0.4218,0.3626,0.2302,null,null,null,null,null,null,null,null,null,null,null,null,null]},{"d":"2022-05-04","r":1.0,"bp":50,"mu":0.2789,"s":[0.168,0.2265,0.2472,0.4131,0.3117,0.2845,0.3011,null,null,null,null,null,null,null,null,null,null,null,null]},{"d":"2022-06-15","r":1.75,"bp":75,"mu":0.2586,"s":[0.1484,0.24,0.228,0.3339,0.3283,0.2382,0.2932,null,null,null,null,null,null,null,null,null,null,null,null]},{"d":"2022-07-27","r":2.5,"bp":75,"mu":0.2801,"s":[0.2088,0.2589,0.3313,0.3151,0.3321,0.2069,0.3079,null,null,null,null,null,null,null,null,null,null,null,null]},{"d":"2022-09-21","r":3.25,"bp":75,"mu":0.2793,"s":[0.2276,0.277,0.2955,0.3422,0.3396,0.2118,0.2563,0.2845,null,null,null,null,null,null,null,null,null,null,null]},{"d":"2022-11-02","r":4.0,"bp":75,"mu":0.293,"s":[0.2529,0.2755,0.2827,0.2974,0.3649,0.2913,0.2653,0.3377,0.2902,0.2544,0.3109,null,null,null,null,null,null,null,null]},{"d":"2022-12-14","r":4.5,"bp":50,"mu":0.2722,"s":[0.2329,0.1741,0.26,0.3453,0.3762,0.3136,0.2076,0.2823,0.2913,0.2827,0.2186,0.2815,null,null,null,null,null,null,null]},{"d":"2023-02-01","r":4.75,"bp":25,"mu":0.2907,"s":[0.2453,0.1458,0.2729,0.2853,0.3249,0.2842,0.3683,0.2661,0.3026,0.3569,0.2778,0.3588,null,null,null,null,null,null,null]},{"d":"2023-03-22","r":5.0,"bp":25,"mu":0.2767,"s":[0.1929,0.1974,0.2864,0.2951,0.3136,0.3471,0.3256,0.254,0.2438,0.2302,0.3358,0.3449,0.2299,null,null,null,null,null,null]},{"d":"2023-05-03","r":5.25,"bp":25,"mu":0.2646,"s":[0.2721,0.1733,0.2962,0.2861,0.3223,0.2732,0.3626,0.2744,0.165,0.2065,0.2099,0.3253,0.2729,null,null,null,null,null,null]},{"d":"2023-06-14","r":5.25,"bp":0,"mu":0.2628,"s":[0.2306,0.1488,0.2853,0.3068,0.2985,0.263,0.3415,0.2551,0.1167,0.3799,0.3162,0.1914,0.283,null,null,null,null,null,null]},{"d":"2023-07-26","r":5.5,"bp":25,"mu":0.2652,"s":[0.2197,0.1431,0.2917,0.3381,0.2887,0.2838,0.3407,0.2038,0.3502,0.3015,0.1914,0.1907,0.3038,null,null,null,null,null,null]},{"d":"2023-09-20","r":5.5,"bp":0,"mu":0.2499,"s":[0.2344,0.1292,0.1733,0.3505,0.3075,0.2951,0.2762,0.2408,0.3392,0.2894,0.2046,0.254,0.1548,null,null,null,null,null,null]},{"d":"2023-11-01","r":5.5,"bp":0,"mu":0.194,"s":[0.2419,0.1084,0.2091,0.2842,0.2642,0.2042,0.217,0.1431,-0.1661,0.268,0.2001,0.2186,0.3298,null,null,null,null,null,null]},{"d":"2023-12-13","r":5.5,"bp":0,"mu":0.2087,"s":[0.2189,0.1115,0.1722,0.2778,0.2551,0.1465,0.2834,0.1352,0.2023,0.2732,0.2623,0.188,0.1865,null,null,null,null,null,null]},{"d":"2024-01-31","r":5.5,"bp":0,"mu":0.2157,"s":[0.2578,0.2095,0.1903,0.2823,0.122,0.1096,0.3517,0.1265,0.2118,0.3211,0.2382,0.2091,0.1744,null,null,null,null,null,null]},{"d":"2024-03-20","r":5.5,"bp":0,"mu":0.1865,"s":[0.1767,0.1812,0.2163,0.1692,0.2174,0.2095,0.2974,0.133,0.2057,0.2506,0.0534,0.1684,0.1454,null,null,null,null,null,null]},{"d":"2024-05-01","r":5.5,"bp":0,"mu":0.1839,"s":[0.1597,0.2385,0.2367,0.1288,0.2823,0.2219,0.2276,0.1348,0.1375,0.2955,0.0557,0.1322,0.139,null,null,null,null,null,null]},{"d":"2024-06-12","r":5.5,"bp":0,"mu":0.1812,"s":[0.1556,0.2118,0.2084,0.1876,0.2299,0.1982,0.2159,0.1209,0.1635,0.251,0.0983,0.1413,0.1733,null,null,null,null,null,null]},{"d":"2024-07-31","r":5.5,"bp":0,"mu":0.1772,"s":[0.1903,0.1959,0.1514,0.2005,0.1929,0.1111,0.2827,0.11,0.1235,0.2374,0.0726,0.1563,0.1409,0.3151,null,null,null,null,null]},{"d":"2024-09-18","r":5.0,"bp":-50,"mu":0.1299,"s":[0.1503,0.1722,0.1352,0.1993,-0.1378,0.0798,0.2238,0.0372,0.1443,0.1839,0.0839,0.0964,0.1186,0.3321,null,null,null,null,null]},{"d":"2024-11-07","r":4.75,"bp":-25,"mu":0.1139,"s":[0.1005,0.2167,0.0934,0.3498,-0.1321,0.1186,0.2619,0.1005,0.0952,0.0821,-0.0609,0.1971,0.044,0.1284,null,null,null,null,null]},{"d":"2024-12-18","r":4.5,"bp":-25,"mu":0.1176,"s":[0.0591,0.1918,0.2008,0.3468,-0.0503,0.1571,0.2344,0.1043,0.0956,0.1051,-0.0337,0.0368,0.0119,0.1873,null,null,null,null,null]},{"d":"2025-01-29","r":4.5,"bp":0,"mu":0.104,"s":[-0.0175,-0.0051,0.1597,0.3034,0.1171,0.1284,0.2231,0.0885,0.0756,0.1322,-0.0563,0.1341,0.0063,0.1669,null,null,null,null,null]},{"d":"2025-03-19","r":4.5,"bp":0,"mu":0.1522,"s":[0.0839,-0.0299,0.1665,0.3238,0.1876,0.1122,0.3407,0.099,0.0692,0.2114,0.0511,0.1891,0.1386,0.1876,null,null,null,null,null]},{"d":"2025-05-07","r":4.5,"bp":0,"mu":0.1487,"s":[0.0651,-0.0216,0.2065,0.2789,0.1043,0.1303,0.2883,0.116,0.1183,0.1778,0.1288,0.1692,0.1296,0.191,null,null,null,null,null]},{"d":"2025-06-18","r":4.5,"bp":0,"mu":0.1357,"s":[0.1073,-0.0582,0.1514,0.2446,0.1039,0.1379,0.2695,0.0651,0.2201,0.0217,0.0459,0.139,0.1126,0.3098,0.165,null,null,null,null]},{"d":"2025-07-30","r":4.5,"bp":0,"mu":0.1327,"s":[0.1548,-0.0537,0.0421,0.3411,-0.0624,0.2023,0.1371,0.2133,0.2159,0.1198,0.0839,0.0881,0.1194,0.3136,0.0753,null,null,null,null]},{"d":"2025-09-17","r":4.25,"bp":-25,"mu":0.1336,"s":[0.0809,-0.0235,0.0885,0.3226,-0.0205,0.1876,0.1756,0.2084,0.2269,0.1167,0.1118,0.1028,0.1707,0.1477,0.1077,null,null,null,null]},{"d":"2025-10-29","r":4.0,"bp":-25,"mu":0.1403,"s":[0.1273,-0.0273,0.1526,0.3223,-0.0873,0.1307,0.0504,0.2815,0.2235,0.145,0.1032,-0.0529,0.1379,0.1582,0.0956,0.2023,0.4218,null,null]},{"d":"2025-12-10","r":3.75,"bp":-25,"mu":0.1566,"s":[0.1405,0.1891,0.1458,0.2834,-0.0639,0.0858,0.0836,0.2299,0.0673,0.2446,0.0722,0.1446,0.1601,0.159,0.254,0.1684,0.2985,null,null]},{"d":"2026-01-28","r":3.75,"bp":0,"mu":0.1536,"s":[0.1495,0.2351,0.0187,0.2894,-0.0488,0.1311,0.0715,0.2253,0.0304,0.2476,0.0975,0.1126,0.1443,0.1348,0.2808,0.1537,0.3373,null,null]},{"d":"2026-03-18","r":3.75,"bp":0,"mu":0.1538,"s":[0.1431,-0.0356,0.0266,0.3185,-0.0722,0.0097,0.116,0.329,0.2661,0.2027,0.0628,0.1254,0.3166,0.1228,0.1126,0.2223,0.3479,null,null]},{"d":"2026-04-29","r":3.75,"bp":0,"mu":0.1974,"s":[0.1639,0.1054,0.1228,0.3011,0.1062,0.064,0.1541,0.3388,0.24,0.2238,0.113,0.1669,0.2827,0.2061,0.1216,0.2672,0.3781,null,null]},{"d":"2026-06-17","r":3.75,"bp":0,"mu":0.2304,"s":[0.1801,0.0783,0.0866,0.228,0.2906,0.1118,0.2378,0.3426,0.1937,0.3498,0.2223,0.2992,0.3132,0.2423,0.2412,0.2223,0.3475,0.3173,0.073]},{"d":"2026-07-29","r":3.75,"bp":0,"mu":0.2325,"s":[0.1382,0.0707,0.0285,0.2299,0.2427,0.1133,0.1914,0.2974,0.3588,0.3562,0.2457,0.2947,0.3042,0.2585,0.2182,0.2397,0.383,0.3634,0.0839]},{"d":"2026-09-16","r":4.0,"bp":25,"mu":0.2469,"s":[0.1103,0.119,0.0598,0.3573,0.2242,0.136,0.214,0.3803,0.3079,0.3302,0.2144,0.3321,0.3113,0.2819,0.2529,0.2197,0.3124,0.2698,0.2574]},{"d":"2026-10-28","r":4.0,"bp":0,"mu":0.2456,"s":[0.1292,0.1066,0.0338,0.326,0.3109,0.1183,0.2747,0.2306,0.2612,0.2585,0.2219,0.3204,0.3083,0.2359,0.2774,0.3456,0.3305,0.3079,0.268]}]}</script>
 <script>
 (function () {
-  var D = JSON.parse(document.getElementById('data').textContent), M = D.m, N = M.length;
-  var VIO = '#A98BFF', INK = '#E8EEF9', AMB = '#FFB547', CY = '#7FE3F0';
-  var mu = M.map(function (m) { return m.mu; }), rate = M.map(function (m) { return m.r; });
-  var tm = M.map(function (m) { return new Date(m.d + 'T00:00:00Z').getTime(); });
+  var D = JSON.parse(document.getElementById('data').textContent), M = D.m, NM = M.length, NP = D.names.length, LEAD = D.lead;
+  var VIO = '#A98BFF', AMB = '#ffb547', CYAN = '#7fe3f0', MUTE = '#8193B5', DIM = '#4A5B7E', INK = '#E8EEF9';
   var MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-  function fmt(i, long) { var d = new Date(tm[i]); return MON[d.getUTCMonth()] + (long ? ' ' + d.getUTCDate() + ',' : '') + ' ' + d.getUTCFullYear(); }
-
-  function tau(L) {                                   // Kendall tau-b of stance[i] vs rate[i + L]
-    var x = mu.slice(0, N - L), y = rate.slice(L), c = 0, d = 0, tx = 0, ty = 0;
-    for (var i = 0; i < x.length; i++) for (var j = i + 1; j < x.length; j++) {
-      var dx = x[i] - x[j], dy = y[i] - y[j];
-      if (dx * dy > 0) c++; else if (dx * dy < 0) d++; else if (dx === 0 && dy !== 0) tx++; else if (dy === 0 && dx !== 0) ty++;
-    }
-    return (c - d) / Math.sqrt((c + d + tx) * (c + d + ty));
-  }
-  var TAU = []; for (var l = 0; l <= 10; l++) TAU.push(tau(l));
-
+  var smin = Infinity, smax = -Infinity;
+  M.forEach(function (m) { m.s.forEach(function (v) { if (v != null) { smin = Math.min(smin, v); smax = Math.max(smax, v); } }); });
+  smin -= 0.02; smax += 0.02;
+  // each member's usual lean, for a steady line colour
+  var lean = D.names.map(function (_, p) { var s = 0, n = 0; M.forEach(function (m) { if (m.s[p] != null) { s += m.s[p] - m.mu; n++; } }); return n ? s / n : 0; });
   var cv = document.getElementById('cv'), cx = cv.getContext('2d'), W, H, dpr, KZ, L = {};
   function resize() {
     dpr = Math.min(2, window.devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); KZ = Math.max(0.6, Math.min(1.2, W / 680));
     var narrow = W < 520; document.body.classList.toggle('narrow', narrow);
-    L = { narrow: narrow, x0: W * (narrow ? 0.1 : 0.085), x1: W * (narrow ? 0.9 : 0.915), y0: H * 0.29, y1: H * 0.8 };
+    L = { narrow: narrow, x0: W * 0.08, x1: W * (narrow ? 0.80 : 0.76), sy0: H * 0.24, sy1: H * 0.60, ry0: H * 0.70, ry1: H * 0.90,
+          colx: W * (narrow ? 0.88 : 0.84) };
   }
   window.addEventListener('resize', resize); resize();
-  // one vertical scale: the rate in %, and the stance mapped onto it by the line that best fits stance -> rate 8 meetings later
-  var R0 = 0, R1 = 6.6;
-  function X(i) {                                    // fractional meeting index -> x (by date)
-    var k = Math.max(0, Math.min(N - 1, Math.floor(i))), f = i - k, t = k < N - 1 ? tm[k] + (tm[k + 1] - tm[k]) * f : tm[N - 1] + (tm[N - 1] - tm[N - 2]) * f;
-    return L.x0 + (t - tm[0]) / (tm[N - 1] - tm[0]) * (L.x1 - L.x0);
+  function X(k) { return L.x0 + k / (NM - 1) * (L.x1 - L.x0); }
+  function SY(v) { return L.sy1 - (v - smin) / (smax - smin) * (L.sy1 - L.sy0); }
+  var RMAX = 6; function RY(r) { return L.ry1 - Math.max(0, Math.min(RMAX, r)) / RMAX * (L.ry1 - L.ry0); }
+  // dove (blue) -> hawk (red), by how far a stance sits from that meeting's committee average
+  function hue(v, mu) { var u = Math.max(0, Math.min(1, 0.5 + (v - mu) / 0.16)); var c0 = [90, 176, 255], c1 = [255, 94, 108];
+    return 'rgb(' + c0.map(function (c, i) { return Math.round(c + (c1[i] - c) * u); }).join(',') + ')'; }
+  function txt(s, x, y, col, size, align, alpha) {
+    cx.globalAlpha = alpha == null ? 1 : alpha; cx.fillStyle = col; cx.textAlign = align || 'left';
+    cx.font = (size * KZ).toFixed(1) + "px 'IBM Plex Mono', Menlo, monospace"; cx.fillText(s, x, y); cx.globalAlpha = 1;
   }
-  function Yr(r) { return L.y1 - (r - R0) / (R1 - R0) * (L.y1 - L.y0); }
-  function Ys(s) { return Yr(D.a * s + D.b); }
-  function glow(c) { var s = document.createElement('canvas'), R = 32; s.width = s.height = R * 2; var g = s.getContext('2d'), gr = g.createRadialGradient(R, R, 0, R, R, R);
-    gr.addColorStop(0, c); gr.addColorStop(0.2, c + 'bb'); gr.addColorStop(0.5, c + '2a'); gr.addColorStop(1, c + '00'); g.fillStyle = gr; g.fillRect(0, 0, R * 2, R * 2); return s; }
-  var GV = glow(VIO), GW = glow('#CFE3FF');
+  function when(k) { var d = M[k].d; return MON[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4); }
+  function last(s) { var p = s.split(' '); return p[p.length - 1]; }
 
-  var tauEl = document.getElementById('tau'), dateEl = document.getElementById('date'), logEl = document.getElementById('log'), tip = document.getElementById('tip');
-  var slider = document.getElementById('lead'), lv = document.getElementById('lv');
+  var RUN = 17000, HOLD = 4500, LOOP = RUN + HOLD + 600;
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var FREEZE = (/[#&]t=(\d+)/.exec(location.hash) || [])[1]; FREEZE = FREEZE === undefined ? -1 : +FREEZE;
-  var manual = null, hover = -1, t0 = performance.now(), paused = 0;
+  if (reduce && FREEZE < 0) FREEZE = RUN + 1000;
+  var t0 = performance.now(), paused = 0, hov = { p: -1, k: -1 }, cur = 0;
   document.addEventListener('visibilitychange', function () { if (document.hidden) paused = performance.now(); else if (paused) { t0 += performance.now() - paused; paused = 0; } });
-  slider.addEventListener('input', function () { manual = +slider.value; });
-
-  // script: draw the meetings (0-10 s), then slide the stance 8 meetings later (12-16 s), hold, loop
-  var DRAW = 10000, S0 = 11500, S1 = 15500, END = 24000, FADE = 800, LOOP = END + FADE;
-  var ease = function (u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; };
-  var lastMsg = '';
-  function msg(s) { if (s === lastMsg) return; lastMsg = s; logEl.style.opacity = 0; setTimeout(function () { logEl.textContent = s; logEl.style.opacity = s ? 1 : 0; }, s ? 250 : 0); }
+  var rdEl = document.getElementById('rd'), ctEl = document.getElementById('ct'), tip = document.getElementById('tip');
 
   function frame(now) {
     if (t0 > now) t0 = now;
-    if (document.hidden) { requestAnimationFrame(frame); return; }
-    var el = reduce ? S1 + 1 : FREEZE >= 0 ? FREEZE : (now - t0) % LOOP;
-    var prog = manual != null ? N - 1 : Math.min(N - 1, el / DRAW * (N - 1));
-    var lead = manual != null ? manual : el < S0 ? 0 : D.lead * ease(Math.min(1, (el - S0) / (S1 - S0)));
-    var fade = manual != null || reduce || FREEZE >= 0 ? 1 : el > END ? 1 - (el - END) / FADE : Math.min(1, el / 500);
-    if (manual == null) { slider.value = Math.round(lead); }
-    var lr = Math.round(lead); lv.textContent = L.narrow ? '+' + lr : (lr === 1 ? '1 meeting' : lr + ' meetings') + (lr ? ' later' : '');
-    var lf = Math.floor(lead), tv = TAU[lf] + (TAU[Math.min(10, lf + 1)] - TAU[lf]) * (lead - lf);
-    tauEl.textContent = (tv < 0 ? '−' : '+') + Math.abs(tv).toFixed(2);
-    tauEl.style.color = tv > 0.6 ? '#C9B8FF' : '';
-    dateEl.textContent = fmt(Math.round(prog));
-    if (manual == null && !reduce && FREEZE < 0) msg(el < 2500 ? '' : el < S0 - 300 ? 'the twins turn before the fed does' : el < S1 + 300 ? 'shift their stance ' + D.lead + ' meetings later…' : 'and it lines up with the rate');
-    else msg('');
+    var ms = FREEZE >= 0 ? FREEZE : (now - t0) % LOOP;
+    var pos = Math.min(NM - 1, ms / RUN * (NM - 1)), k = Math.floor(pos);
+    cur = k;
+    var fade = ms > LOOP - 600 ? (LOOP - ms) / 600 : ms < 300 ? ms / 300 : 1;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
+    cx.save(); cx.globalAlpha = fade;
 
-    cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H); cx.globalAlpha = fade;
-    var fs = Math.max(9, Math.min(13, W / 52));
-    cx.font = '400 ' + (fs * 0.85) + 'px "IBM Plex Mono", Menlo, monospace';
-    // grid: rate axis
-    cx.strokeStyle = 'rgba(129,147,181,.13)'; cx.lineWidth = 1; cx.textAlign = 'right'; cx.fillStyle = '#4A5B7E';
-    [0, 2, 4, 6].forEach(function (r) { cx.beginPath(); cx.moveTo(L.x0, Yr(r)); cx.lineTo(L.x1, Yr(r)); cx.stroke(); cx.fillText(r + '%', L.x0 - 6, Yr(r) + 3); });
-    // year ticks
-    cx.textAlign = 'center';
-    [2022, 2023, 2024, 2025, 2026].forEach(function (yv) {
-      var t = Date.UTC(yv, 0, 1); if (t < tm[0] - 864e5 * 40) return;
-      var xx = L.x0 + (Math.max(t, tm[0]) - tm[0]) / (tm[N - 1] - tm[0]) * (L.x1 - L.x0);
-      cx.fillText(String(yv), xx + (t < tm[0] ? 0 : 0), L.y1 + fs * 1.5);
+    // ---- stance panel
+    txt(L.narrow ? 'each member\'s stance' : 'each member\'s stance, meeting by meeting', L.x0, L.sy0 - 14 * KZ, MUTE, 10);
+    txt('hawk ↑', L.x0 - 6 * KZ, L.sy0 + 4 * KZ, DIM, 9.5, 'right'); txt('dove ↓', L.x0 - 6 * KZ, L.sy1, DIM, 9.5, 'right');
+    cx.strokeStyle = 'rgba(129,147,181,.13)'; cx.lineWidth = 1;
+    cx.beginPath(); cx.moveTo(L.x0, L.sy1 + .5); cx.lineTo(L.x1, L.sy1 + .5); cx.stroke();
+    for (var p = 0; p < NP; p++) {
+      var on = hov.p === p;
+      cx.lineWidth = (on ? 2.2 : 1.1) * KZ; cx.beginPath(); var started = false, lastV = null;
+      for (var j = 0; j <= k; j++) {
+        var v = M[j].s[p]; if (v == null) { started = false; continue; }
+        var x = X(j), y = SY(v); started ? cx.lineTo(x, y) : cx.moveTo(x, y); started = true; lastV = v;
+      }
+      if (lastV == null) continue;
+      cx.strokeStyle = hue(lean[p] * 2.2, 0); cx.globalAlpha = (hov.p >= 0 && !on ? 0.12 : on ? 1 : 0.38) * fade; cx.stroke();
+    }
+    cx.globalAlpha = fade;
+    // committee average
+    cx.strokeStyle = VIO; cx.lineWidth = 2.6 * KZ; cx.beginPath();
+    for (var j = 0; j <= k; j++) { var x = X(j), y = SY(M[j].mu); j ? cx.lineTo(x, y) : cx.moveTo(x, y); } cx.stroke();
+    // playhead
+    cx.strokeStyle = 'rgba(232,238,249,.25)'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(X(k) + .5, L.sy0 - 4 * KZ); cx.lineTo(X(k) + .5, L.ry1); cx.stroke();
+    // members present now, as dots on the playhead
+    for (var p = 0; p < NP; p++) { var v = M[k].s[p]; if (v == null) continue;
+      cx.fillStyle = hue(v, M[k].mu); cx.globalAlpha = (hov.p >= 0 && hov.p !== p ? 0.3 : 1) * fade; cx.beginPath(); cx.arc(X(k), SY(v), 2.6 * KZ, 0, 6.283); cx.fill(); }
+    cx.globalAlpha = fade;
+    if (!L.narrow) txt('average', X(k) + 6 * KZ, SY(M[k].mu) + 4 * KZ, VIO, 10);
+
+    // ---- this meeting: everyone's position, hawks on top
+    var col = [], cxl = L.colx;
+    for (var p = 0; p < NP; p++) if (M[k].s[p] != null) col.push({ p: p, v: M[k].s[p] });
+    col.sort(function (a, b) { return b.v - a.v; });
+    txt('this meeting', cxl, L.sy0 - 14 * KZ, MUTE, 10, 'center');
+    cx.strokeStyle = 'rgba(129,147,181,.25)'; cx.beginPath(); cx.moveTo(cxl, L.sy0); cx.lineTo(cxl, L.sy1); cx.stroke();
+    var lastY = -1e9;
+    col.forEach(function (c, n) {
+      var y = SY(c.v), on = hov.p === c.p;
+      cx.fillStyle = hue(c.v, M[k].mu); cx.beginPath(); cx.arc(cxl, y, (on ? 4.5 : 3.4) * KZ, 0, 6.283); cx.fill();
+      // names where there's room (the most hawkish and dovish always)
+      var gap = 11 * KZ, show = (y - lastY > gap) || on;
+      if (!L.narrow && show) { txt(last(D.names[c.p]).toLowerCase(), cxl + 9 * KZ, y + 3.5 * KZ, on ? INK : MUTE, 9.5, 'left', on ? 1 : 0.85); lastY = y; }
     });
-    // stance layer, shifted by `lead` meetings
-    var upto = Math.min(N - 1, prog);
-    // twins as faint dots
-    cx.globalCompositeOperation = 'lighter';
-    for (var i = 0; i <= Math.floor(upto); i++) {
-      if (i + lead > N - 1 + 0.001) continue;
-      var xs = X(i + lead);
-      M[i].s.forEach(function (v) { if (v == null) return; var yy = Ys(v); if (yy < L.y0 - 10 || yy > L.y1 + 6) return; cx.globalAlpha = fade * 0.22; cx.drawImage(GV, xs - 5 * KZ, yy - 5 * KZ, 10 * KZ, 10 * KZ); });
-    }
-    cx.globalAlpha = fade; cx.globalCompositeOperation = 'source-over';
-    // band and mean line
-    var last = Math.min(Math.floor(upto), Math.floor(N - 1 - lead + 0.001));
-    if (last >= 1) {
-      cx.fillStyle = 'rgba(169,139,255,.12)'; cx.beginPath();
-      for (var b = 0; b <= last; b++) { var xb = X(b + lead), yb = Ys(mu[b] + M[b].sd); if (b) cx.lineTo(xb, yb); else cx.moveTo(xb, yb); }
-      for (var b2 = last; b2 >= 0; b2--) cx.lineTo(X(b2 + lead), Ys(mu[b2] - M[b2].sd));
-      cx.closePath(); cx.fill();
-      cx.strokeStyle = VIO; cx.lineWidth = 2.4 * KZ; cx.lineJoin = 'round'; cx.shadowColor = VIO; cx.shadowBlur = 12 * KZ;
-      cx.beginPath(); for (var c = 0; c <= last; c++) { var xc = X(c + lead), yc = Ys(mu[c]); if (c) cx.lineTo(xc, yc); else cx.moveTo(xc, yc); } cx.stroke(); cx.shadowBlur = 0;
-    }
-    // rate as a step line
-    cx.strokeStyle = 'rgba(232,238,249,.92)'; cx.lineWidth = 2 * KZ; cx.beginPath();
-    for (var r = 0; r <= Math.floor(upto); r++) { var xr = X(r), yr = Yr(rate[r]); if (!r) cx.moveTo(xr, yr); else { cx.lineTo(xr, Yr(rate[r - 1])); cx.lineTo(xr, yr); } }
-    if (upto >= N - 1) cx.lineTo(L.x1 + 6, Yr(rate[N - 1]));
-    cx.stroke();
-    // decisions
-    for (var k = 0; k <= Math.floor(upto); k++) {
-      var bp = M[k].bp; if (!bp) continue;
-      var xk = X(k), yk = Yr(rate[k]), sz = (3 + Math.abs(bp) / 25 * 1.6) * KZ, up = bp > 0;
-      cx.fillStyle = up ? AMB : CY; cx.beginPath();
-      if (up) { cx.moveTo(xk, yk - sz - 4 * KZ); cx.lineTo(xk - sz * 0.8, yk - 4 * KZ); cx.lineTo(xk + sz * 0.8, yk - 4 * KZ); }
-      else { cx.moveTo(xk, yk + sz + 4 * KZ); cx.lineTo(xk - sz * 0.8, yk + 4 * KZ); cx.lineTo(xk + sz * 0.8, yk + 4 * KZ); }
-      cx.closePath(); cx.fill();
-    }
-    // heads
-    cx.globalCompositeOperation = 'lighter';
-    if (prog < N - 1 && manual == null) {
-      var hi = Math.floor(upto), hr = 13 * KZ;
-      cx.drawImage(GW, X(hi) - hr, Yr(rate[hi]) - hr, hr * 2, hr * 2);
-      if (hi + lead <= N - 1) cx.drawImage(GV, X(hi + lead) - hr, Ys(mu[hi]) - hr, hr * 2, hr * 2);
-    }
-    cx.globalCompositeOperation = 'source-over';
-    // legend
-    cx.font = '500 ' + (fs * 0.9) + 'px "IBM Plex Mono", Menlo, monospace'; cx.textAlign = 'left';
-    var ly = L.y0 - fs * 1.2, lx = L.x0;
-    var gap = fs * 1.6, sw = 12 * KZ;
-    function item(col, txt, bar) { if (bar) { cx.fillStyle = col; cx.fillRect(lx, ly - fs * 0.35, sw, 2.2 * KZ); lx += sw + 6; } cx.fillStyle = col; cx.fillText(txt, lx, ly); lx += cx.measureText(txt).width + gap; }
-    item(VIO, L.narrow ? 'twins' : 'twins’ stance (scaled, hawkish ↑)', 1); item(INK, L.narrow ? 'fed rate' : 'fed funds rate', 1); item(AMB, '▲ hike'); item(CY, '▼ cut');
-    // hover crosshair
-    if (hover >= 0) {
-      cx.strokeStyle = 'rgba(232,238,249,.35)'; cx.setLineDash([2, 4]); cx.beginPath(); cx.moveTo(X(hover), L.y0); cx.lineTo(X(hover), L.y1); cx.stroke(); cx.setLineDash([]);
-    }
-    cx.globalAlpha = 1;
-    requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
 
-  cv.addEventListener('pointermove', function (e) {
-    var r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
-    if (my < L.y0 - 20 || my > L.y1 + 20) { hover = -1; tip.style.display = 'none'; return; }
-    var best = 1e9; hover = -1; for (var i = 0; i < N; i++) { var d = Math.abs(X(i) - mx); if (d < best) { best = d; hover = i; } }
-    var m = M[hover], lead = +slider.value, src = hover - lead;
-    var dec = m.bp > 0 ? 'hike ' + m.bp + ' bp' : m.bp < 0 ? 'cut ' + (-m.bp) + ' bp' : 'hold';
-    var h = fmt(hover, true) + ' · ' + dec + ' → ' + m.r.toFixed(2) + '%';
-    if (src >= 0) h += '<br><span style="color:#A98BFF">twins’ stance' + (lead ? ' ' + lead + ' meetings earlier' : '') + ': ' + (mu[src] >= 0 ? '+' : '') + mu[src].toFixed(2) + '</span>';
-    tip.innerHTML = h; tip.style.display = 'block';
-    tip.style.left = Math.min(r.width - tip.offsetWidth - 8, mx + 14) + 'px'; tip.style.top = Math.max(8, my - tip.offsetHeight - 12) + 'px';
+    // ---- rate panel: the target, and the stance LEAD meetings earlier on the rate axis
+    txt(L.narrow ? 'rate, and stance 8 meetings earlier' : 'fed funds rate, and the average stance from ' + LEAD + ' meetings earlier', L.x0, L.ry0 - 12 * KZ, MUTE, 10);
+    [0, 2, 4, 6].forEach(function (r) { var y = RY(r); cx.strokeStyle = 'rgba(129,147,181,.10)'; cx.beginPath(); cx.moveTo(L.x0, y + .5); cx.lineTo(L.x1, y + .5); cx.stroke();
+      txt(r + '%', L.x0 - 6 * KZ, y + 3.5 * KZ, DIM, 9.5, 'right'); });
+    // prediction: stance from LEAD meetings earlier (dashed violet)
+    cx.strokeStyle = VIO; cx.globalAlpha = 0.85 * fade; cx.setLineDash([5 * KZ, 4 * KZ]); cx.lineWidth = 1.8 * KZ; cx.beginPath();
+    var st = false;
+    for (var j = LEAD; j <= k; j++) { var r = D.a + D.b * M[j - LEAD].mu, x = X(j), y = RY(r); st ? cx.lineTo(x, y) : cx.moveTo(x, y); st = true; }
+    cx.stroke(); cx.setLineDash([]); cx.globalAlpha = fade;
+    // the rate: step line, hikes and cuts
+    cx.strokeStyle = INK; cx.lineWidth = 2 * KZ; cx.beginPath();
+    for (var j = 0; j <= k; j++) { var x = X(j), y = RY(M[j].r); if (!j) cx.moveTo(x, y); else { cx.lineTo(x, RY(M[j - 1].r)); cx.lineTo(x, y); } }
+    cx.stroke();
+    for (var j = 0; j <= k; j++) { var bp = M[j].bp; if (!bp) continue; var x = X(j), y = RY(M[j].r), up = bp > 0, s = 3.6 * KZ;
+      cx.fillStyle = up ? AMB : CYAN; cx.beginPath();
+      if (up) { cx.moveTo(x, y - 6 * KZ - s); cx.lineTo(x - s, y - 6 * KZ + s * .6); cx.lineTo(x + s, y - 6 * KZ + s * .6); }
+      else { cx.moveTo(x, y + 6 * KZ + s); cx.lineTo(x - s, y + 6 * KZ - s * .6); cx.lineTo(x + s, y + 6 * KZ - s * .6); }
+      cx.fill(); }
+    if (!L.narrow) {
+      var ly = L.ry1 + 18 * KZ, lx = L.x0;
+      cx.strokeStyle = INK; cx.lineWidth = 2 * KZ; cx.beginPath(); cx.moveTo(lx, ly - 4 * KZ); cx.lineTo(lx + 16 * KZ, ly - 4 * KZ); cx.stroke();
+      txt('rate', lx + 22 * KZ, ly, MUTE, 9.5); lx += 70 * KZ;
+      cx.strokeStyle = VIO; cx.setLineDash([5 * KZ, 4 * KZ]); cx.beginPath(); cx.moveTo(lx, ly - 4 * KZ); cx.lineTo(lx + 16 * KZ, ly - 4 * KZ); cx.stroke(); cx.setLineDash([]);
+      txt('average stance, ' + LEAD + ' meetings earlier', lx + 22 * KZ, ly, MUTE, 9.5); lx += 270 * KZ;
+      txt('▲ hike', lx, ly, AMB, 9.5); txt('▼ cut', lx + 62 * KZ, ly, CYAN, 9.5);
+    }
+    txt(when(0), L.x0, L.ry1 + (L.narrow ? 16 : 36) * KZ, DIM, 9.5, 'left'); txt(when(NM - 1), L.x1, L.ry1 + (L.narrow ? 16 : 36) * KZ, DIM, 9.5, 'right');
+    cx.restore();
+
+    rdEl.textContent = when(k) + (M[k].bp ? (M[k].bp > 0 ? ' · hike' : ' · cut') : ' · hold');
+    ctEl.textContent = M[k].r.toFixed(2) + '%';
+    if (FREEZE < 0) requestAnimationFrame(frame);
+  }
+
+  cv.addEventListener('mousemove', function (ev) {
+    var r = cv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, best = -1, bd = 10 * KZ, k = cur;
+    // the column first, then the lines
+    if (Math.abs(x - L.colx) < 60 * KZ) for (var p = 0; p < NP; p++) { var v = M[k].s[p]; if (v == null) continue; var d = Math.abs(SY(v) - y); if (d < bd) { bd = d; best = p; } }
+    if (best < 0 && x >= L.x0 && x <= X(k) && y >= L.sy0 - 10 && y <= L.sy1 + 10) {
+      var j = Math.max(0, Math.min(k, Math.round((x - L.x0) / (L.x1 - L.x0) * (NM - 1))));
+      for (var p = 0; p < NP; p++) { var v = M[j].s[p]; if (v == null) continue; var d = Math.abs(SY(v) - y); if (d < bd) { bd = d; best = p; } }
+    }
+    hov.p = best;
+    if (best < 0) { tip.style.display = 'none'; if (FREEZE >= 0) frame(performance.now()); return; }
+    var v = M[k].s[best];
+    tip.innerHTML = '<b>' + D.names[best] + '</b><br>' + D.titles[best].toLowerCase() + (v != null ? '<br>' + when(k) + ': ' + (v > M[k].mu ? 'more hawkish' : 'more dovish') + ' than average' : '');
+    tip.style.display = 'block';
+    tip.style.left = Math.min(x + 14, W - tip.offsetWidth - 8) + 'px'; tip.style.top = (y + 14) + 'px';
+    if (FREEZE >= 0) frame(performance.now());
   });
-  cv.addEventListener('pointerleave', function () { hover = -1; tip.style.display = 'none'; });
+  cv.addEventListener('mouseleave', function () { hov.p = -1; tip.style.display = 'none'; });
+  requestAnimationFrame(frame);
 })();
 </script>
 </body></html>
