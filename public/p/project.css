@@ -11,10 +11,10 @@
      homepage figures. Pages map their own names onto these (e.g. --hawk: var(--c-red)). */
   --c-blue: #2a78d6; --c-red: #d64545; --c-green: #1baf7a; --c-amber: #c98a00;
   --c-violet: #4a3aa7; --c-teal: #0f8f8a; --c-orange: #e0662e; --c-pink: #d9659a;
-  --font-display: "Source Serif 4", "Iowan Old Style", Georgia, serif;
-  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;   /* the site's fonts (app/layout.tsx) */
+  --font-body: "Inter", "Helvetica Neue", Arial, sans-serif;
   --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  --radius: 6px;
+  --radius: 10px;                                    /* the site's buttons and pills */
   --page-width: 1400px;
   --side-w: 380px;                                   /* the console's side panel */
   --on-accent: #ffffff;                              /* text on a filled accent (alarm buttons, node labels) */
@@ -49,8 +49,8 @@ body {
 }
 .wrap { max-width: var(--page-width); margin: 0 auto; display: grid; gap: 28px; }
 h1, h2, h3 { color: var(--ink-title); text-wrap: balance; margin: 0; }
-h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(28px, 4vw, 38px); line-height: 1.15; }
-h2 { font-family: var(--font-display); font-weight: 600; font-size: 24px; line-height: 1.2; }
+h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(30px, 4.4vw, 44px); line-height: 1.1; letter-spacing: -0.02em; }
+h2 { font-family: var(--font-display); font-weight: 600; font-size: 24px; line-height: 1.2; letter-spacing: -0.01em; }
 h3 { font-size: 15px; font-weight: 600; }
 p { margin: 0; }
 header { display: grid; gap: 12px; }

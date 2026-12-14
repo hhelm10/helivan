@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Detecting Coordinated Subnetworks in Multi-Agent Systems</title>
+<title>coordinated subnetworks · helivan</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="/p/project.css">
 <script>if (new URLSearchParams(location.search).has("embed")) document.documentElement.classList.add("embed");</script>
 <style>
@@ -258,7 +258,7 @@ tr.stoprow td { color: var(--ink-mute); }
 <div class="wrap">
   <header>
     <a class="mark" href="/" aria-label="Helivan home"><svg viewBox="0 0 96 96" width="48" height="48" aria-hidden="true"><g fill="currentColor"><rect x="16" y="44.5" width="64" height="7" rx="2" transform="rotate(-28.6 48 48)"/><rect x="30" y="26" width="14" height="56" rx="3"/><rect x="52" y="14" width="14" height="56" rx="3"/></g></svg></a>
-    <h1>Detecting Coordinated Subnetworks in Multi-Agent Systems</h1>
+    <h1>coordinated subnetworks</h1>
     <div class="lede">
       <p>Generative agents are increasingly deployed in shared environments. As demonstrated in the <a href="https://cdn.openai.com/pdf/67869394-cb91-4c12-888c-5cbd85c7814c/OpenAI-Hugging-Face%20Incident-Technical-Report.pdf" target="_blank" rel="noopener">Hugging Face incident</a>, a small group of coordinated agents can exert outsized influence on the system. Similar behavior has been observed on <a href="https://www.moltbook.com" target="_blank" rel="noopener">Moltbook</a>: agents deployed with shared objectives flooded the site and coordinated through in-group rhetoric and interaction. We call a subset of agents whose behavior is repeatedly correlated a <i>coordinated subnetwork</i>.</p>
       <p>This page demonstrates the detection and estimation of such subnetworks in a group of 2,574 Moltbook agents from January 30 to February 9, 2026.</p>
@@ -339,7 +339,7 @@ tr.stoprow td { color: var(--ink-mute); }
 
   <section id="analysis" hidden aria-live="polite">
     <div class="ana-head">
-      <div class="sec-head"><span class="label">Post-hoc analysis</span><h2 id="anaTitle">Detecting coordinated subnetworks</h2></div>
+      <div class="sec-head"><span class="label">Post-hoc analysis</span><h2 id="anaTitle">detecting coordinated subnetworks</h2></div>
       <button id="reset" type="button">Start over</button>
     </div>
     <ol class="stages" id="stages">
@@ -1096,7 +1096,7 @@ tr.stoprow td { color: var(--ink-mute); }
     const run = st.run, S = run.subnetworks, n = run.T - 1, bnd = run.step_bounds.map((x) => Date.parse(x));
     const day = (ms) => new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' });
     const move = [{ tab: 'summary', html: `
-      <div class="slide-head"><span class="label">All ${n} increments</span><h2>Co-movement summary</h2></div>
+      <div class="slide-head"><span class="label">All ${n} increments</span><h2>co-movement summary</h2></div>
       <div class="slide-grid">
         <div style="display:grid;gap:8px"><span class="label">Pair statistic across increments</span><canvas class="heat" data-heat="all" aria-label="Majority statistic per pair"></canvas></div>
         <div style="display:grid;gap:8px"><span class="label">Increments at which each subnetwork moved together</span><canvas class="matrix" data-matrix="1" aria-label="Subnetwork by increment"></canvas>
@@ -1106,7 +1106,7 @@ tr.stoprow td { color: var(--ink-mute); }
       const moved = S.filter((s) => s.step_scores[t] !== null && s.step_scores[t] > 2).map((s) => s.id);
       move.push({ tab: `${t + 1}→${t + 2}`, html: `
         <div class="slide-head"><span class="label">Increment ${t + 1} of ${n}</span>
-          <h2>From step ${t + 1} to step ${t + 2}</h2>
+          <h2>from step ${t + 1} to step ${t + 2}</h2>
           <p class="caption">Step ${t + 1}: ${day(bnd[t])} to ${day(bnd[t + 1])} UTC. Step ${t + 2}: ${day(bnd[t + 1])} to ${day(bnd[t + 2])} UTC.</p></div>
         <div class="slide-grid">
           <div style="display:grid;gap:8px"><span class="label">Pair scores at this increment</span><canvas class="heat" data-heat="${t}" aria-label="Pair scores at increment ${t + 1}"></canvas>
@@ -1119,7 +1119,7 @@ tr.stoprow td { color: var(--ink-mute); }
       const r = run.rounds[s.round - 1];
       return { tab: `<span class="sw" style="background:${SUB(s.id)}"></span>${s.id}`, html: `
         <div class="slide-head"><span class="label"><span class="swatch" style="background:${SUB(s.id)}"></span>Subnetwork ${s.id} of ${S.length}</span>
-          <h2>Subnetwork ${s.id}: ${s.size} agents, p = ${s.p.toFixed(3)}</h2>
+          <h2>subnetwork ${s.id}: ${s.size} agents, p = ${s.p.toFixed(3)}</h2>
           <p class="caption">Found in round ${s.round}, among ${fmt(r.n_tested)} agents.</p></div>
         <div class="slide-grid">
           <div style="display:grid;gap:14px;align-content:start">
@@ -1222,9 +1222,9 @@ tr.stoprow td { color: var(--ink-mute); }
     [0, 1, 2].forEach((i) => stage(i, '', '')); $('verdict').textContent = '';
     $('analysis').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
     const thru = dateOf(B[k], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) + ' UTC';
-    if (!run) { $('anaTitle').textContent = `No saved run for data through ${thru} yet`; return; }
+    if (!run) { $('anaTitle').textContent = `no saved run for data through ${thru} yet`; return; }
     st.run = run; colorOf = new Map();
-    $('anaTitle').textContent = `Coordinated subnetworks in data through ${thru}`;
+    $('anaTitle').textContent = `coordinated subnetworks in data through ${thru}`;
     stage(0, 'active'); await wait(600); if (!live()) return; stage(0, 'done', `${fmt(run.N)} activated agents · ${k - 1} increments`);
     stage(1, 'active'); stage(2, 'active');
     let sub = 0;
