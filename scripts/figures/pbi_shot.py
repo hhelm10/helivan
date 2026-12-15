@@ -71,7 +71,7 @@ body.narrow .long { display: none; } body.narrow #ct { font-size: 2.3em; }
 </style></head>
 <body>
 <canvas id="cv" aria-label="Each FOMC member's stance at every meeting from 2022 to 2026, one line per member from dove to hawk, with the committee average. Below, the fed funds rate and the committee's stance from eight meetings earlier, which tracks it."></canvas>
-<div id="tl" class="hud mono"><div id="st" class="cap"><i></i><span>fomc twins<span class="long"> · asked before every meeting</span></span></div><div id="rd">jan 2022</div></div>
+<div id="tl" class="hud mono"><div id="st" class="cap"><i></i><span>fomc personas<span class="long"> · asked before every meeting</span></span></div><div id="rd">jan 2022</div></div>
 <div id="tr" class="hud"><div id="ct">0.25%</div><div class="cap mono">fed funds rate<span class="long"> · upper bound</span></div></div>
 <div id="tip" class="mono"></div>
 <script id="data" type="application/json">__DATA__</script>
@@ -164,6 +164,13 @@ body.narrow .long { display: none; } body.narrow #ct { font-size: 2.3em; }
       // names where there's room (the most hawkish and dovish always)
       var gap = 11 * KZ, show = (y - lastY > gap) || on;
       if (!L.narrow && show) { txt(last(D.names[c.p]).toLowerCase(), cxl + 9 * KZ, y + 3.5 * KZ, on ? INK : MUTE, 9.5, 'left', on ? 1 : 0.85); lastY = y; }
+      // narrow: no room to the right, so name just the most hawkish and most dovish, to the left of the column
+      if (L.narrow && (n === 0 || n === col.length - 1 || on)) {
+        var nm = last(D.names[c.p]).toLowerCase(), fs = 10 * KZ;
+        cx.font = fs.toFixed(1) + "px 'IBM Plex Mono', Menlo, monospace"; var tw = cx.measureText(nm).width;
+        cx.fillStyle = 'rgba(6,13,34,.8)'; cx.fillRect(cxl - 9 * KZ - tw - 3, y - fs * 0.75, tw + 6, fs * 1.3);
+        txt(nm, cxl - 9 * KZ, y + 3.5 * KZ, on ? INK : hue(c.v, M[k].mu), 10, 'right', fade);
+      }
     });
 
     // ---- rate panel: the target, and the stance LEAD meetings earlier on the rate axis
