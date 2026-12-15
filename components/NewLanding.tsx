@@ -180,9 +180,9 @@ export const NewLanding = () => {
       </section>
 
       {/* Interactables, live */}
-      <section id="explore" className="relative pt-8 pb-16 md:pt-8 md:pb-24 scroll-mt-16">
+      <section id="explore" className="relative pt-8 pb-16 md:pt-4 short:pt-2 md:pb-24 scroll-mt-16">
         <InteractablesCarousel />
-        <div className="site-container mt-12 flex justify-center">
+        <div className="site-container mt-12 md:mt-6 short:mt-4 flex justify-center">
           <Link
             href="/research"
             className="group shrink-0 inline-flex items-center gap-2 px-[18px] py-[11px] bg-white border border-steel-tint text-steel text-sm font-semibold rounded-[10px] hover:border-steel transition-colors"

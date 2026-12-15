@@ -77,7 +77,7 @@ export const InteractablesCarousel = () => {
       />
 
       {/* controls */}
-      <div className="relative site-container flex flex-wrap items-center gap-3 mb-6 md:mb-8">
+      <div className="relative site-container flex flex-wrap items-center gap-3 mb-6 short:mb-3">
         <div className="min-w-0 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div
             className="inline-flex items-center gap-1 rounded-full border border-hairline bg-mist p-1"
@@ -146,7 +146,7 @@ export const InteractablesCarousel = () => {
             className={`w-full shrink-0 snap-start transition-opacity duration-500 ${i === active ? "opacity-100" : "opacity-30"}`}
           >
             <div className="site-container">
-              <div className="grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-8 md:gap-14 items-center">
+              <div className="grid md:grid-cols-[minmax(0,1fr)_auto] gap-8 md:gap-14 items-center">
                 {/* the story */}
                 <div className="min-w-0">
                   <h3 className="font-grotesk text-3xl md:text-4xl short:text-3xl font-semibold text-midnight leading-[1.1] tracking-tight">
@@ -165,8 +165,9 @@ export const InteractablesCarousel = () => {
                   </a>
                 </div>
                 {/* the money shot */}
-                {/* capped by screen height so the whole slide fits on screen after clicking "explore" */}
-                <figure className="min-w-0 m-0 w-full md:max-w-[calc((100svh-370px)*4/3)] short:max-w-[calc((100svh-380px)*4/3)] md:justify-self-end">
+                {/* as wide as the old 7/12 column, but capped by screen height so the whole slide fits after clicking "explore";
+                    the text column takes whatever width the figure leaves */}
+                <figure className="min-w-0 m-0 w-full md:w-[min(calc((100svh-385px)*4/3),calc((min(100vw,76rem)-7.5rem)*7/12))] short:w-[min(calc((100svh-355px)*4/3),calc((min(100vw,76rem)-7.5rem)*7/12))] md:justify-self-end">
                   <InteractableFrame src={it.embed} title={it.title} />
                   <figcaption className="mt-4 short:mt-3 text-sm short:text-[13px] text-brand-muted leading-relaxed short:leading-snug">
                     <Linked text={it.looking} />

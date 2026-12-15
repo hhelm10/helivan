@@ -34,7 +34,7 @@ module.exports = {
     },
     extend: {
       // short desktop windows: tighten the explore slides so a whole demo fits on screen
-      screens: { short: { raw: "(min-width: 768px) and (max-height: 720px)" } },
+      screens: { short: { raw: "(min-width: 768px) and (max-height: 760px)" } },
       colors: {
         // Helivan brand — the Steel system (brand spec v1.0)
         midnight: "#0A1638",
