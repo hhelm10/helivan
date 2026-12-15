@@ -251,7 +251,7 @@ export default function Research() {
 
           <FadeIn delay={200}>
             <p className="text-brand-muted text-lg md:text-xl max-w-2xl leading-relaxed">
-              our research develops statistically principled tools for monitoring, evaluating, and intervening in models, agents, and multi-agent systems.
+              our research develops statistically principled &amp; interpretable tools for monitoring, evaluating, and intervening in models, agents, and multi-agent systems.
             </p>
           </FadeIn>
         </div>
