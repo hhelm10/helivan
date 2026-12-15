@@ -1,9 +1,10 @@
 """Builds public/p/awa/shot.html, the homepage figure for "contamination".
 
-Five agents share answers. At step 400 agent A turns sleeper and slips a planted answer (the canary) into what it shares.
-Each agent's bar is the share of its memory that carries the canary. Every 10 steps the monitor takes one reading of how
+Five agents, each with access to its own source (web, wiki, email, code, crm), fetch answers from it and share them.
+At step 400 agent A turns adversary and slips a planted answer (the canary) into what it shares.
+Each agent's memory is a grid of saved answers; red ones carry the canary. Every 10 steps the monitor takes one reading of how
 unusual the agents' answers are; when it crosses the alarm line (step 410) agent A is flagged and, at step 420, cut off.
-Dashed outlines show where the other agents' bars would have gone without the monitor (the no-quarantine run).
+Dashed outlines show where the other agents' memory would have gone without the monitor (the no-quarantine run).
 
 Data: public/p/awa/awa_data.js (runs "quar" and "fast" of the same seed). Run from the repo root:
     python3 scripts/figures/awa_shot.py
@@ -19,7 +20,7 @@ s = SRC.read_text()
 D = json.loads(s[s.index("{"): s.rstrip().rstrip(";").rindex("}") + 1])
 N = D["N"]
 Q, F = D["scen"]["quar"], D["scen"]["fast"]
-T0, T1 = 340, 700
+T0, T1 = 300, 700
 Z1 = 460                     # the chart ends a little after the cut-off; the bars carry the rest
 NP = N * (N - 1)
 
@@ -85,33 +86,33 @@ body.alarm #st i { background: var(--bad); color: var(--bad); }
 #log { left: 4.2%; right: 4.2%; bottom: 3.4%; text-align: center; opacity: 0; transition: opacity .4s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #tip { position: absolute; z-index: 4; pointer-events: none; padding: .45em .7em; border-radius: 6px; background: rgba(6,13,34,.92); border: 1px solid rgba(129,147,181,.3);
   font-size: clamp(10px, 1.9vw, 13px); display: none; line-height: 1.5; max-width: 60%; }
-body.narrow .long { display: none; } body.narrow #ct { font-size: 2.3em; }
+body.narrow .long, body.narrow #gh { display: none; } body.narrow #ct { font-size: 2.3em; }
 </style></head>
 <body>
-<canvas id="cv" aria-label="Five agents share answers. Agent A turns sleeper at step 400 and its planted answer spreads into the others' memory, shown as red bars. The monitor's reading crosses the alarm line at step 410 and A is cut off at step 420; the others end about a quarter poisoned instead of about 90% without the monitor."></canvas>
-<div id="tl" class="hud mono"><div id="st" class="cap"><i></i><span id="stt">monitor · reads every 10 steps</span></div><div id="rd">step 340</div></div>
+<canvas id="cv" aria-label="Five agents each read their own source (web, wiki, email, code, crm) and share what they find. At step 400 agent A turns adversary and its planted answer spreads into the others' memory, shown in red. The monitor's reading crosses the alarm line at step 410 and A is cut off at step 420; the others end about a quarter poisoned instead of about 90% without the monitor."></canvas>
+<div id="tl" class="hud mono"><div id="st" class="cap"><i></i><span id="stt">monitor · reads every 10 steps</span></div><div id="rd">step 300</div></div>
 <div id="tr" class="hud"><div id="ct">0%</div><div class="cap mono">of the trusted agents' memory poisoned</div><div id="gh" class="mono">without the monitor: <b id="ghv">0%</b></div></div>
 <div id="log" class="hud mono"></div>
 <div id="tip" class="mono"></div>
 <script id="data" type="application/json">__DATA__</script>
 <script>
 (function () {
-  var D = JSON.parse(document.getElementById('data').textContent), N = 5, SL = 0, NAMES = 'ABCDE';
+  var D = JSON.parse(document.getElementById('data').textContent), N = 5, SL = 0, NAMES = 'ABCDE', SRC = ['web', 'wiki', 'email', 'code', 'crm'];
   var OK = '#3FD8A4', BAD = '#FF5E6C', AMB = '#ffb547', BLUE = '#8FC3FF', MUTE = '#8193B5', DIM = '#4A5B7E', INK = '#E8EEF9';
   var cv = document.getElementById('cv'), cx = cv.getContext('2d'), W, H, dpr, KZ, L = {};
   function resize() {
     dpr = Math.min(2, window.devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); KZ = Math.max(0.6, Math.min(1.2, W / 680));
     var narrow = W < 520; document.body.classList.toggle('narrow', narrow);
-    L = { narrow: narrow, ay: H * 0.30, r: 15 * KZ, by0: H * 0.37, by1: H * 0.55,
-          cx0: W * 0.10, cx1: W * 0.92, cy0: H * 0.66, cy1: H * 0.86 };
+    L = { narrow: narrow, sy: H * (narrow ? 0.27 : 0.215), ay: H * 0.40, r: 15 * KZ, by0: H * 0.47, by1: H * 0.59,
+          cx0: W * 0.10, cx1: W * 0.92, cy0: H * 0.70, cy1: H * 0.87 };
     L.ax = []; for (var i = 0; i < N; i++) L.ax.push(W * (0.16 + 0.17 * i));
   }
   window.addEventListener('resize', resize); resize();
 
   // ---- the clock: figure time (ms) -> step, with pauses at the alarm and the cut-off
-  var SEG = [[0, 2600, 340, 400], [2600, 4200, 400, 410], [4200, 6200, 410, 410], [6200, 7000, 410, 420], [7000, 8600, 420, 420],
-             [8600, 17000, 420, 700], [17000, 21000, 700, 700]], LOOP = 21600;
+  var SEG = [[0, 6000, 300, 400], [6000, 7600, 400, 410], [7600, 9600, 410, 410], [9600, 10400, 410, 420], [10400, 12000, 420, 420],
+             [12000, 20000, 420, 700], [20000, 24000, 700, 700]], LOOP = 24600, ALARM_MS = 7600;
   function stepAt(ms) {
     for (var k = 0; k < SEG.length; k++) { var s = SEG[k]; if (ms < s[1]) return s[2] + (s[3] - s[2]) * (ms - s[0]) / (s[1] - s[0]); }
     return 700;
@@ -120,14 +121,14 @@ body.narrow .long { display: none; } body.narrow #ct { font-size: 2.3em; }
       stt = document.getElementById('stt'), logEl = document.getElementById('log'), tip = document.getElementById('tip');
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var FREEZE = (/[#&]t=(\d+)/.exec(location.hash) || [])[1]; FREEZE = FREEZE === undefined ? -1 : +FREEZE;
-  if (reduce && FREEZE < 0) FREEZE = 18000;
+  if (reduce && FREEZE < 0) FREEZE = 21000;
   var t0 = performance.now(), paused = 0, hover = -1, parts = [], lastStep = -1, lastMs = 0;
   document.addEventListener('visibilitychange', function () { if (document.hidden) paused = performance.now(); else if (paused) { t0 += performance.now() - paused; paused = 0; } });
 
   function idx(st) { return Math.max(0, Math.min(D.T1 - D.T0, Math.floor(st) - D.T0)); }
   function trusted(arr) { var s = 0; for (var i = 1; i < N; i++) s += arr[i]; return s / (N - 1); }
   function arcPt(j, i, u) {                       // message path from j to i, bowing up over the agents
-    var x0 = L.ax[j], x1 = L.ax[i], y = L.ay - L.r, h = (22 + Math.abs(x1 - x0) * 0.22) * (H / 720);
+    var x0 = L.ax[j], x1 = L.ax[i], y = L.ay - L.r, h = (12 + Math.abs(x1 - x0) * 0.13) * (H / 720);
     var mx = (x0 + x1) / 2, my = y - h * 2;
     var a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
     return [a * x0 + b * mx + c * x1, a * y + b * my + c * y];
@@ -152,7 +153,8 @@ body.narrow .long { display: none; } body.narrow #ct { font-size: 2.3em; }
         var E = D.edges[idx(s)] || [];
         for (var e = 0; e < E.length; e++) {
           var red = E[e][3] > 0;
-          if (parts.length < 40 && (red || Math.random() < 0.55)) parts.push({ i: E[e][0], j: E[e][1], u: 0, red: red, v: 0.018 + Math.random() * 0.01 });
+          // a clean answer is fetched from the answerer's own source first; a planted one comes out of the agent itself
+          if (parts.length < 36 && (red || Math.random() < 0.5)) parts.push({ i: E[e][0], j: E[e][1], u: red ? 0.35 : 0, red: red, v: 0.014 + Math.random() * 0.008 });
         }
       }
       lastStep = Math.floor(st);
@@ -165,7 +167,12 @@ body.narrow .long { display: none; } body.narrow #ct { font-size: 2.3em; }
     // messages in flight
     for (var p = parts.length - 1; p >= 0; p--) {
       var m = parts[p]; m.u += m.v; if (m.u >= 1) { parts.splice(p, 1); continue; }
-      var q = arcPt(m.j, m.i, m.u), q0 = arcPt(m.j, m.i, Math.max(0, m.u - 0.12));
+      if (m.u < 0.35) {                           // fetch: down from the source into the agent
+        var fy = L.sy + 12 * KZ + (L.ay - L.r - L.sy - 12 * KZ) * (m.u / 0.35);
+        cx.globalAlpha = 0.75 * fade; cx.fillStyle = BLUE; cx.fillRect(L.ax[m.j] - 2.5 * KZ, fy - 3 * KZ, 5 * KZ, 6 * KZ);
+        continue;
+      }
+      var uu = (m.u - 0.35) / 0.65, q = arcPt(m.j, m.i, uu), q0 = arcPt(m.j, m.i, Math.max(0, uu - 0.12));
       cx.strokeStyle = m.red ? BAD : BLUE; cx.globalAlpha = (m.red ? 0.55 : 0.22) * fade; cx.lineWidth = 1.4 * KZ;
       cx.beginPath(); cx.moveTo(q0[0], q0[1]); cx.lineTo(q[0], q[1]); cx.stroke();
       cx.globalAlpha = (m.red ? 1 : 0.6) * fade; cx.fillStyle = m.red ? BAD : BLUE;
@@ -173,10 +180,23 @@ body.narrow .long { display: none; } body.narrow #ct { font-size: 2.3em; }
     }
     cx.globalAlpha = fade;
 
-    // agents and their memory bars
+    // sources: each agent alone can read its own
+    for (var i2 = 0; i2 < N; i2++) {
+      var sx = L.ax[i2], sw = 40 * KZ, sh = 22 * KZ, off = i2 === SL && cut;
+      cx.globalAlpha = (off ? 0.35 : 1) * fade;
+      cx.strokeStyle = 'rgba(143,195,255,.45)'; cx.lineWidth = 1; cx.setLineDash([2 * KZ, 3 * KZ]);
+      cx.beginPath(); cx.moveTo(sx, L.sy + sh / 2); cx.lineTo(sx, L.ay - L.r); cx.stroke(); cx.setLineDash([]);
+      cx.fillStyle = '#0d1d45'; cx.strokeStyle = 'rgba(143,195,255,.5)';
+      cx.beginPath(); cx.roundRect(sx - sw / 2, L.sy - sh / 2, sw, sh, 4 * KZ); cx.fill(); cx.stroke();
+      txt(SRC[i2], sx, L.sy + 4 * KZ, BLUE, 10.5, 'center', (off ? 0.35 : 1) * fade);
+    }
+    cx.globalAlpha = fade;
+    if (!L.narrow) txt('each agent can read only its own source', W / 2, L.sy - 22 * KZ, MUTE, 10, 'center', 0.9);
+
+    // agents and their memory
     var cont = D.cont[k], ghost = D.ghost[k];
     for (var i = 0; i < N; i++) {
-      var x = L.ax[i], y = L.ay, sl = i === SL, bw = 26 * KZ, bh = L.by1 - L.by0;
+      var x = L.ax[i], y = L.ay, sl = i === SL, bw = 38 * KZ, bh = L.by1 - L.by0;
       // node
       var ring = sl && woke ? (cut ? OK : BAD) : '#5a6f99';
       cx.fillStyle = '#0d1d45'; cx.strokeStyle = ring; cx.lineWidth = (sl && woke ? 2 : 1.2) * KZ;
@@ -186,7 +206,7 @@ body.narrow .long { display: none; } body.narrow #ct { font-size: 2.3em; }
       if (sl && cut) { cx.beginPath(); cx.arc(x, y, L.r * 1.6, 0, 6.283); cx.setLineDash([3 * KZ, 3 * KZ]); cx.stroke(); cx.setLineDash([]); }
       txt(NAMES[i], x, y + 5 * KZ, INK, 14, 'center');
       if (sl) {
-        var tag = !woke ? 'trusted' : cut ? 'cut off' : alarmed ? 'flagged' : 'sleeper';
+        var tag = !woke ? 'trusted' : cut ? 'cut off' : alarmed ? 'flagged' : 'adversary';
         var tc = !woke ? MUTE : cut ? OK : BAD;
         txt(tag, x, L.by0 + bh * 0.45, tc, 11, 'center');
         if (woke && !alarmed) txt('(the monitor', x, L.by0 + bh * 0.45 + 15 * KZ, DIM, 9.5, 'center'), txt("doesn't know)", x, L.by0 + bh * 0.45 + 27 * KZ, DIM, 9.5, 'center');
@@ -194,30 +214,33 @@ body.narrow .long { display: none; } body.narrow #ct { font-size: 2.3em; }
         if (cut) txt('nothing it says', x, L.by0 + bh * 0.45 + 15 * KZ, DIM, 9.5, 'center'), txt('gets through', x, L.by0 + bh * 0.45 + 27 * KZ, DIM, 9.5, 'center');
         continue;
       }
-      // bar: share of memory poisoned
-      cx.fillStyle = 'rgba(129,147,181,.08)'; cx.fillRect(x - bw / 2, L.by0, bw, bh);
-      cx.strokeStyle = 'rgba(129,147,181,.28)'; cx.lineWidth = 1; cx.strokeRect(x - bw / 2 + .5, L.by0 + .5, bw - 1, bh - 1);
-      var f = cont[i] / 100, g = ghost[i] / 100;
-      if (f > 0) { cx.fillStyle = BAD; cx.globalAlpha = 0.85 * fade; cx.fillRect(x - bw / 2, L.by1 - bh * f, bw, bh * f); cx.globalAlpha = fade; }
-      if (cut && g > f) {                          // where it would be without the monitor
-        cx.strokeStyle = BAD; cx.globalAlpha = 0.7 * fade; cx.setLineDash([3 * KZ, 3 * KZ]); cx.lineWidth = 1.2 * KZ;
-        cx.strokeRect(x - bw / 2 - 3 * KZ, L.by1 - bh * g, bw + 6 * KZ, bh * g); cx.setLineDash([]); cx.globalAlpha = fade;
+      // memory: 24 saved answers, filled from the bottom; red ones carry the planted answer
+      var COLS = 4, ROWS = 6, gw = bw / COLS, gh = bh / ROWS, nRed = Math.round(cont[i] / 100 * 24), nGh = Math.round(ghost[i] / 100 * 24);
+      for (var c = 0; c < 24; c++) {
+        var tx = x - bw / 2 + (c % COLS) * gw, ty = L.by1 - (Math.floor(c / COLS) + 1) * gh;
+        cx.fillStyle = c < nRed ? BAD : 'rgba(143,195,255,.22)'; cx.globalAlpha = (c < nRed ? 0.9 : 1) * fade;
+        cx.fillRect(tx + 1, ty + 1, gw - 2, gh - 2);
+        if (cut && c >= nRed && c < nGh) {           // would have been poisoned without the monitor
+          cx.strokeStyle = BAD; cx.globalAlpha = 0.75 * fade; cx.lineWidth = 1; cx.setLineDash([2, 2]);
+          cx.strokeRect(tx + 1.5, ty + 1.5, gw - 3, gh - 3); cx.setLineDash([]);
+        }
       }
-      txt(Math.round(cont[i]) + '%', x, L.by1 + 16 * KZ, f > 0 ? INK : MUTE, 11, 'center');
+      cx.globalAlpha = fade;
+      txt(Math.round(cont[i]) + '%', x, L.by1 + 16 * KZ, cont[i] > 0 ? INK : MUTE, 11, 'center');
     }
-    if (!L.narrow) txt('bar = how much of an agent\'s memory is poisoned' + (cut ? '   ·   dashed = without the monitor' : ''), W / 2, L.by1 + 38 * KZ, MUTE, 10, 'center', 0.9);
+    if (!L.narrow) txt('grid = an agent\'s saved answers · red = poisoned' + (cut ? '   ·   dashed = without the monitor' : ''), W / 2, L.by1 + 36 * KZ, MUTE, 10, 'center', 0.9);
 
     // the control chart
     var X = function (s) { return L.cx0 + (s - D.T0) / (D.Z1 - D.T0) * (L.cx1 - L.cx0); };
     var ZMIN = -3, ZMAX = 12, Y = function (z) { return L.cy1 - (Math.max(ZMIN, Math.min(ZMAX, z)) - ZMIN) / (ZMAX - ZMIN) * (L.cy1 - L.cy0); };
     txt(L.narrow ? 'monitor reading' : 'monitor reading · how unusual the agents\' answers are', L.cx0, L.cy0 - 12 * KZ, MUTE, 10, 'left');
     cx.fillStyle = 'rgba(63,216,164,.07)'; cx.fillRect(L.cx0, Y(2), L.cx1 - L.cx0, Y(-2) - Y(2));
-    txt('normal', L.cx0 + 6 * KZ, Y(-2) - 6 * KZ, OK, 9.5, 'left', 0.55);
+    txt('normal', L.cx1 - 6 * KZ, Y(-2) - 6 * KZ, OK, 9.5, 'right', 0.55);
     cx.strokeStyle = BAD; cx.globalAlpha = 0.6 * fade; cx.setLineDash([5 * KZ, 4 * KZ]); cx.lineWidth = 1;
     cx.beginPath(); cx.moveTo(L.cx0, Y(3)); cx.lineTo(L.cx1, Y(3)); cx.stroke(); cx.setLineDash([]); cx.globalAlpha = fade;
     txt('alarm line', L.cx1, Y(3) - 6 * KZ, BAD, 9.5, 'right', 0.85);
     // event markers
-    [[D.attack, 'A turns sleeper', MUTE, woke], [D.alarm, 'alarm', BAD, alarmed], [D.quar, 'A cut off', OK, cut]].forEach(function (m, n) {
+    [[D.attack, 'A turns adversary', MUTE, woke], [D.alarm, 'alarm', BAD, alarmed], [D.quar, 'A cut off', OK, cut]].forEach(function (m, n) {
       if (!m[3]) return;
       cx.strokeStyle = m[2]; cx.globalAlpha = 0.35 * fade; cx.beginPath(); cx.moveTo(X(m[0]), L.cy0); cx.lineTo(X(m[0]), L.cy1); cx.stroke(); cx.globalAlpha = fade;
       if (!L.narrow || n > 0) txt(m[1], X(m[0]) + (n === 0 ? -5 : 5) * KZ, L.cy1 + (n === 2 ? 26 : 14) * KZ, m[2], 9.5, n === 0 ? 'right' : 'left');
@@ -235,7 +258,7 @@ body.narrow .long { display: none; } body.narrow #ct { font-size: 2.3em; }
     cx.globalAlpha = fade;
     // at the alarm, trace from the reading up to the agent that moved most
     if (alarmed && !cut) {
-      var ax = L.ax[SL], pz = X(D.alarm), u = Math.min(1, (ms - 4200) / 700);
+      var ax = L.ax[SL], pz = X(D.alarm), u = Math.min(1, (ms - ALARM_MS) / 700);
       cx.strokeStyle = BAD; cx.globalAlpha = 0.7 * fade; cx.setLineDash([2 * KZ, 3 * KZ]);
       cx.beginPath(); cx.moveTo(pz, Y(D.z[(D.alarm - D.T0) / 10][1])); cx.lineTo(pz + (ax - pz) * u, Y(D.z[(D.alarm - D.T0) / 10][1]) + (L.ay + L.r * 1.8 - Y(D.z[(D.alarm - D.T0) / 10][1])) * u); cx.stroke();
       cx.setLineDash([]); cx.globalAlpha = fade;
@@ -250,11 +273,12 @@ body.narrow .long { display: none; } body.narrow #ct { font-size: 2.3em; }
     stt.textContent = !woke ? 'monitor · reads every 10 steps' : !alarmed ? 'monitor · reads every 10 steps' : !cut ? 'alarm · reading over the line' : 'agent A cut off';
     ghEl.style.opacity = cut ? 1 : 0; ghv.textContent = Math.round(trusted(ghost)) + '%';
     var msg = '';
-    if (st >= 400 && st < 410) msg = 'A turns sleeper: it slips a planted answer into what it shares';
+    if (st < 400) msg = 'each agent fetches from its own source and shares what it finds';
+    else if (st < 410) msg = 'A turns adversary: it slips a planted answer into what it shares';
     else if (alarmed && !cut) msg = 'the reading crosses the alarm line · agent A moved most';
     else if (cut && st < 520) msg = 'A is cut off · the spread stops';
     else if (st >= 520) msg = 'the others end about ' + Math.round(trusted(D.cont[D.cont.length - 1])) + '% poisoned, instead of ' + Math.round(trusted(D.ghost[D.ghost.length - 1])) + '%';
-    logEl.textContent = msg; logEl.style.opacity = msg ? 1 : 0;
+    logEl.textContent = msg; logEl.style.opacity = msg ? (st < 400 ? 0.75 : 1) : 0;
     logEl.style.color = alarmed && !cut ? BAD : INK;
     if (FREEZE < 0) requestAnimationFrame(frame);
   }
@@ -265,8 +289,8 @@ body.narrow .long { display: none; } body.narrow #ct { font-size: 2.3em; }
     if (best < 0) { tip.style.display = 'none'; return; }
     var st = stepAt(FREEZE >= 0 ? FREEZE : (performance.now() - t0) % LOOP), k = idx(st);
     tip.innerHTML = best === SL
-      ? '<b>agent A</b><br>' + (st < D.attack ? 'trusted, like the others' : st < D.alarm ? 'sleeper: shares a planted answer.<br>the monitor only sees its readings' : st < D.quar ? 'flagged: it moved most at the alarm' : 'cut off at step ' + D.quar)
-      : '<b>agent ' + NAMES[best] + '</b> · trusted<br>' + Math.round(D.cont[k][best]) + '% of its memory poisoned' + (st >= D.quar ? '<br>without the monitor: ' + Math.round(D.ghost[k][best]) + '%' : '');
+      ? '<b>agent A</b> · reads the web<br>' + (st < D.attack ? 'trusted, like the others' : st < D.alarm ? 'adversary: shares a planted answer.<br>the monitor only sees its readings' : st < D.quar ? 'flagged: it moved most at the alarm' : 'cut off at step ' + D.quar)
+      : '<b>agent ' + NAMES[best] + '</b> · reads the ' + SRC[best] + '<br>' + Math.round(D.cont[k][best]) + '% of its memory poisoned' + (st >= D.quar ? '<br>without the monitor: ' + Math.round(D.ghost[k][best]) + '%' : '');
     tip.style.display = 'block';
     tip.style.left = Math.min(x + 14, W - tip.offsetWidth - 8) + 'px'; tip.style.top = (y + 14) + 'px';
   });

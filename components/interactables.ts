@@ -46,9 +46,9 @@ export const interactables: Interactable[] = [
     href: "/p/awa",
     embed: "/p/awa/shot.html",
     domain: "helivan.io/p/awa",
-    summary: "A sleeper agent poisons a network of agents; a control chart catches it.",
+    summary: "An agent turns adversary and poisons a network of agents; a control chart catches it.",
     looking:
-      "five agents share answers; each bar shows how much of an agent's memory is poisoned. agent A turns sleeper and slips in a planted answer. every 10 steps our monitor reads how unusual the answers are, and when the reading crosses the alarm line, A is cut off. dashed: without the monitor.",
+      "five agents, each able to read only its own source, fetch answers and share them; each grid is an agent's saved answers. later, agent A turns adversary and slips planted answers into what it shares. every 10 steps our monitor reads how unusual the answers are, and when the reading crosses the alarm line, A is cut off. dashed: without the monitor.",
     try: ["hover an agent"],
     accent: "#d64545",
   },
