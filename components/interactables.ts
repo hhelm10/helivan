@@ -72,7 +72,7 @@ export const interactables: Interactable[] = [
     title: "agent evaluation",
     tab: "agent evaluation",
     why:
-      "an agent's behavior shifts whenever its model, harness or memory changes, [often without notice](https://arxiv.org/abs/2307.09009). we re-run a few well-chosen tasks and [predict the rest](https://arxiv.org/abs/2611.06803).",
+      "an agent's behavior can shift whenever its underlying model, harness or memory changes -- [often without notice](https://arxiv.org/abs/2307.09009). we re-run a few well-chosen tasks and efficiently [predict](https://arxiv.org/abs/2611.06803) its overall capability.",
     pillar: "evaluation & detection",
     href: "/p/effv",
     embed: "/p/effv/shot.html",
