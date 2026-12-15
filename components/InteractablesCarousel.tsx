@@ -166,7 +166,7 @@ export const InteractablesCarousel = () => {
                 </div>
                 {/* the money shot */}
                 {/* capped by screen height so the whole slide fits on screen after clicking "explore" */}
-                <figure className="min-w-0 m-0 w-full md:max-w-[calc((100svh-320px)*4/3)] short:max-w-[calc((100svh-330px)*4/3)] md:justify-self-end">
+                <figure className="min-w-0 m-0 w-full md:max-w-[calc((100svh-370px)*4/3)] short:max-w-[calc((100svh-380px)*4/3)] md:justify-self-end">
                   <InteractableFrame src={it.embed} title={it.title} />
                   <figcaption className="mt-4 short:mt-3 text-sm short:text-[13px] text-brand-muted leading-relaxed short:leading-snug">
                     <Linked text={it.looking} />
