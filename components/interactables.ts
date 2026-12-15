@@ -48,7 +48,7 @@ export const interactables: Interactable[] = [
     domain: "helivan.io/p/awa",
     summary: "An agent turns adversary and poisons a network of agents; a control chart catches it.",
     looking:
-      "five agents, each with differentiated access to an environment (either web, wiki, email, code, crm), share information with the other agents. later, agent A turns adversarial and tries to spread misinformation. our monitor detects unusual agent and swarm behavior. when the behavior is sufficiently different than expected, the agent is cut off and what it shared since detection is removed from other agents' memory. dashed: without the monitor.",
+      "five agents, each with differentiated access to an environment, share information with the other agents. later, agent A tries to spread misinformation. our monitor detects unusual agent and swarm behavior. when the behavior is sufficiently different than expected, the agent is cut off and what it shared since detection is removed from other agents' memory. dashed: without the monitor.",
     try: ["hover an agent"],
     accent: "#d64545",
   },
