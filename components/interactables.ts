@@ -24,7 +24,7 @@ export const interactables: Interactable[] = [
     title: "coordinated subnetworks",
     tab: "coordinated subnetworks",
     why:
-      "agents that share an environment start to coordinate, and sometimes to collude, as in the [hugging face incident](https://cdn.openai.com/pdf/67869394-cb91-4c12-888c-5cbd85c7814c/OpenAI-Hugging-Face%20Incident-Technical-Report.pdf). we find those groups as they form.",
+      "agents that share an environment start to coordinate, and sometimes to collude, as in the [hugging face incident](https://cdn.openai.com/pdf/67869394-cb91-4c12-888c-5cbd85c7814c/OpenAI-Hugging-Face%20Incident-Technical-Report.pdf). we find those groups as they form to better protect your digital resources.",
     pillar: "monitoring",
     href: "/p/decs",
     embed: "/p/decs/shot.html",
