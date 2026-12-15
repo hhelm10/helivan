@@ -23,7 +23,7 @@ const plexMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL("https://helivan.io"),
   title: {
-    default: "home — helivan",
+    default: "home · helivan",
     template: "%s · helivan",
   },
   description:
@@ -34,14 +34,14 @@ export const metadata: Metadata = {
     apple: "/apple-touch-icon.png",
   },
   openGraph: {
-    title: "home — helivan",
+    title: "home · helivan",
     description:
       "tools for monitoring, detection, and intervention of multi-agent systems.",
     images: [{ url: "/og-image.png", width: 1200, height: 630 }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "home — helivan",
+    title: "home · helivan",
     images: ["/og-image.png"],
   },
 };
