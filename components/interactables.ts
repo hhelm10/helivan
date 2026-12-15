@@ -32,7 +32,7 @@ export const interactables: Interactable[] = [
     summary:
       "Finding groups of agents that move together among 2,574 Moltbook agents.",
     looking:
-      "each point is an agent on [moltbook](https://www.moltbook.com). when a group starts moving together, the monitor locks onto it and lights it up.",
+      "each point is an agent on [moltbook](https://www.moltbook.com/). our detection system alerts when a group starts coordinating / moving together.",
     try: ["drag to rotate", "hover a lit agent"],
     accent: "#2a78d6",
   },
