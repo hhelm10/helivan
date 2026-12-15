@@ -87,7 +87,7 @@ export const interactables: Interactable[] = [
     slug: "pbi",
     title: "fed rate prediction",
     tab: "fed rate prediction",
-    why: "we build [personas of fomc members](https://arxiv.org/abs/2607.26545) from their public statements and ask them about policy before each meeting. from their answers we call hike, hold or cut. their stance turns before [the fed’s rate decisions](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm) do, by about a year.",
+    why: "we build [personas of fomc members](https://arxiv.org/abs/2607.26545) from their public statements and ask them about policy based on macroeconomic indicators. by monitoring their stances we can predict whether the committee will hike, hold or cut at the next meeting.",
     pillar: "monitoring",
     href: "/p/pbi",
     embed: "/p/pbi/shot.html",
