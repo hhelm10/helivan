@@ -93,7 +93,7 @@ export const interactables: Interactable[] = [
     embed: "/p/pbi/shot.html",
     domain: "helivan.io/p/pbi",
     summary: "Personas of FOMC members, tracked meeting by meeting against the economy.",
-    looking: "top: each line is the dynamic stance of a digital fomc member, from dove (blue) to hawk (red). the violet line is their average. the column on the right is where each stands at a given meeting. below: the fed funds rate. the average stance leads the rate by about 9 months.",
+    looking: "top: each line is the dynamic stance of a digital fomc member, from dove (blue) to hawk (red). the violet line is their average. the column on the right is where each stands at a given meeting. below: the fed funds rate. the average stance leads the rate by about 9 meetings.",
     try: ["hover a member"],
     accent: "#4a3aa7",
   },

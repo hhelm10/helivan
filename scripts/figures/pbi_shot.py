@@ -14,7 +14,7 @@ import pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SRC = ROOT / "public/p/pbi/twins_data.js"
 OUT = ROOT / "public/p/pbi/shot.html"
-LEAD = 8
+LEAD = 9
 
 s = SRC.read_text()
 D = json.loads(s[s.index("{"): s.rstrip().rstrip(";").rindex("}") + 1])
@@ -174,7 +174,7 @@ body.narrow .long { display: none; } body.narrow #ct { font-size: 2.3em; }
     });
 
     // ---- rate panel: the target, and the stance LEAD meetings earlier on the rate axis
-    txt(L.narrow ? 'rate, and stance 8 meetings earlier' : 'fed funds rate, and the average stance from ' + LEAD + ' meetings earlier', L.x0, L.ry0 - 12 * KZ, MUTE, 10);
+    txt(L.narrow ? 'rate, and stance ' + LEAD + ' meetings earlier' : 'fed funds rate, and the average stance from ' + LEAD + ' meetings earlier', L.x0, L.ry0 - 12 * KZ, MUTE, 10);
     [0, 2, 4, 6].forEach(function (r) { var y = RY(r); cx.strokeStyle = 'rgba(129,147,181,.10)'; cx.beginPath(); cx.moveTo(L.x0, y + .5); cx.lineTo(L.x1, y + .5); cx.stroke();
       txt(r + '%', L.x0 - 6 * KZ, y + 3.5 * KZ, DIM, 9.5, 'right'); });
     // prediction: stance from LEAD meetings earlier (dashed violet)
