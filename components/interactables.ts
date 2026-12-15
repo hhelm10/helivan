@@ -48,7 +48,7 @@ export const interactables: Interactable[] = [
     domain: "helivan.io/p/awa",
     summary: "An agent turns adversary and poisons a network of agents; a control chart catches it.",
     looking:
-      "five agents, each able to read only its own source, fetch answers and share them; each grid is an agent's saved answers. later, agent A turns adversary and slips planted answers into what it shares. every 10 steps our monitor reads how unusual the answers are, and when the reading crosses the alarm line, A is cut off. dashed: without the monitor.",
+      "five agents, each able to read only its own source (web, wiki, email, code, crm), share what they find; each grid is an agent's saved answers. later, agent A turns adversary and slips in planted answers. our monitor reads how unusual the answers are; when it crosses the alarm line, A is cut off. dashed: without the monitor.",
     try: ["hover an agent"],
     accent: "#d64545",
   },
