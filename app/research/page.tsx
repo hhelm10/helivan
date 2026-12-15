@@ -244,7 +244,7 @@ export default function Research() {
             <h1 className="font-grotesk text-4xl md:text-5xl lg:text-6xl font-semibold text-midnight mb-4 leading-tight">
               inventing the science of{" "}
               <span className="text-midnight">
-                swarm control
+                swarm interpretability
               </span>
             </h1>
           </FadeIn>
