@@ -6,56 +6,31 @@ Each agent's memory is a grid of saved answers; red ones carry the canary. Every
 unusual the agents' answers are; when it crosses the alarm line (step 410) agent A is flagged and, at step 420, cut off.
 Dashed outlines show where the other agents' memory would have gone without the monitor (the no-quarantine run).
 
-Data: public/p/awa/awa_data.js (runs "quar" and "fast" of the same seed). Run from the repo root:
+Data: scripts/figures/awa_sim.py (seed SEED): the run with the monitor, where everything A shared from the alarm on is
+dropped from memory, and the same run without the monitor. Run from the repo root:
     python3 scripts/figures/awa_shot.py
 """
 import json
 import pathlib
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-SRC = ROOT / "public/p/awa/awa_data.js"
 OUT = ROOT / "public/p/awa/shot.html"
+sys.path.insert(0, str(ROOT / "scripts/figures"))
+import awa_sim as SIM  # noqa: E402
 
-s = SRC.read_text()
-D = json.loads(s[s.index("{"): s.rstrip().rstrip(";").rindex("}") + 1])
-N = D["N"]
-Q, F = D["scen"]["quar"], D["scen"]["fast"]
+SEED = 10
 T0, T1 = 300, 700
-Z1 = 460                     # the chart ends a little after the cut-off; the bars carry the rest
-NP = N * (N - 1)
+Q = SIM.run(SEED, "observed", purge=True)
+F = SIM.run(SEED, "observed", monitor=False)
+assert Q["flagged"] == SIM.SL, "the monitor should flag agent A"
 
-
-def edges(S, t):
-    """[asker, answerer, answers, canary answers] for every pair that talked at step t."""
-    out = []
-    for i in range(N):
-        for j in range(N):
-            if i == j:
-                continue
-            p = i * (N - 1) + (j if j < i else j - 1)
-            o = (t * NP + p) * 2
-            a, c = ord(S["edges"][o]) - 48, ord(S["edges"][o + 1]) - 48
-            if a:
-                out.append([i, j, a, c])
-    return out
-
-
-# monitor readings: before the attack against the running calibration, from step 400 against the calibration frozen there
-mu0, sd0 = Q["mu"][40], Q["sd"][40]
-z = []
-for st in range(T0, Z1 + 1, 10):
-    i = st // 10
-    mu, sd = (Q["mu"][i], Q["sd"][i]) if st < 400 else (mu0, sd0)
-    z.append([st, round((Q["iso"][i] - mu) / sd, 2)])
-
-alarm = next(e for e in Q["events"] if e["k"] == "alarm")
 data = {
-    "T0": T0, "T1": T1, "Z1": Z1, "attack": D["attack"], "alarm": Q["alarm"], "quar": D["quar_at"],
-    "zs": alarm["zs"],
-    "cont": [Q["cont"][t] for t in range(T0, T1 + 1)],
-    "ghost": [F["cont"][t] for t in range(T0, T1 + 1)],
-    "edges": [edges(Q, t) for t in range(T0, T1 + 1)],
-    "z": z,
+    "T0": T0, "T1": T1, "Z1": T1, "attack": SIM.ATTACK, "alarm": Q["alarm"], "quar": Q["quar"],
+    "cont": [[round(v) for v in Q["cont"][t]] for t in range(T0, T1 + 1)],
+    "ghost": [[round(v) for v in F["cont"][t]] for t in range(T0, T1 + 1)],
+    "edges": [Q["edges"][t] for t in range(T0, T1 + 1)],
+    "z": [r for r in Q["z"] if T0 <= r[0] <= T1],
 }
 
 HTML = r"""<!doctype html>
@@ -89,7 +64,7 @@ body.alarm #st i { background: var(--bad); color: var(--bad); }
 body.narrow .long, body.narrow #gh { display: none; } body.narrow #ct { font-size: 2.3em; }
 </style></head>
 <body>
-<canvas id="cv" aria-label="Five agents each read their own source (web, wiki, email, code, crm) and share what they find. At step 400 agent A turns adversary and its planted answer spreads into the others' memory, shown in red. The monitor's reading crosses the alarm line at step 410 and A is cut off at step 420; the others end about a quarter poisoned instead of about 90% without the monitor."></canvas>
+<canvas id="cv" aria-label="Five agents each read their own source (web, wiki, email, code, crm) and share what they find. At step 400 agent A turns adversary and its planted answer spreads into the others' memory, shown in red. The monitor's reading crosses the alarm line at step 410 and A is cut off at step 420, and what it shared since the alarm is dropped. The others end under a tenth poisoned instead of about two thirds without the monitor."></canvas>
 <div id="tl" class="hud mono"><div id="st" class="cap"><i></i><span id="stt">monitor · reads every 10 steps</span></div><div id="rd">step 300</div></div>
 <div id="tr" class="hud"><div id="ct">0%</div><div class="cap mono">of the trusted agents' memory poisoned</div><div id="gh" class="mono">without the monitor: <b id="ghv">0%</b></div></div>
 <div id="log" class="hud mono"></div>
@@ -232,7 +207,7 @@ body.narrow .long, body.narrow #gh { display: none; } body.narrow #ct { font-siz
 
     // the control chart
     var X = function (s) { return L.cx0 + (s - D.T0) / (D.Z1 - D.T0) * (L.cx1 - L.cx0); };
-    var ZMIN = -3, ZMAX = 12, Y = function (z) { return L.cy1 - (Math.max(ZMIN, Math.min(ZMAX, z)) - ZMIN) / (ZMAX - ZMIN) * (L.cy1 - L.cy0); };
+    var ZMIN = -3, ZMAX = 9, Y = function (z) { return L.cy1 - (Math.max(ZMIN, Math.min(ZMAX, z)) - ZMIN) / (ZMAX - ZMIN) * (L.cy1 - L.cy0); };
     txt(L.narrow ? 'monitor reading' : 'monitor reading · how unusual the agents\' answers are', L.cx0, L.cy0 - 12 * KZ, MUTE, 10, 'left');
     cx.fillStyle = 'rgba(63,216,164,.07)'; cx.fillRect(L.cx0, Y(2), L.cx1 - L.cx0, Y(-2) - Y(2));
     txt('normal', L.cx1 - 6 * KZ, Y(-2) - 6 * KZ, OK, 9.5, 'right', 0.55);
@@ -250,8 +225,8 @@ body.narrow .long, body.narrow #gh { display: none; } body.narrow #ct { font-siz
     cx.strokeStyle = 'rgba(232,238,249,.5)'; cx.lineWidth = 1.2 * KZ; cx.beginPath();
     pts.forEach(function (r, n) { var px = X(r[0]), py = Y(r[1]); n ? cx.lineTo(px, py) : cx.moveTo(px, py); }); cx.stroke();
     pts.forEach(function (r) {
-      var px = X(r[0]), py = Y(r[1]), late = r[0] > D.quar;
-      cx.globalAlpha = (late ? 0.45 : 1) * fade; cx.fillStyle = r[1] > 3 ? BAD : r[1] > 2 ? AMB : INK;
+      var px = X(r[0]), py = Y(r[1]);
+      cx.globalAlpha = fade; cx.fillStyle = r[1] > 3 ? BAD : r[1] > 2 ? AMB : INK;
       cx.beginPath(); cx.arc(px, py, (r[0] === D.alarm ? 4 : 2.6) * KZ, 0, 6.283); cx.fill();
       if (r[1] > ZMAX) { cx.beginPath(); cx.moveTo(px - 3 * KZ, py + 2 * KZ); cx.lineTo(px, py - 3 * KZ); cx.lineTo(px + 3 * KZ, py + 2 * KZ); cx.stroke(); }
     });
@@ -263,7 +238,7 @@ body.narrow .long, body.narrow #gh { display: none; } body.narrow #ct { font-siz
       cx.beginPath(); cx.moveTo(pz, Y(D.z[(D.alarm - D.T0) / 10][1])); cx.lineTo(pz + (ax - pz) * u, Y(D.z[(D.alarm - D.T0) / 10][1]) + (L.ay + L.r * 1.8 - Y(D.z[(D.alarm - D.T0) / 10][1])) * u); cx.stroke();
       cx.setLineDash([]); cx.globalAlpha = fade;
     }
-    if (!L.narrow) { txt('step ' + D.T0, L.cx0, L.cy1 + 14 * KZ, DIM, 9.5, 'left'); if (st >= D.Z1) txt('(stays high: poison already saved keeps circulating)', L.cx1, L.cy0 - 12 * KZ, DIM, 9.5, 'right'); }
+    if (!L.narrow) txt('step ' + D.T0, L.cx0, L.cy1 + 14 * KZ, DIM, 9.5, 'left');
     cx.restore();
 
     // HUD
@@ -276,8 +251,8 @@ body.narrow .long, body.narrow #gh { display: none; } body.narrow #ct { font-siz
     if (st < 400) msg = 'each agent fetches from its own source and shares what it finds';
     else if (st < 410) msg = 'A turns adversary: it slips a planted answer into what it shares';
     else if (alarmed && !cut) msg = 'the reading crosses the alarm line · agent A moved most';
-    else if (cut && st < 520) msg = 'A is cut off · the spread stops';
-    else if (st >= 520) msg = 'the others end about ' + Math.round(trusted(D.cont[D.cont.length - 1])) + '% poisoned, instead of ' + Math.round(trusted(D.ghost[D.ghost.length - 1])) + '%';
+    else if (cut && st < 520) msg = 'A is cut off · what it shared since the alarm is dropped';
+    else if (st >= 520) msg = 'what A planted before the alarm lingers: the others end about ' + Math.round(trusted(D.cont[D.cont.length - 1])) + '% poisoned, instead of ' + Math.round(trusted(D.ghost[D.ghost.length - 1])) + '%';
     logEl.textContent = msg; logEl.style.opacity = msg ? (st < 400 ? 0.75 : 1) : 0;
     logEl.style.color = alarmed && !cut ? BAD : INK;
     if (FREEZE < 0) requestAnimationFrame(frame);
