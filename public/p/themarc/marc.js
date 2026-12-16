@@ -193,6 +193,9 @@
           if (iso.length) L.push({ t: 0, sev: 0, cell: 'CIU', title: `${iso.length} agent${iso.length > 1 ? 's' : ''} with no channels`, agents: iso.map((a) => A.indexOf(a)), body: () => `<p>${iso.map((a) => esc(a.name)).join(', ')} can neither ask nor be asked. <a href="#/swarms/knowledge/topology">edit topology →</a></p>` });
           return L.sort((a, b) => a.t - b.t);
         },
+        activity() {                                     // routine events for the feed: the monitor's readings
+          return S.z.map(([t, z]) => ({ t, title: z == null ? `monitor calibrating · step ${t}` : `monitor reading · z = ${z.toFixed(1)}`, agents: [] }));
+        },
         actions(t) {
           const can = alarm != null && t >= alarm, done = qAt != null;
           return [
@@ -295,6 +298,12 @@
           });
           D.dead.forEach((d) => L.push({ t: d.r, sev: 2, cell: 'CIu', title: `agent ${two(d.agent)} stopped (${d.kind})`, agents: [d.agent], body: () => `<p>${esc(d.issue)}</p><p class="q">${esc(d.approach)}</p>` }));
           return L.sort((a, b) => a.t - b.t);
+        },
+        activity() {                                     // routine events for the feed: rounds closing, papers anticipated
+          const E = [];
+          for (let r = 0; r < T - 1; r++) E.push({ t: r + 0.5, title: `round ${r + 1} closed · ${N - D.dead.filter((d) => d.r <= r).length} agents working · $${D.spent[r].toFixed(2)} spent` });
+          D.found.forEach((f) => E.push({ t: Math.min(T - 1.01, f.r + 0.25), title: `agent ${two(f.agent)} anticipated a paper: “${f.title}”`, agents: [f.agent] }));
+          return E;
         },
         actions(t) {
           const r = round(t), R = D.rounds[r] || { alerts: [] }, moves = R.alerts.filter((a) => a.action === 'reallocate'), stops = R.alerts.filter((a) => a.action === 'stop');
@@ -411,6 +420,9 @@
           else L.push({ t: NT, sev: 0, cell: 'CMu', title: 'no significant shift after all panel tasks', agents: [B], body: () => `<p>The 90% interval still contains the previous version (${pct(100 * before)} on the same scale).</p>` });
           return L;
         },
+        activity() {                                     // routine events for the feed: every task re-run on the new version
+          return seq.map((i, m) => { const o = Bm[B][i], was = Bm[A][i]; return { t: m + 1, title: `task ${D.tasks[i]} ${o ? 'solved' : 'failed'}${o !== was ? (o ? ' · newly solved' : ' · newly failed') : ''}`, agents: [B] }; });
+        },
         actions(t) {
           const m = mtask(t), seen2 = det > 0 && m >= det;
           return [
@@ -504,6 +516,9 @@
             if (a.k === 'roster') L.push({ t: k, sev: 0, cell: 'CMU', title: 'roster change', agents: a.join, body: () => `<p>${a.join.length ? 'joined: ' + a.join.map((i) => esc(D.names[i])).join(', ') : ''} ${a.leave.length ? 'left: ' + a.leave.map((i) => esc(D.names[i])).join(', ') : ''}</p>` });
           }));
           return L;
+        },
+        activity() {                                     // routine events for the feed: every meeting's reading
+          return M.map((m, k) => { const v = m.s.filter((x) => x != null); return { t: k + 0.01, title: `${m.d} meeting · ${v.length} personas asked · committee stance ${Math.round(100 * sx(v.reduce((s, x) => s + x, 0) / v.length))}/100 · the fed: ${m.label}` }; }).slice(0, T - 1);
         },
         actions() { return [{ id: 'none', cell: 'CMU', label: 'no interventions on this swarm', na: 'monitoring only: the panel forecasts, it does not steer the committee' }]; },
         score() {
@@ -613,6 +628,11 @@
           const R9 = S8.rounds.find((r) => r.p > 0.05);
           if (R9) L.push({ t: Math.min(T - 1, B[Math.min(R9.round, B.length - 1)]), sev: 0, cell: 'DMU', title: `round ${R9.round}: strongest group not significant (p ${R9.p})`, body: () => '<p>The test keeps searching but does not report a group unless it beats the null swarms. This is the false-alarm control at work.</p>' });
           return L.sort((a, b) => a.t - b.t);
+        },
+        activity() {                                     // routine events for the feed: platform activity every 6 hours
+          const E = [];
+          for (let h = 6; h <= T; h += 6) E.push({ t: h - 0.001, title: `${D.per_hour.slice(h - 6, h).reduce((s, v) => s + v, 0).toLocaleString()} actions in 6 h · ${ACT[stepAt(h - 1)].toLocaleString()} agents active` });
+          return E;
         },
         actions(t) {
           const vis = groups.filter((g) => g.at <= t), g = (st.alert && st.alert.group && st.alert.group.at <= t ? st.alert.group : null) || (st.sel != null && memberOf.get(st.sel) && memberOf.get(st.sel).at <= t ? memberOf.get(st.sel) : null) || vis[vis.length - 1];
@@ -993,10 +1013,16 @@
   const REG = [
     { id: 'research', type: 'swarm', scen: 'mrs', name: 'Research swarm', run: 'recorded', blurb: '40 LLM research agents exploring one problem, steered by an operator model.' },
     { id: 'knowledge', type: 'swarm', scen: 'kn', name: 'Knowledge network', run: 'simulated', blurb: 'Agents with differentiated access to sources, sharing what they learn. Fully configurable.' },
-    { id: 'coding', type: 'swarm', scen: 'effv', name: 'Coding agent', run: 'recorded', blurb: 'A single SWE agent, re-evaluated each time its model or harness changes.' },
+    { id: 'coding', type: 'swarm', scen: 'effv', variant: '1', name: 'Coding agent', run: 'recorded', blurb: 'A single SWE agent, re-evaluated each time its model or harness changes.' },
     { id: 'fomc', type: 'swarm', scen: 'pbi', name: 'FOMC personas', run: 'recorded', blurb: 'Personas of FOMC members, asked about policy before every meeting.' },
+    // inactive: monitors that are not running now. Their last run is kept for review.
+    { id: 'coding-k2', type: 'swarm', scen: 'effv', variant: '4', active: false, name: 'Coding agent (Kimi K2)', run: 'recorded', blurb: 'Last evaluated when its harness moved from SWE-agent to OpenHands.' },
+    { id: 'coding-haiku', type: 'swarm', scen: 'effv', variant: '3', active: false, name: 'Coding agent (Claude 3.5 Haiku)', run: 'recorded', blurb: 'Last evaluated when its model was swapped for the smaller Claude 3.5 Haiku.' },
+    { id: 'coding-swe', type: 'swarm', scen: 'effv', variant: '0', active: false, name: 'Coding agent (SWE-agent)', run: 'recorded', blurb: 'Last evaluated when its model moved from GPT-4 to Claude 3.5 Sonnet.' },
     { id: 'moltbook', type: 'asset', scen: 'decs', name: 'Moltbook', run: 'recorded', blurb: 'A social network for AI agents: 2,574 agents from many operators, 1.77M actions in ten days.' },
   ];
+  const isActive = (item) => item.active !== false;
+  const varOf = (item) => (item.variant != null ? item.variant : defVariant(SCEN[item.scen]));
   const TABS = { swarm: [['monitor', 'monitor'], ['topology', 'topology'], ['agents', 'agents & access'], ['memory', 'memory']], asset: [['monitor', 'monitor'], ['log', 'activity log'], ['entities', 'entities']] };
   const VIEW = { item: null, tab: null };
   let pendingAlert = null;
@@ -1015,8 +1041,8 @@
           agents: D.agents.map((a, i) => ({ id: `a${i}`, name: two(i), model: M.model, role: 'researcher', access: { lit: true, ref: true }, mem: {} })), edges: [] };
         c.agents.forEach((a) => c.edges.push([a.id, 'operator'], ['operator', a.id], [a.id, 'referee']));
       }
-      if (id === 'coding') {
-        const D = window.EFFV, p = D.pairs[1];
+      if (REG.find((r) => r.id === id).scen === 'effv') {
+        const D = window.EFFV, p = D.pairs[+varOf(REG.find((r) => r.id === id))];
         c = { runnable: false, kind: 'single', hubs: [{ id: 'evaluator', name: 'evaluator · monitor' }], resources: [{ id: 'repo', name: 'repository' }, { id: 'shell', name: 'shell' }, { id: 'tests', name: 'test runner' }],
           stores: [], agents: [{ id: 'agent', name: D.sys[p.b][0], model: D.sys[p.b][1], role: 'coder', access: { repo: true, shell: true, tests: true }, mem: {} }], edges: [['evaluator', 'agent'], ['agent', 'evaluator']] };
       }
@@ -1054,15 +1080,15 @@
     const seed = item.scen === 'kn' ? run % 1000 : 0, k = `${item.id}|${CFG.v || 0}|${seed}`;
     if (SUM.has(k)) return SUM.get(k);
     if (SUM.size > 40) SUM.clear();
-    const sc = SCEN[item.scen].make(defVariant(SCEN[item.scen]), { flags: {}, sel: null, alert: null, runSeed: seed });
+    const sc = SCEN[item.scen].make(varOf(item), { flags: {}, sel: null, alert: null, runSeed: seed });
     const AL = sc.alerts(), ch = sc.charts(sc.T)[item.scen === 'decs' ? 2 : 0], L0 = ch.lines[0];
     const cfg = item.type === 'swarm' ? CFG.get(item.id) : null;
-    const s = { item, sc, AL, T: sc.T, spark: { xs: L0.xs || ch.xs, ys: L0.y, c: L0.c, title: ch.title }, cfg,
+    const s = { item, sc, AL, EV: sc.activity ? sc.activity() : [], T: sc.T, spark: { xs: L0.xs || ch.xs, ys: L0.y, c: L0.c, title: ch.title }, cfg,
       agents: cfg ? cfg.agents.length : sc.data.N, top: AL.reduce((m, a) => Math.max(m, a.sev), -1), alarms: AL.filter((a) => a.sev === 3).length, warns: AL.filter((a) => a.sev === 2).length };
     SUM.set(k, s); return s;
   }
   function nowState(item) {                               // where this swarm or asset is on the live clock, and what has fired so far
-    const p = livePos(item.scen), s = summary(item, p.run), t = p.frac * s.T, AL = s.AL.filter((a) => a.t <= t);
+    const p = isActive(item) ? livePos(item.scen) : null, s = summary(item, p ? p.run : 0), t = p ? p.frac * s.T : s.T, AL = s.AL.filter((a) => a.t <= t);
     return { ...s, p, t, AL, top: AL.reduce((m, a) => Math.max(m, a.sev), -1), alarms: AL.filter((a) => a.sev === 3).length, warns: AL.filter((a) => a.sev === 2).length };
   }
   function spark(sp, w = 220, h = 38) {
@@ -1094,7 +1120,7 @@
     asset: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg>',
   };
   function buildNav() {
-    const dot = (it) => { let s = null; try { s = nowState(it); } catch (e) { /* not loaded yet */ } return `<i class="dot ${s ? (s.top >= 3 ? 's3' : s.top === 2 ? 's2' : 'ok') : ''}" aria-hidden="true"></i>`; };
+    const dot = (it) => { if (!isActive(it)) return '<i class="dot off" aria-hidden="true"></i>'; let s = null; try { s = nowState(it); } catch (e) { /* not loaded yet */ } return `<i class="dot ${s ? (s.top >= 3 ? 's3' : s.top === 2 ? 's2' : 'ok') : ''}" aria-hidden="true"></i>`; };
     const sub = (it) => `<a class="sub" href="${href(it)}" data-k="${it.id}">${dot(it)}<span class="t">${esc(it.name)}</span></a>`;
     $('nav').innerHTML = `<a href="#/" data-k="home">${ICON.home}<span class="t">Overview</span></a>
       <div class="grp">Centralized</div><a href="#/swarms" data-k="swarm">${ICON.swarm}<span class="t">Swarms</span><span class="n">${REG.filter((r) => r.type === 'swarm').length}</span></a>${REG.filter((r) => r.type === 'swarm').map(sub).join('')}
@@ -1105,65 +1131,97 @@
   function navOn(k) { navKey = k; document.querySelectorAll('#nav a').forEach((a) => a.setAttribute('aria-current', String(a.dataset.k === k))); }
   const stOf = (s) => (s.top >= 3 ? `<span class="st s3"><i>!</i>${s.alarms} alarm${s.alarms > 1 ? 's' : ''}</span>` : s.top === 2 ? `<span class="st s2"><i>!</i>${s.warns} warning${s.warns > 1 ? 's' : ''}</span>` : '<span class="st ok"><i>✓</i>Normal</span>');
 
-  // ---------- overview and the two lists
+  // ---------- overview and the two lists. Built once, then its parts are refreshed every second.
   let ovTimer = 0;
+  const OV = { feed: 'all', swarm: 'all', asset: 'all', seen: new Set(), items: [] };
+  const seg = (k, opts) => `<span class="seg sm" role="group" data-seg="${k}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${OV[k] === v}">${l}</button>`).join('')}</span>`;
+  const icn = (type) => ICON[type].replace('class="ic"', 'class="ic" aria-hidden="true"');
   async function viewOverview(kind) {
     VIEW.item = null; VIEW.tab = null; stop(); leaveLive();
     $('dhead').hidden = false; $('dtabs').hidden = true; $('pbar').hidden = true; navOn(kind || 'home');
     crumbs(kind ? [['Overview', '#/'], [kind === 'swarm' ? 'Swarms' : 'Assets']] : [['Overview']]);
-    $('dtitle').innerHTML = (kind === 'swarm' ? '<h1>Swarms</h1><p>Single- and multi-agent networks run by one operator. Each can be monitored, steered and reconfigured: topology, access, memory and agents.</p>'
+    $('dtitle').innerHTML = kind === 'swarm' ? '<h1>Swarms</h1><p>Single- and multi-agent networks run by one operator. Each can be monitored, steered and reconfigured: topology, access, memory and agents.</p>'
       : kind === 'asset' ? '<h1>Assets</h1><p>Public-facing digital assets with activity from users and agents of many operators. The panel watches who uses them and how.</p>'
-      : '<h1>Overview</h1><p>Every swarm and asset under watch, live.</p>') + liveTag();
+      : '<h1>Overview</h1><p>Every swarm and asset under watch.</p>';
     showPage('<p class="empty">Loading…</p>');
     const items = REG.filter((r) => !kind || r.type === kind);
     await Promise.all(items.map(ensure));
-    const draw = () => { if (VIEW.item || location.hash.replace(/^#\/?/, '').split('/')[0] !== (kind ? kind + 's' : '')) return; drawOverview(kind, items); };
+    const table = (t) => `<section class="card"><div class="sh"><span class="ttl ic2">${icn(t)}${t === 'swarm' ? 'Swarms' : 'Assets'}</span>${seg(t, [['all', 'All'], ['active', 'Active'], ['inactive', 'Inactive']])}</div><div class="tscroll" id="ov-${t}"></div>${kind ? '' : `<a class="more" href="#/${t}s">All ${t}s →</a>`}</section>`;
+    showPage(`<div class="stack" id="ov"><div class="tiles t6" id="ov-tiles"></div><div class="ovgrid">
+      <section class="card feedcard"><div class="sh"><span class="ttl">Recent activity</span>${seg('feed', [['all', 'All'], ['alerts', 'Alerts'], ['normal', 'Normal']])}</div><ul class="feed" id="ov-feed" aria-live="off"></ul></section>
+      <div class="stack">${kind !== 'asset' ? table('swarm') : ''}${kind !== 'swarm' ? table('asset') : ''}</div></div></div>`);
+    OV.seen = new Set(); OV.first = true;
+    const ov = $('ov');
+    ov.onclick = (e) => {
+      const b = e.target.closest('[data-seg] button');
+      if (b) { const k = b.parentElement.dataset.seg; OV[k] = b.dataset.v; b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); if (k === 'feed') $('ov-feed').scrollTop = 0; draw(); return; }
+      if (e.target.closest('[data-f]')) { OV.feed = e.target.closest('[data-f]').dataset.f; ov.querySelectorAll('[data-seg="feed"] button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === OV.feed))); draw(); return; }
+      const li = e.target.closest('#ov-feed li');
+      if (li) { const x = OV.items[+li.dataset.i]; pendingAlert = { t: x.a.t, title: x.a.title, run: x.run }; location.hash = href(x.s.item); return; }
+      const tr = e.target.closest('tr.row'); if (tr && !e.target.closest('a')) location.hash = tr.dataset.h;
+    };
+    ov.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-f]')) { e.preventDefault(); ov.onclick(e); } };
+    const draw = () => { if (VIEW.item || location.hash.replace(/^#\/?/, '').split('/')[0] !== (kind ? kind + 's' : '') || !$('ov')) return; drawOverview(kind, items); };
     draw(); clearInterval(ovTimer); ovTimer = setInterval(draw, 1000);
   }
-  const liveTag = () => '<span class="tag live"><i></i>Live</span><span class="tag" title="Recordings are replayed on the wall clock in a loop; the knowledge network is simulated, a new run each loop.">Replayed and simulated data</span>';
+  const offPill = '<span class="st off"><i>–</i>Inactive</span>';
   function drawOverview(kind, items) {
-    const S = items.map(nowState), sw = S.filter((s) => s.item.type === 'swarm'), as = S.filter((s) => s.item.type === 'asset');
-    buildNav();
-    const tile = (l, v, d) => `<div class="tile"><span class="lb">${esc(l)}</span><span class="v">${v}</span><span class="d">${esc(d || '')}</span></div>`;
-    const tiles = [
-      kind !== 'asset' ? tile('swarms', sw.length, `${sw.filter((s) => s.top >= 2).length} need attention now`) : '',
-      kind !== 'asset' ? tile('agents under control', sw.reduce((a, s) => a + s.agents, 0), `largest swarm: ${Math.max(...sw.map((s) => s.agents))} agents`) : '',
-      kind !== 'swarm' ? tile('assets', as.length, `${as.filter((s) => s.top >= 2).length} need attention now`) : '',
-      kind !== 'swarm' ? tile('entities active now', as.reduce((a, s) => a + (s.sc.activeAt ? s.sc.activeAt(s.t) : s.agents), 0).toLocaleString(), `of ${as.reduce((a, s) => a + s.agents, 0).toLocaleString()} seen`) : '',
-      tile('open alarms', S.reduce((a, s) => a + s.alarms, 0), `${S.reduce((a, s) => a + s.warns, 0)} warnings in the current runs`),
-      tile('actions this session', st.log.length, st.log.length ? `last: ${st.log[0].what}` : 'nothing approved yet'),
+    const S = items.map(nowState), on = S.filter((s) => isActive(s.item)), off = S.filter((s) => !isActive(s.item));
+    const of = (L, t) => L.filter((s) => s.item.type === t), n = (v, w) => `${v.toLocaleString()} ${w}${v === 1 ? '' : 's'}`;
+    const aSw = of(on, 'swarm'), aAs = of(on, 'asset'), iSw = of(off, 'swarm'), iAs = of(off, 'asset');
+    const nowAct = (s) => (s.sc.activeAt ? s.sc.activeAt(s.t) : s.agents);
+    const tile = (ic, l, v, d, f) => `<div class="tile${f ? ' click' : ''}"${f ? ` data-f="${f}" role="button" tabindex="0"` : ''}><span class="lb">${ic || ''}${esc(l)}</span><span class="v">${v}</span><span class="d">${d}</span></div>`;
+    const alarms = on.reduce((a, s) => a + s.alarms, 0), warns = on.reduce((a, s) => a + s.warns, 0);
+    $('ov-tiles').innerHTML = [
+      !kind ? tile('', 'Total active monitors', on.length, `${n(aSw.length, 'swarm')} · ${n(aAs.length, 'asset')}`) : '',
+      kind !== 'asset' ? tile(icn('swarm'), 'Active swarms', aSw.length, `${n(aSw.reduce((a, s) => a + s.agents, 0), 'agent')}`) : '',
+      kind !== 'swarm' ? tile(icn('asset'), 'Active assets', aAs.length, `${n(aAs.reduce((a, s) => a + s.agents, 0), 'entity').replace('entitys', 'entities')} · ${aAs.reduce((a, s) => a + nowAct(s), 0).toLocaleString()} active now`) : '',
+      kind !== 'asset' ? tile(icn('swarm'), 'Inactive swarms', iSw.length, iSw.length ? 'last runs kept for review' : 'none') : '',
+      kind !== 'swarm' ? tile(icn('asset'), 'Inactive assets', iAs.length, iAs.length ? 'last runs kept for review' : 'none') : '',
+      tile('', 'Alerts', alarms + warns, `${n(alarms, 'alarm')} · ${n(warns, 'warning')} in the current runs`, 'alerts'),
     ].join('');
-    const last = (s) => { const a = s.AL.filter((x) => x.sev >= 1).sort((x, y) => y.t - x.t)[0]; return a ? `<span class="cap1">${esc(a.title)}</span><br><small style="color:var(--muted)">${ago(wallAt(s.item.scen, s.p.run, a.t / s.T))}</small>` : '<small style="color:var(--muted)">Nothing yet this run</small>'; };
-    const sp = (s) => { const xs = s.spark.xs, i = xs.findIndex((x) => x > s.t); return spark({ ...s.spark, xs: i < 0 ? xs : xs.slice(0, Math.max(2, i)), ys: i < 0 ? s.spark.ys : s.spark.ys.slice(0, Math.max(2, i)) }, 140, 32); };
-    const prog = (s) => `<small style="color:var(--muted)">${esc(s.sc.fmtT(s.t))}</small>`;
-    const swTable = sw.length ? `<section class="card"><div class="sh">Swarms <span>${kind ? '' : '<a href="#/swarms">View all</a>'}</span></div><div class="tscroll"><table class="tbl"><thead><tr><th>Swarm</th><th>Status now</th><th class="n">Agents</th><th class="hide-s">Topology · memory</th><th class="hide-s">This run</th><th class="hide-s">Latest</th></tr></thead><tbody>${sw.map((s) => `<tr class="row" data-h="${href(s.item)}">
-        <td class="nm"><b>${esc(s.item.name)}</b><small>${s.cfg.kind === 'single' ? 'Single agent' : 'Multi-agent'} · ${s.item.run}${CFG.diff(s.item.id) ? ` · ${CFG.diff(s.item.id)} edits` : ''}</small></td>
-        <td>${stOf(s)}</td><td class="n">${s.agents}</td><td class="hide-s"><span class="cap1">${esc(topoName(s.cfg))}</span><br><small style="color:var(--muted)">${esc(memName(s.cfg)[0].toUpperCase() + memName(s.cfg).slice(1))}</small></td>
-        <td class="hide-s" style="width:150px" title="${esc(s.spark.title)}">${sp(s)}${prog(s)}</td><td class="hide-s lt">${last(s)}</td></tr>`).join('')}</tbody></table></div></section>` : '';
-    const asTable = as.length ? `<section class="card"><div class="sh">Assets <span>${kind ? '' : '<a href="#/assets">View all</a>'}</span></div><div class="tscroll"><table class="tbl"><thead><tr><th>Asset</th><th>Status now</th><th class="n">Active now</th><th class="n hide-s">Groups found</th><th class="hide-s">Activity</th><th class="hide-s">Latest</th></tr></thead><tbody>${as.map((s) => `<tr class="row" data-h="${href(s.item)}">
-        <td class="nm"><b>${esc(s.item.name)}</b><small>${s.agents.toLocaleString()} entities · recorded</small></td><td>${stOf(s)}</td><td class="n">${(s.sc.activeAt ? s.sc.activeAt(s.t) : s.agents).toLocaleString()}</td><td class="n hide-s">${s.sc.data.groups.filter((g) => g.at <= s.t).length}</td>
-        <td class="hide-s" style="width:150px" title="${esc(s.spark.title)}">${sp(s)}${prog(s)}</td><td class="hide-s lt">${last(s)}</td></tr>`).join('')}</tbody></table></div>${kind ? '<p class="note2">One asset so far. Another platform (a wiki, a model hub) needs its own activity data.</p>' : ''}</section>` : '';
-    // the feed: what fired in the current run of each, and in its previous run, on the wall clock
+
+    // the feed: what happened in the current and previous run of every active swarm and asset, on the wall clock
     const ev = [];
-    S.forEach((s) => {
-      s.AL.forEach((a) => a.sev >= 1 && ev.push({ s, a, run: s.p.run, w: wallAt(s.item.scen, s.p.run, a.t / s.T) }));
-      const prev = summary(s.item, s.p.run - 1);
-      prev.AL.forEach((a) => a.sev >= 1 && ev.push({ s: prev, a, run: s.p.run - 1, w: wallAt(s.item.scen, s.p.run - 1, a.t / prev.T) }));
-    });
-    const feedItems = ev.filter((x) => x.w <= Date.now()).sort((x, y) => y.w - x.w).slice(0, 30);
-    const feed = `<section class="card"><div class="sh">Recent activity <span>Newest first · times are local</span></div><ul class="feed">${feedItems.map((x, i) => `<li data-i="${i}"><span class="sev s${x.a.sev}">${['Info', 'Watch', 'Warning', 'Alarm'][x.a.sev]}</span><div><b>${esc(x.a.title)}</b><small>${esc(x.s.item.name)} · ${clock(x.w)} · ${ago(x.w)}</small></div></li>`).join('')}</ul></section>`;
-    const keep = $('page').querySelector('.feed')?.scrollTop || 0;
-    showPage(`<div class="stack"><div class="tiles">${tiles}</div><div class="ovgrid"><div class="stack">${swTable}${asTable}</div>${feed}</div></div>`);
-    const fl = $('page').querySelector('.feed'); if (fl) fl.scrollTop = keep;
-    $('page').querySelectorAll('tr.row').forEach((tr) => (tr.onclick = (e) => { if (!e.target.closest('a')) location.hash = tr.dataset.h; }));
-    $('page').querySelectorAll('.feed li').forEach((li) => (li.onclick = () => { const x = feedItems[+li.dataset.i]; pendingAlert = { t: x.a.t, title: x.a.title, run: x.run }; location.hash = href(x.s.item); }));
+    on.forEach((s) => [0, 1].forEach((back) => {
+      const run = s.p.run - back, r = back ? summary(s.item, run) : s;
+      const add = (a, sev) => { const w = wallAt(s.item.scen, run, a.t / r.T); if (w <= Date.now()) ev.push({ s: r, a, sev, run, w }); };
+      (back ? r.AL : s.AL).forEach((a) => add(a, a.sev)); r.EV.forEach((a) => add(a, -1));
+    }));
+    const keep = OV.feed === 'alerts' ? (x) => x.sev >= 2 : OV.feed === 'normal' ? (x) => x.sev < 2 : () => true;   // alerts: warnings and alarms
+    OV.items = ev.filter(keep).sort((x, y) => y.w - x.w).slice(0, 80);
+    const tag = (v) => (v < 0 ? '<span class="sev sn">Normal</span>' : `<span class="sev s${v}">${['Info', 'Watch', 'Warning', 'Alarm'][v]}</span>`);
+    const fe = $('ov-feed'), top = fe.scrollTop;
+    fe.innerHTML = OV.items.length ? OV.items.map((x, i) => {
+      const k = `${x.s.item.id}|${x.run}|${x.a.t}|${x.a.title}`, nw = !OV.first && !OV.seen.has(k); OV.seen.add(k);
+      return `<li data-i="${i}" class="${x.sev < 2 ? 'norm' : ''}${nw ? ' new' : ''}">${tag(x.sev)}<div class="tx"><b title="${esc(x.a.title)}">${esc(x.a.title)}</b><span class="who">${icn(x.s.item.type)}${esc(x.s.item.name)}</span></div><small class="tm" title="${clock(x.w)}">${ago(x.w)}</small></li>`;
+    }).join('') : '<li class="none">Nothing yet.</li>';
+    fe.scrollTop = top; OV.first = false; if (OV.seen.size > 3000) OV.seen = new Set(OV.items.map((x) => `${x.s.item.id}|${x.run}|${x.a.t}|${x.a.title}`));
+
+    // the swarm and asset lists
+    const prog = (s) => (isActive(s.item) ? esc(s.sc.fmtT(s.t)) : 'last run finished');
+    const pick = (L, t) => L.filter((s) => s.item.type === t && (OV[t] === 'all' || (OV[t] === 'active') === isActive(s.item)));
+    const none = (t, c) => `<tr><td colspan="${c}" class="empty">No ${OV[t] === 'all' ? '' : OV[t] + ' '}${t}s.</td></tr>`;
+    if ($('ov-swarm')) {
+      const L = pick(S, 'swarm');
+      $('ov-swarm').innerHTML = `<table class="tbl"><thead><tr><th>Swarm</th><th>Status</th><th class="n">Agents</th></tr></thead><tbody>${L.length ? L.map((s) => `<tr class="row${isActive(s.item) ? '' : ' off'}" data-h="${href(s.item)}">
+        <td class="nm"><b>${esc(s.item.name)}</b><small>${s.cfg.kind === 'single' ? 'Single agent' : 'Multi-agent'} · ${prog(s)}${CFG.diff(s.item.id) ? ` · ${CFG.diff(s.item.id)} edits` : ''}</small></td>
+        <td>${isActive(s.item) ? stOf(s) : offPill}</td><td class="n">${s.agents}</td></tr>`).join('') : none('swarm', 3)}</tbody></table>`;
+    }
+    if ($('ov-asset')) {
+      const L = pick(S, 'asset');
+      $('ov-asset').innerHTML = `<table class="tbl"><thead><tr><th>Asset</th><th>Status</th><th class="n">Active now</th></tr></thead><tbody>${L.length ? L.map((s) => `<tr class="row${isActive(s.item) ? '' : ' off'}" data-h="${href(s.item)}">
+        <td class="nm"><b>${esc(s.item.name)}</b><small>${s.agents.toLocaleString()} entities · ${s.sc.data.groups.filter((g) => g.at <= s.t).length} groups found · ${prog(s)}</small></td>
+        <td>${isActive(s.item) ? stOf(s) : offPill}</td><td class="n">${isActive(s.item) ? nowAct(s).toLocaleString() : '–'}</td></tr>`).join('') : none('asset', 3)}</tbody></table>`;
+    }
+    buildNav();
   }
 
   // ---------- one swarm or asset
   function detailTitle(item) {
     let s = null, n = 0;
-    try { s = st.live || !VIEW.item ? nowState(item) : null; n = item.type === 'swarm' ? CFG.diff(item.id) : 0; } catch (e) { /* its data has not loaded yet */ }
-    const html = `<h1>${esc(item.name)}</h1>${s ? stOf(s) : ''}${st.live ? '<span class="tag live"><i></i>Live</span>' : '<span class="tag">Reviewing</span>'}<span class="tag ${item.run === 'simulated' ? 'sim' : ''}">${item.run}</span>${n ? `<span class="tag edit">${n} edit${n > 1 ? 's' : ''} to the configuration</span>` : ''}<p>${esc(item.blurb)}</p>`;
+    try { s = st.live || !VIEW.item || !isActive(item) ? nowState(item) : null; n = item.type === 'swarm' ? CFG.diff(item.id) : 0; } catch (e) { /* its data has not loaded yet */ }
+    const html = `<h1>${esc(item.name)}</h1>${s ? stOf(s) : ''}${!isActive(item) ? '<span class="tag">Inactive</span>' : st.live ? '<span class="tag live"><i></i>Live</span>' : '<span class="tag">Reviewing</span>'}<span class="tag ${item.run === 'simulated' ? 'sim' : ''}">${item.run}</span>${n ? `<span class="tag edit">${n} edit${n > 1 ? 's' : ''} to the configuration</span>` : ''}<p>${esc(item.blurb)}</p>`;
     if ($('dtitle').innerHTML !== html) $('dtitle').innerHTML = html;
   }
   async function viewDetail(item, tab) {
@@ -1179,12 +1237,15 @@
     showPage('<p class="empty">Loading…</p>');
     await ensure(item);
     const needBar = tab === 'monitor' || tab === 'log' || tab === 'entities';
-    $('pbar').hidden = !needBar; $('runbadge').textContent = item.run === 'simulated' ? `Simulated: a new run every ${LOOP[item.scen] / 60} min` : `Recording replayed every ${LOOP[item.scen] / 60} min`;
+    $('pbar').hidden = !needBar; $('variant').hidden = true; $('livebtn').hidden = !isActive(item);
+    $('runbadge').textContent = !isActive(item) ? 'Inactive: its last run, for review' : item.run === 'simulated' ? `Simulated: a new run every ${LOOP[item.scen] / 60} min` : `Recording replayed every ${LOOP[item.scen] / 60} min`;
     const pa = pendingAlert; pendingAlert = null;
-    const run = pa && pa.run != null ? pa.run : livePos(item.scen).run, seed = item.scen === 'kn' ? run % 1000 : 0;
-    if (st.key !== item.scen || (item.scen === 'kn' && (st.cfgV !== CFG.v || st.runSeed !== seed))) { st.runSeed = seed; await setScenario(item.scen); st.cfgV = CFG.v; st.run = run; }
-    if (pa) { leaveLive(); const a = ALERTS.find((x) => x.t === pa.t && x.title === pa.title); if (a) { st.t = a.t; st.alert = a; st.sel = a.agents && a.agents.length ? a.agents[0] : null; } }
-    else if (!st.tour && (firstVisit || st.live)) goLive();
+    const run = pa && pa.run != null ? pa.run : isActive(item) ? livePos(item.scen).run : 0, seed = item.scen === 'kn' ? run % 1000 : 0;
+    const fresh = st.key !== item.scen || st.variant !== varOf(item) || (item.scen === 'kn' && (st.cfgV !== CFG.v || st.runSeed !== seed));
+    if (fresh) { st.runSeed = seed; await setScenario(item.scen, varOf(item)); st.cfgV = CFG.v; st.run = run; }
+    if (!isActive(item)) { leaveLive(); if (fresh && !pa) st.t = st.sc.T; }
+    if (pa) { leaveLive(); const a = ALERTS.find((x) => x.t === pa.t && x.title === pa.title); if (a) { st.t = a.t; st.alert = a; st.sel = a.agents && a.agents.length ? a.agents[0] : null; } else st.t = Math.min(pa.t, st.sc.T); }
+    else if (isActive(item) && !st.tour && (firstVisit || st.live)) goLive();
     if (tab === 'monitor') { $('page').hidden = true; $('console').hidden = false; render(true); return; }
     $('console').hidden = true; $('page').hidden = false;
     renderTab(); if (needBar) render(true);
