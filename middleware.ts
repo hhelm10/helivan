@@ -6,6 +6,7 @@ import { COOKIE, verify } from "./app/api/themarc/auth";
 export const config = { matcher: ["/p/themarc", "/p/themarc/:path*"] };
 
 export async function middleware(req: NextRequest) {
+  if (req.nextUrl.pathname.startsWith("/p/themarc/brand/")) return NextResponse.next();   // logo and favicons, for the sign-in pages
   if (await verify(req.cookies.get(COOKIE)?.value)) {
     const res = NextResponse.next();
     res.headers.set("cache-control", "private, no-store");

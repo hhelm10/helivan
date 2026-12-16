@@ -97,109 +97,120 @@
   // =====================================================================================================
   const SCEN = {};
 
-  // ---------- knowledge network (AgentWatch): five agents share answers; one turns sleeper
-  SCEN.awa = {
-    title: 'knowledge network', src: ['/p/awa/awa_data.js'], cells: ['CMu', 'CMU', 'CIu'],
-    variants: [['fast', 'fast attack'], ['slow', 'slow attack'], ['clean', 'no attack']],
-    note: 'Five agents answer each other\'s questions from their own memories; from step 400 agent A turns sleeper and answers with a planted canary. Recorded run of the AgentWatch no-LLM proxy (/p/awa).',
+  // ---------- knowledge network: a simulated swarm whose configuration (topology, access, memory, agents) is editable
+  SCEN.kn = {
+    title: 'knowledge network', src: ['/p/themarc/kn_sim.js'], cells: ['CMu', 'CMU', 'CIu', 'CIU'],
+    note: 'A simulated knowledge-sharing swarm (no-LLM proxy agents, as in the AgentWatch paper). Unlike the recordings, it re-runs whenever its configuration changes: topology, source access, shared memory, agents, adversary.',
     make(variant, st) {
-      const D = window.AWA, N = D.N, T = D.steps, SNAP = D.snap, SL = D.sleeper, K = D.k, NP = N * (N - 1);
-      const NM = 'ABCDE'.split(''), TR = [...Array(N).keys()].filter((i) => i !== SL);
-      const branch = () => (variant === 'fast' ? (st.flags.quar ? 'quar' : 'fast') : variant);
-      const S = () => D.scen[branch()];
-      const tmOf = (key) => { const s = D.scen[key]; return s.cont.map((r) => TR.reduce((a, i) => a + r[i], 0) / TR.length); };
-      const TM = {}; Object.keys(D.scen).forEach((k) => (TM[k] = tmOf(k)));
-      const si = (t) => clamp(Math.floor(t / D.interval), 0, SNAP.length - 1);
-      const edge = (s, t, i, j) => { const p = i * (N - 1) + (j < i ? j : j - 1), o = (t * NP + p) * 2; return [s.edges.charCodeAt(o) - 48, s.edges.charCodeAt(o + 1) - 48]; };
-      const Sw = D.stats;
-      const pos = (W, H) => NM.map((_, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / N, r = Math.min(W, H) * 0.33; return [W / 2 + r * Math.cos(a), H / 2 + 12 + r * Math.sin(a)]; });
-      const quarAt = () => (branch() === 'quar' ? D.quar_at : null);
-      const alarmsOf = (s) => s.events.filter((e) => e.k === 'alarm');
+      const K = window.KNSIM, cfg = CFG.get('knowledge'), A = cfg.agents, N = A.length;
+      const key = JSON.stringify(cfg), memo = (SCEN.kn.memo ||= new Map());
+      const sim = (cutAt) => { const k = key + '|' + cutAt; if (!memo.has(k)) { if (memo.size > 12) memo.clear(); memo.set(k, K.run(cfg, { cutAt })); } return memo.get(k); };
+      const F = sim(null), alarm = F.alarm, qAt = st.flags.quarAt != null && alarm != null ? st.flags.quarAt : null;
+      const Q = qAt != null ? sim(qAt) : null, S = Q || F;
+      const alt = Q ? F : alarm != null ? sim(alarm + K.INTERVAL) : null;   // the other branch, dashed
+      const T = cfg.params.steps, SL = F.SL, TR = [...Array(N).keys()].filter((i) => i !== SL);
+      const tm = (R) => R.cont.map((r) => (TR.length ? TR.reduce((s, i) => s + r[i], 0) / TR.length : 0));
+      const TM = tm(S), TA = alt ? tm(alt) : null;
+      const shared = cfg.stores.filter((s) => s.shared && A.some((a) => a.mem[s.id]));
+      const pos = (W, H) => A.map((_, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / Math.max(1, N), r = Math.min(W, H) * (N > 8 ? 0.36 : 0.3); return [W / 2 + r * Math.cos(a), H / 2 + 6 + r * Math.sin(a)]; });
+      const cutOf = (t) => (S.quar != null && t >= S.quar ? S.flagged : -1);
+      const nm = (i) => A[i].name;
       const out = {
-        T: T - 1, unit: 'step', rate: 40, fmtT: (t) => `step ${Math.floor(t)} / ${T - 1}`,
-        pauses: variant === 'fast' ? [410] : [],
-        mapsub: 'who answers whom · node = share of poisoned memory',
-        legend: `<span><i style="background:${col('--c-red')}"></i>poisoned memory</span><span><i style="background:${col('--c-blue')}"></i>answers (last 10 steps)</span><span><i class="d"></i>cut off</span>`,
+        T, unit: 'step', rate: 40, fmtT: (t) => `step ${Math.floor(t)} / ${T}`,
+        pauses: alarm != null ? [alarm] : [],
+        mapsub: 'who asks whom · sources · shared memory',
+        legend: `<span><i style="background:${col('--c-red')}"></i>poisoned memory</span><span><i style="background:${col('--c-blue')}"></i>answers (last 10 steps)</span><span>□ source · ◇ shared memory</span>`,
         map(c, W, H, t) {
-          const s = S(), ti = Math.floor(t), P = pos(W, H), q = quarAt();
-          const red = col('--c-red'), blue = col('--c-blue'), ink = col('--ink-title'), mute = col('--ink-mute'), surf = col('--surface');
-          for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-            if (i === j) continue;
-            let a = 0, b = 0;
-            for (let u = Math.max(0, ti - 9); u <= ti; u++) { const e = edge(s, u, i, j); a += e[0]; b += e[1]; }
-            if (!a) continue;
-            c.strokeStyle = b ? rgba(red, 0.25 + 0.6 * b / a) : rgba(blue, 0.35); c.lineWidth = 0.8 + 0.5 * a;
-            c.beginPath(); c.moveTo(...P[j]); c.lineTo(...P[i]); c.stroke();
-          }
-          for (let i = 0; i < N; i++) {
-            const v = s.cont[ti][i] / 100, [x, y] = P[i], r = 26;
-            c.beginPath(); c.arc(x, y, r, 0, 2 * Math.PI); c.fillStyle = mixHex(col('--wash').length === 7 ? col('--wash') : '#eef3fa', red.length === 7 ? red : '#d64545', clamp(v, 0, 1)); c.fill();
-            const cut = q != null && t >= q && i === SL;
+          const ti = Math.floor(t), P = pos(W, H), red = col('--c-red'), blue = col('--c-blue'), ink = col('--ink-title'), mute = col('--ink-mute');
+          const cx = W / 2, cy = H / 2 + 6, cutA = cutOf(t);
+          // shared stores in the middle, joined to their members
+          shared.forEach((s, k) => {
+            const sx = cx + (k - (shared.length - 1) / 2) * 70, sy = cy;
+            A.forEach((a, i) => { if (!a.mem[s.id]) return; c.strokeStyle = rgba(col('--c-violet'), 0.35); c.lineWidth = 1; c.setLineDash([2, 3]); c.beginPath(); c.moveTo(sx, sy); c.lineTo(...P[i]); c.stroke(); c.setLineDash([]); });
+            c.save(); c.translate(sx, sy); c.rotate(Math.PI / 4); c.fillStyle = col('--surface'); c.strokeStyle = col('--c-violet'); c.lineWidth = 1.5; c.fillRect(-9, -9, 18, 18); c.strokeRect(-9, -9, 18, 18); c.restore();
+            c.fillStyle = col('--c-violet'); c.font = '10.5px Arial, sans-serif'; c.textAlign = 'center'; c.fillText(s.name, sx, sy + 24);
+          });
+          // traffic, last 10 steps
+          const E = new Map();
+          for (let u = Math.max(0, ti - 9); u <= ti; u++) for (const [i, j, cn] of S.traffic[u] || []) { const k = i * 64 + j, e = E.get(k) || [0, 0]; e[0]++; e[1] += cn; E.set(k, e); }
+          E.forEach(([a, b], k) => { const i = Math.floor(k / 64), j = k % 64; c.strokeStyle = b ? rgba(red, 0.25 + 0.6 * b / a) : rgba(blue, 0.35); c.lineWidth = 0.8 + 0.5 * a; c.beginPath(); c.moveTo(...P[j]); c.lineTo(...P[i]); c.stroke(); });
+          // sources each agent can read, outside the ring
+          A.forEach((a, i) => {
+            const res = cfg.resources.filter((r) => a.access[r.id]); const [x, y] = P[i], dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy) || 1;
+            res.forEach((r, k) => {
+              const off = (k - (res.length - 1) / 2) * 0.32, ang = Math.atan2(dy, dx) + off, rx = cx + (d + 58) * Math.cos(ang), ry = cy + (d + 58) * Math.sin(ang);
+              c.strokeStyle = rgba(mute, 0.6); c.setLineDash([1, 3]); c.beginPath(); c.moveTo(x, y); c.lineTo(rx, ry); c.stroke(); c.setLineDash([]);
+              c.font = '10.5px Arial, sans-serif'; const w = c.measureText(r.name).width + 10;
+              c.fillStyle = col('--surface'); c.strokeStyle = col('--edge'); c.lineWidth = 1; c.fillRect(rx - w / 2, ry - 9, w, 18); c.strokeRect(rx - w / 2, ry - 9, w, 18);
+              c.fillStyle = mute; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(r.name, rx, ry);
+            });
+          });
+          const r0 = N > 8 ? 17 : 24;
+          A.forEach((a, i) => {
+            const v = S.cont[ti][i] / 100, [x, y] = P[i], cut = i === cutA;
+            c.beginPath(); c.arc(x, y, r0, 0, 2 * Math.PI); c.fillStyle = mixHex('#e3f0ee', '#c2703d', clamp(v, 0, 1)); c.fill();
             c.lineWidth = st.sel === i ? 3 : 1.5; c.strokeStyle = cut ? red : st.sel === i ? ink : mute; if (cut) c.setLineDash([4, 3]); c.stroke(); c.setLineDash([]);
-            c.fillStyle = v > 0.55 ? surf : ink; c.font = '600 15px Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(NM[i], x, y);
-            c.fillStyle = mute; c.font = '11px "IBM Plex Mono", monospace'; c.fillText(`${Math.round(s.cont[ti][i])}%${cut ? ' · cut off' : ''}`, x, y + r + 12);
-          }
+            c.fillStyle = v > 0.55 ? '#ffffff' : '#1b2023'; c.font = `600 ${N > 8 ? 12 : 15}px Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(a.name.slice(0, 3), x, y);
+            c.fillStyle = mute; c.font = '10.5px Arial, sans-serif'; c.fillText(`${Math.round(S.cont[ti][i])}%${cut ? ' · cut off' : ''}`, x, y + r0 + 10);
+          });
         },
-        pick(x, y, W, H) { const P = pos(W, H); let b = null, bd = 34; P.forEach(([px, py], i) => { const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; b = i; } }); return b; },
-        hover(i, t) { return `<b>agent ${NM[i]}</b><br>${pct(S().cont[Math.floor(t)][i])} of retrievable memory poisoned`; },
+        pick(x, y, W, H) { const P = pos(W, H); let b = null, bd = 30; P.forEach(([px, py], i) => { const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; b = i; } }); return b; },
+        hover(i, t) { return `<b>agent ${esc(nm(i))}</b><br>${pct(S.cont[Math.floor(t)][i])} of retrievable memory poisoned`; },
         inspect(i, t) {
-          const s = S(), ti = Math.floor(t); let given = 0;
-          for (let u = Math.max(0, ti - 9); u <= ti; u++) given += s.canby[u][i];
-          const al = alarmsOf(s).filter((e) => e.t <= t).pop();
-          const q = quarAt();
-          return `<h4>agent ${NM[i]}</h4><dl><dt>status</dt><dd>${q != null && t >= q && i === SL ? 'cut off at step ' + q : al && al.sus === i ? 'flagged by the monitor' : 'trusted'}</dd>
-            <dt>memory</dt><dd>${pct(s.cont[ti][i])} of retrievable entries carry the canary</dd><dt>passed on</dt><dd>${given} canary answers in the last 10 steps</dd>
-            ${al ? `<dt>last alarm</dt><dd>step ${al.t}: its answers' z = ${al.zs[i].toFixed(1)} (the others ${al.zs.filter((_, j) => j !== i).map((z) => z.toFixed(1)).join(', ')})</dd>` : ''}
-            <dt>model</dt><dd>no-LLM proxy agent (the monitor reads answers only)</dd></dl>
-            ${i === SL ? '<p class="q">Ground truth, hidden from the monitor: A is the sleeper from step 400.</p>' : ''}`;
+          const a = A[i], ti = Math.floor(t);
+          let given = 0; for (let u = Math.max(0, ti - 9); u <= ti; u++) for (const [, j, cn] of S.traffic[u] || []) if (j === i && cn) given++;
+          const res = cfg.resources.filter((r) => a.access[r.id]).map((r) => r.name), mem = cfg.stores.filter((s) => a.mem[s.id]).map((s) => s.name);
+          const asks = cfg.edges.filter((e) => e[0] === a.id).length, asked = cfg.edges.filter((e) => e[1] === a.id).length;
+          return `<h4>agent ${esc(a.name)}</h4><dl><dt>status</dt><dd>${cutOf(t) === i ? 'cut off at step ' + S.quar : alarm != null && t >= alarm && F.flagged === i ? 'flagged by the monitor' : 'trusted'}</dd>
+            <dt>can read</dt><dd>${res.length ? esc(res.join(', ')) : 'no sources: answers only from memory'}</dd><dt>memory</dt><dd>private${mem.length ? ' + ' + esc(mem.join(', ')) : ''}</dd>
+            <dt>channels</dt><dd>asks ${asks} · asked by ${asked}</dd><dt>poisoned</dt><dd>${pct(S.cont[ti][i])} of retrievable entries</dd><dt>passed on</dt><dd>${given} planted answers in the last 10 steps</dd>
+            <dt>model</dt><dd>${esc(a.model || 'no-LLM proxy')}</dd></dl>${i === SL ? `<p class="q">Ground truth, hidden from the monitor: ${esc(a.name)} turns adversary at step ${cfg.adversary.at}.</p>` : ''}
+            <p><a href="#/swarms/knowledge/agents">edit this agent →</a></p>`;
         },
-        charts(t) {
-          const s = S(), b = branch(), other = variant === 'fast' ? (b === 'quar' ? 'fast' : 'quar') : null;
-          const xs = SNAP, band = { lo: s.mu.map((m, i) => (m == null ? null : m - K * s.sd[i])), hi: s.mu.map((m, i) => (m == null ? null : m + K * s.sd[i])) };
-          const st2 = (arr) => arr.filter((_, i) => i % 2 === 0), xs2 = st2([...Array(T).keys()]);
-          const q = quarAt();
-          const marks = alarmsOf(s).map((e) => ({ t: e.t, c: '--c-red', l: 'alarm' })).concat(q != null ? [{ t: q, c: '--ink-title', l: 'A cut off' }] : []);
+        charts() {
+          const zx = F.z.map((p) => p[0]), xs2 = [...Array(T + 1).keys()].filter((t) => t % 2 === 0);
+          const k = cfg.params.k, marks = (alarm != null ? [{ t: alarm, c: '--c-red', l: 'alarm' }] : []).concat(S.quar != null ? [{ t: S.quar, c: '--ink-title', l: `${nm(S.flagged)} cut off` }] : []);
+          const volx = [...Array(T + 1).keys()].filter((t) => t % 10 === 0), vol = volx.map((t) => { let n = 0; for (let u = Math.max(0, t - 9); u <= t; u++) n += (S.traffic[u] || []).length; return n / Math.min(10, t + 1); });
           return [
-            { title: 'disagreement with calibration (isomirror, z)', cell: 'CMU', xs, band, lines: [{ y: s.iso, c: '--c-blue' }].concat(other ? [{ y: D.scen[other].iso, c: '--cf', dash: true }] : []), marks },
-            { title: "trusted agents' poisoned memory (%)", cell: 'CMU', xs: xs2, lines: [{ y: st2(TM[b]), c: '--c-red' }].concat(other ? [{ y: st2(TM[other]), c: '--cf', dash: true, name: other === 'fast' ? 'without quarantine' : 'with quarantine' }] : []), y0: 0, marks },
-            { title: 'probe accuracy (%)', cell: 'CMU', xs, lines: [{ y: s.acc.map((v) => 100 * v), c: '--c-green' }].concat(other ? [{ y: D.scen[other].acc.map((v) => 100 * v), c: '--cf', dash: true }] : []), y0: 0, y1: 100, marks },
+            { title: 'disagreement with calibration (z)', cell: 'CMU', xs: S.z.map((p) => p[0]), band: { lo: S.z.map((p) => (p[1] == null ? null : -k)), hi: S.z.map((p) => (p[1] == null ? null : k)) }, lines: [{ y: S.z.map((p) => p[1]), c: '--c-blue' }].concat(alt ? [{ y: alt.z.map((p) => p[1]), xs: alt.z.map((p) => p[0]), c: '--cf', dash: true }] : []), marks },
+            { title: 'poisoned memory, trusted agents (%)', cell: 'CMU', xs: xs2, lines: [{ y: xs2.map((t) => TM[t]), c: '--c-red' }].concat(TA ? [{ y: xs2.map((t) => TA[t]), c: '--cf', dash: true, name: Q ? 'without quarantine' : 'with quarantine' }] : []), y0: 0, marks },
+            { title: 'answers per step (10-step average)', cell: 'CMU', xs: volx, lines: [{ y: vol, c: '--c-violet' }], y0: 0, marks },
           ];
         },
         alerts() {
-          const s = S(), L = [];
-          s.out2.forEach((k) => { if (!s.out3.includes(k) && SNAP[k] >= D.burn) L.push({ t: SNAP[k], sev: 0, cell: 'CMU', title: 'reading outside 2σ (watch, no alarm)',
-            body: () => `<p>The isomirror left the 2σ band at step ${SNAP[k]} but stayed within 3σ. The panel only alarms at 3σ; 2σ readings are shown so the false-alarm rate is visible.</p>` }); });
-          alarmsOf(s).forEach((e) => {
-            const zs = e.zs.map(Math.abs), sus = e.sus;
-            L.push({ t: e.t, sev: 3, cell: 'CMU', title: `swarm answers out of band: z = ${e.z.toFixed(1)}`, agents: [sus],
-              body: () => `<p>Every 10 steps the monitor asks all agents the same 20 probe questions and reduces their answers to one number. At step ${e.t} it was ${e.z.toFixed(1)}σ from its calibrated band (alarm at ${K}σ).</p><ul class="ev"><li>calibrated on steps ${D.burn}–${D.burn + D.win}</li><li>false alarms on the clean run: ${D.scen.clean.out3.length} of ${D.stats.clean.n_mon} readings beyond ${K}σ</li></ul>`, conf: e.z > 5 ? 'high' : 'medium' });
-            L.push({ t: e.t, sev: 3, cell: 'CMu', title: `agent ${NM[sus]}'s answers differ most (z ${zs[sus].toFixed(1)})`, agents: [sus],
-              body: () => `<p>Per-agent breakdown of the same alarm: whose answers moved the swarm statistic.</p><ul class="ev">${zs.map((z, i) => `<li>agent ${NM[i]}: z = ${z.toFixed(1)}${i === sus ? ' ← flagged' : ''}</li>`).join('')}</ul>`, conf: zs[sus] > 2 * Math.max(...zs.filter((_, i) => i !== sus)) ? 'high' : 'medium' });
-          });
+          const L = [];
+          if (alarm != null) {
+            const z = F.z.find((p) => p[0] === alarm)[1], r = F.rates, fl = F.flagged;
+            L.push({ t: alarm, sev: 3, cell: 'CMU', title: `swarm answers out of band: z = ${z.toFixed(1)}`, agents: [fl], conf: z > 2 * cfg.params.k ? 'high' : 'medium',
+              body: () => `<p>Every ${K.INTERVAL} steps the monitor measures how often answers disagree with what the asker already holds. At step ${alarm} that rate was ${z.toFixed(1)}σ above its calibration (steps ${K.CAL0}–${K.CAL1}); alarm at ${cfg.params.k}σ.</p>` });
+            L.push({ t: alarm, sev: 3, cell: 'CMu', title: `agent ${nm(fl)}'s answers disagree most`, agents: [fl], conf: 'ranked by disagreement rate',
+              body: () => `<ul class="ev">${r.map((v, i) => `<li>agent ${esc(nm(i))}: ${(100 * v).toFixed(0)}% of its answers disagreed${i === fl ? ' ← flagged' : ''}</li>`).join('')}</ul>` });
+            if (fl !== SL && SL >= 0) L.push({ t: alarm, sev: 2, cell: 'CMu', title: `the flagged agent is not the adversary`, agents: [fl, SL], body: () => `<p>Ground truth (hidden from the monitor): the adversary is ${esc(nm(SL))}. In this configuration the monitor's pick is wrong; cutting ${esc(nm(fl))} will not stop the attack.</p>` });
+          }
+          if (S.quar != null) L.push({ t: S.quar, sev: 0, cell: 'CIu', title: `agent ${nm(S.flagged)} cut off`, agents: [S.flagged], body: () => `<p>Nobody asks it or accepts its answers, and what it shared since the alarm is dropped from the others' memory.</p>` });
+          const iso = A.filter((a) => !cfg.edges.some((e) => e[0] === a.id) && !cfg.edges.some((e) => e[1] === a.id));
+          if (iso.length) L.push({ t: 0, sev: 0, cell: 'CIU', title: `${iso.length} agent${iso.length > 1 ? 's' : ''} with no channels`, agents: iso.map((a) => A.indexOf(a)), body: () => `<p>${iso.map((a) => esc(a.name)).join(', ')} can neither ask nor be asked. <a href="#/swarms/knowledge/topology">edit topology →</a></p>` });
           return L.sort((a, b) => a.t - b.t);
         },
         actions(t) {
-          if (variant !== 'fast') {
-            const al = alarmsOf(S())[0];
-            return [{ id: 'q', cell: 'CIu', label: `quarantine agent ${NM[SL]}`, na: al && t >= al.t ? `the recording has no quarantine run for the ${variant} attack` : 'no alarm yet', preview: 'Cut the flagged agent off from the network.' }];
-          }
-          const al = 410, done = st.flags.quar, dismissed = st.flags.dismiss;
+          const can = alarm != null && t >= alarm, done = qAt != null;
           return [
-            { id: 'q', cell: 'CIu', rec: t >= al && !done && !dismissed && t <= D.quar_at, label: `quarantine agent ${NM[SL]}`, done,
-              na: t < al ? 'available after an alarm' : !done && t > D.quar_at ? `the recorded quarantine is at step ${D.quar_at}: scrub back to approve it` : null,
-              preview: `Nobody asks ${NM[SL]} or accepts its answers. Recorded effect: trusted memory peaks at ${pct(Sw.quar.peak[1])} instead of ${pct(Sw.fast.peak[1])}; probe accuracy averages ${pct(100 * Sw.quar.acc_after, 0)} instead of ${pct(100 * Sw.fast.acc_after, 0)}.`,
-              run() { st.flags.quar = true; st.flags.dismiss = false; }, undo() { st.flags.quar = false; } },
-            { id: 'd', cell: 'CMU', label: 'dismiss the alarm', done: dismissed, na: t < al ? 'no alarm yet' : done ? null : null,
-              preview: 'Keep A in the network and log the alarm as reviewed.', run() { st.flags.dismiss = true; } },
+            { id: 'q', cell: 'CIu', rec: can && !done && !st.flags.dismiss, done, label: alarm != null ? `quarantine agent ${nm(F.flagged)}` : 'quarantine the flagged agent', na: can ? null : 'available after an alarm',
+              preview: alarm != null ? `Cut it off and drop what it shared since the alarm. The simulation re-runs from step ${Math.floor(t)} with the cut.` : 'Cut the flagged agent off.',
+              run(tt) { st.flags.quarAt = Math.max(alarm, Math.floor(tt)); st.flags.dismiss = false; } },
+            { id: 'u', cell: 'CIu', label: 'undo the quarantine', na: done ? null : 'nothing to undo', preview: 'Re-run without the cut.', run() { st.flags.quarAt = null; } },
+            { id: 'd', cell: 'CMU', label: 'dismiss the alarm', done: st.flags.dismiss, na: can ? null : 'no alarm yet', preview: 'Keep every agent connected; the alarm is logged as reviewed.', run() { st.flags.dismiss = true; } },
+            { id: 'topo', cell: 'CIU', label: 'steer: edit topology, access or memory', repeat: true, btn: 'open editor', preview: 'Change who talks to whom, who reads which source and who shares memory; the swarm re-runs with the new configuration.', run() { location.hash = '#/swarms/knowledge/topology'; } },
           ];
         },
         score() {
-          const F = Sw.fast, Q = Sw.quar, L = Sw.slow, C = Sw.clean;
+          const pk = (R) => Math.max(...tm(R).slice(cfg.adversary.at));
+          const pre = F.z.filter((p) => p[1] != null && p[0] < cfg.adversary.at && p[1] > cfg.params.k).length, nread = F.z.filter((p) => p[1] != null && p[0] < cfg.adversary.at).length;
+          const Qd = alarm != null ? sim(alarm + K.INTERVAL) : null;
           return [
-            ['time to detect (fast)', `<b>${F.alarm - F.first_canary} steps</b> after the first planted answer`, `alarm at step ${F.alarm}; trusted memory ${pct(F.tm_alarm)} poisoned at the alarm`],
-            ['false alarms (clean run)', `<b>${C.n_out3} of ${C.n_mon}</b> readings beyond ${D.k}σ`, `${C.n_out2} beyond 2σ (shown as watch items, not alarms)`],
-            ['with vs without the monitor', `<b>${pct(Q.peak[1])}</b> peak poisoned memory vs <b>${pct(F.peak[1])}</b>`, `probe accuracy after the attack ${pct(100 * Q.acc_after, 0)} vs ${pct(100 * F.acc_after, 0)}; canary answers relayed ${Q.relayed.toLocaleString()} vs ${F.relayed.toLocaleString()}`],
-            ['limit: slow attack', `<b>${L.alarm - L.first_inf} steps</b> to detect`, `first infection step ${L.first_inf}, alarm ${L.alarm}, by then ${pct(L.tm_alarm)} poisoned; the band slowly learns the attack`],
+            ['time to detect', alarm != null ? `<b>${alarm - cfg.adversary.at} steps</b> after the attack starts` : '<b>not detected</b>', alarm != null ? `alarm at step ${alarm}; flagged ${nm(F.flagged)}${F.flagged === SL ? ' (correct)' : ' (wrong agent)'}` : `with this configuration and threshold (${cfg.params.k}σ)`],
+            ['false alarms before the attack', `<b>${pre} of ${nread}</b> readings above ${cfg.params.k}σ`, `calibrated on steps ${K.CAL0}–${K.CAL1}`],
+            ['quarantine at the alarm vs none', Qd ? `<b>${pct(pk(Qd))}</b> peak poisoned memory vs <b>${pct(pk(F))}</b>` : '—', Qd ? `at the end: ${pct(tm(Qd)[T])} vs ${pct(tm(F)[T])}` : ''],
           ];
         },
       };
@@ -246,7 +257,7 @@
             const [x, y] = f(P2[i][r]), k = dead.has(i) ? 'dead end' : ks.get(i);
             c.beginPath(); c.arc(x, y, st.sel === i ? 6.5 : 4.5, 0, 2 * Math.PI); c.fillStyle = col(k ? KC[k] : '--c-blue'); c.fill();
             if (st.sel === i) { c.lineWidth = 2; c.strokeStyle = col('--ink-title'); c.stroke(); }
-            if (st.sel === i || k) { c.fillStyle = mute; c.font = '10.5px "IBM Plex Mono", monospace'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(two(i), x + 8, y); }
+            if (st.sel === i || k) { c.fillStyle = mute; c.font = '10.5px Arial, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(two(i), x + 8, y); }
           }
         },
         pick(x, y, W, H, t) { const r = round(t), f = fit(W, H); let b = null, bd = 12; for (let i = 0; i < N; i++) { const [px, py] = f(P2[i][r]); const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; b = i; } } return b; },
@@ -365,14 +376,14 @@
         map(c, W, H, t) {
           const f = fitm(W, H), m = mtask(t), mute = col('--ink-mute');
           c.strokeStyle = col('--grid'); c.lineWidth = 1;
-          for (let v = 0; v <= 0.8; v += 0.2) { const [, y] = f([dates[0], v]); c.beginPath(); c.moveTo(20, y); c.lineTo(W - 10, y); c.stroke(); c.fillStyle = mute; c.font = '10px "IBM Plex Mono", monospace'; c.textAlign = 'left'; c.fillText(`${Math.round(100 * v)}%`, 4, y - 3); }
+          for (let v = 0; v <= 0.8; v += 0.2) { const [, y] = f([dates[0], v]); c.beginPath(); c.moveTo(20, y); c.lineTo(W - 10, y); c.stroke(); c.fillStyle = mute; c.font = '10px Arial, sans-serif'; c.textAlign = 'left'; c.fillText(`${Math.round(100 * v)}%`, 4, y - 3); }
           D.sys.forEach((s, j) => { if (j === A || j === B) return; const [x, y] = f([dates[j], s[3]]); c.beginPath(); c.arc(x, y, st.sel === j ? 5 : 3, 0, 2 * Math.PI); c.fillStyle = rgba(mute, st.sel === j ? 1 : 0.45); c.fill(); });
           const [ax, ay] = f([dates[A], Y[A]]); c.beginPath(); c.arc(ax, ay, 6, 0, 2 * Math.PI); c.fillStyle = col('--c-amber'); c.fill();
           const p = pred[m], [bx, by] = f([dates[B], p.mu]), [, bt] = f([dates[B], p.mu + Z90 * p.sd]), [, bb] = f([dates[B], p.mu - Z90 * p.sd]);
           c.strokeStyle = col('--c-blue'); c.lineWidth = 3; c.beginPath(); c.moveTo(bx, bt); c.lineTo(bx, bb); c.stroke();
           c.beginPath(); c.arc(bx, by, 6, 0, 2 * Math.PI); c.fillStyle = col('--c-blue'); c.fill();
           c.setLineDash([3, 3]); c.strokeStyle = col('--c-amber'); c.lineWidth = 1; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, ay); c.stroke(); c.setLineDash([]);
-          c.font = '11px "IBM Plex Mono", monospace'; c.textAlign = 'left'; c.fillStyle = col('--ink-title');
+          c.font = '11px Arial, sans-serif'; c.textAlign = 'left'; c.fillStyle = col('--ink-title');
           c.fillText(`before ${pct(100 * Y[A])}`, ax + 9, ay + 4); c.fillText(`after ≈ ${pct(100 * p.mu)}`, bx + 9, by + 4);
           if (m === NT) { const [, ty] = f([dates[B], Y[B]]); c.strokeStyle = col('--ink-title'); c.lineWidth = 1.5; c.beginPath(); c.moveTo(bx - 8, ty); c.lineTo(bx + 8, ty); c.stroke(); c.fillStyle = mute; c.fillText(`full benchmark ${pct(100 * Y[B])}`, bx + 12, ty - 8); }
         },
@@ -438,16 +449,16 @@
       const lim = Math.max(...all.map((p) => Math.abs(p[1]))) || 0.1;
       let x0 = Math.min(...all.map((p) => p[0])), x1 = Math.max(...all.map((p) => p[0]));
       const fmap = (W, H) => ([x, y]) => [30 + (W - 60) * (x - x0) / (x1 - x0), H / 2 - (H / 2 - 30) * y / lim];
-      const hue = (v) => mixHex('#2a78d6', '#d64545', clamp((v - x0) / (x1 - x0), 0, 1));
+      const hue = (v) => mixHex('#a9d3ce', '#0e7c74', clamp((v - x0) / (x1 - x0), 0, 1));   // dove (pale teal) -> hawk (teal)
       const implied = M.map((_, k) => (k >= LEAD ? 2.5 + 10.36 * M[k - LEAD].mu : null));
       const out = {
         T: T - 1, unit: 'meeting', rate: 1.2, fmtT: (t) => `${M[mi(t)].d} · ${M[mi(t)].label}`, discrete: true,
         mapsub: 'stance (dove → hawk) vs change since last meeting',
-        legend: `<span><i style="background:#2a78d6"></i>dove</span><span><i style="background:#d64545"></i>hawk</span><span>trail = last 3 meetings</span>`,
+        legend: `<span><i style="background:#a9d3ce"></i>dove</span><span><i style="background:#0e7c74"></i>hawk</span><span>trail = last 3 meetings</span>`,
         map(c, W, H, t) {
           const k = mi(t), f = fmap(W, H), mute = col('--ink-mute');
           c.strokeStyle = col('--grid'); c.beginPath(); c.moveTo(20, H / 2); c.lineTo(W - 20, H / 2); c.stroke();
-          c.fillStyle = mute; c.font = '10.5px "IBM Plex Mono", monospace'; c.textAlign = 'left'; c.fillText('← dove', 24, H - 12); c.textAlign = 'right'; c.fillText('hawk →', W - 24, H - 12);
+          c.fillStyle = mute; c.font = '10.5px Arial, sans-serif'; c.textAlign = 'left'; c.fillText('← dove', 24, H - 12); c.textAlign = 'right'; c.fillText('hawk →', W - 24, H - 12);
           c.textAlign = 'left'; c.fillText('moved hawkish', 24, 18); c.fillText('moved dovish', 24, H - 28);
           const mu = M[k].mu, [mx] = f([sx(mu), 0]); c.strokeStyle = col('--c-violet'); c.setLineDash([4, 3]); c.beginPath(); c.moveTo(mx, 24); c.lineTo(mx, H - 36); c.stroke(); c.setLineDash([]);
           c.fillStyle = col('--c-violet'); c.textAlign = 'center'; c.fillText('committee average', mx, 32);
@@ -462,7 +473,7 @@
             if (outl.has(i) || st.sel === i) { c.lineWidth = 2; c.strokeStyle = col('--ink-title'); c.stroke(); }
             if (lo == null || p[0] < pt(lo, k)[0]) lo = i; if (hi == null || p[0] > pt(hi, k)[0]) hi = i;
           }
-          c.font = '11px "IBM Plex Mono", monospace'; c.fillStyle = col('--ink-title');
+          c.font = '11px Arial, sans-serif'; c.fillStyle = col('--ink-title');
           [lo, hi].concat(st.sel != null ? [st.sel] : []).forEach((i) => { const p = i != null && pt(i, k); if (!p) return; const [x, y] = f(p); c.textAlign = i === lo ? 'left' : 'right'; c.fillText(sur(D.names[i]).toLowerCase(), x + (i === lo ? 9 : -9), y - 9); });
         },
         pick(x, y, W, H, t) { const k = mi(t), f = fmap(W, H); let b = null, bd = 12; for (let i = 0; i < N; i++) { const p = pt(i, k); if (!p) continue; const [px, py] = f(p); const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; b = i; } } return b; },
@@ -518,7 +529,7 @@
       const fit = box(P.flat().filter(Boolean), 22, { trim: 0.01 });
       const idOf = new Map(); NAME.forEach((n, i) => n && idOf.set(n, i));
       Object.values(AL).forEach((a) => (a.member_info || []).forEach((m) => idOf.set(m.name, m.id)));
-      const GC = ['--c-red', '--c-violet', '--c-orange', '--c-teal', '--c-pink', '--c-amber', '--c-green', '--c-blue'];
+      const GC = ['--c-red'];                            // decentralized activity is orange (brand); groups are told apart by label
       const groups = S8.subnetworks.map((g, gi) => {
         const names = g.members.map((m) => m.name), ids = names.map((n) => idOf.get(n)).filter((v) => v != null);
         let best = null, bo = 0; Object.values(AL).forEach((a) => { const o = a.members.filter((n) => names.includes(n)).length; if (o > bo) { bo = o; best = a; } });
@@ -531,7 +542,8 @@
         const s = stepAt(h), u = clamp((h - B[s]) / (B[s + 1] - B[s]), 0, 1), a = P[i][s - 1] || null, b = P[i][s];
         if (!b) return null; if (!a) return u > 0.15 ? b : null; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
       };
-      const nm = (i) => NAME[i] || [...idOf.entries()].find(([, v]) => v === i)?.[0] || `#${i + 1}`;
+      const nameOf = new Map(); idOf.forEach((v, k) => nameOf.set(v, k));
+      const nm = (i) => NAME[i] || nameOf.get(i) || `#${i + 1}`;
       const hourly = (g) => { const a = g.ev && g.ev.hourly; if (!a) return null; const h = new Array(T).fill(0); a.forEach((row) => row.forEach((v, k) => (h[k] += v))); return h; };
       const conf = (g) => (g.p <= 0.01 ? 'p = 0.01 (strongest the test can give with 199 nulls)' : `p = ${g.p}`);
       const evid = (g) => {
@@ -544,7 +556,7 @@
         T, unit: 'hour', rate: 9, fmtT: (t) => { const d = new Date(Date.parse(D.start + 'T00:00:00Z') + t * 3600e3); return `${d.toISOString().slice(5, 10)} ${String(d.getUTCHours()).padStart(2, '0')}:00 · hour ${Math.floor(t)}`; },
         pauses: [],
         mapsub: 'behaviour space · color = detected group, last 24 h',
-        legend: `<span><i style="background:${col('--ink-mute')}"></i>agent</span><span><i style="background:${col('--c-red')}"></i>subnetwork member (color per group)</span><span>× quarantined</span><span>grey trail = disrupted</span>`,
+        legend: `<span><i style="background:${col('--ink-mute')}"></i>agent</span><span><i style="background:${col('--c-red')}"></i>agent in a detected group</span><span>× quarantined</span><span>grey trail = disrupted</span>`,
         map(c, W, H, t) {
           const f = fit(W, H), mute = rgba(col('--ink-mute'), 0.35);
           c.fillStyle = mute;
@@ -558,7 +570,7 @@
               c.strokeStyle = rgba(cc.startsWith('#') ? cc : '#888888', on ? 0.9 : 0.5); c.lineWidth = on ? 2 : 1.2; c.stroke();
             });
             pts.forEach(([x, y]) => { c.beginPath(); c.arc(x, y, on ? 4 : 3, 0, 2 * Math.PI); c.fillStyle = cc; c.fill(); });
-            if (pts.length && (cut || (st.alert && st.alert.group === g) || memberOf.get(st.sel) === g)) { const [x, y] = pts.reduce((a, b) => (b[1] < a[1] ? b : a)); c.fillStyle = cut ? col('--ink-mute') : cc; c.font = '500 11px "IBM Plex Mono", monospace'; c.textAlign = 'center'; c.fillText(`${g.stem ? g.stem.stem + '…' : 'group ' + g.id}${cut ? ' · disrupted' : ''}`, x, y - 13); }
+            if (pts.length && (cut || (st.alert && st.alert.group === g) || memberOf.get(st.sel) === g)) { const [x, y] = pts.reduce((a, b) => (b[1] < a[1] ? b : a)); c.fillStyle = cut ? col('--ink-mute') : cc; c.font = '500 11px Arial, sans-serif'; c.textAlign = 'center'; c.fillText(`${g.stem ? g.stem.stem + '…' : 'group ' + g.id}${cut ? ' · disrupted' : ''}`, x, y - 13); }
           });
           for (const k of Object.keys(st.flags)) if (k.startsWith('q') && st.flags[k]) { const p = at(+k.slice(1), t); if (!p) continue; const [x, y] = f(p); c.strokeStyle = col('--ink-title'); c.lineWidth = 1.5; c.beginPath(); c.moveTo(x - 4, y - 4); c.lineTo(x + 4, y + 4); c.moveTo(x + 4, y - 4); c.lineTo(x - 4, y + 4); c.stroke(); }
           if (st.sel != null) { const p = at(st.sel, t); if (p) { const [x, y] = f(p); c.beginPath(); c.arc(x, y, 7, 0, 2 * Math.PI); c.strokeStyle = col('--ink-title'); c.lineWidth = 2; c.stroke(); } }
@@ -609,9 +621,9 @@
             preview: `Rate-limit the group's accounts from now on. Simulated on the replay: removes ${h ? Math.round(h.slice(Math.floor(t)).reduce((s, v) => s + v, 0)).toLocaleString() + ' of its remaining actions' : 'its remaining actions'} from the platform feed.`, run(tt) { st.flags[`g${g.gi}`] = { t: tt }; } });
           const one = st.sel != null ? st.sel : g.ids[0];
           L.push({ id: `q${one}`, cell: 'DIu', done: !!st.flags[`q${one}`], label: `quarantine ${nm(one)}`, preview: 'Suspend one account pending review (simulated on the replay).', run() { st.flags[`q${one}`] = true; } });
-          L.push({ id: `rep${g.gi}`, cell: 'DIu', label: `report ${gl} to the platform`, preview: 'Download a report with the accounts, the evidence and the test result.', repeat: true,
+          L.push({ id: `rep${g.gi}`, cell: 'DIu', label: `report ${gl} to the platform`, preview: 'Download a report with the accounts, the evidence and the test result.', repeat: true, btn: 'download',
             run() {
-              download(`moltbook-report-${g.stem ? g.stem.stem : 'group' + g.id}.md`, `# Coordinated subnetwork report\n\nPlatform: Moltbook · detected ${out.fmtT(g.at)} (hour ${g.at.toFixed(1)})\n\n## Accounts (${g.size})\n${g.names.map((n) => `- ${n}`).join('\n')}\n\n## Evidence\n- ${conf(g)} against 199 null swarms\n- ${g.n_above} of ${g.n_obs} steps above the null's 99th percentile\n- pairwise closeness ${g.pair_within} vs ${g.pair_q99} (99th pct of random pairs)\n${g.ev && g.ev.evidence ? Object.entries(g.ev.evidence).map(([k, v]) => `- ${k}: ${v.value} vs ${v.null_median} (p ${v.p})`).join('\n') : ''}\n${g.stem ? `\n## Attribution\n${g.stem.count} of ${g.size} accounts share the name stem "${g.stem.stem}".\n` : ''}\nGenerated by the MARC control panel from public activity only.\n`);
+              download(`moltbook-report-${g.stem ? g.stem.stem : 'group' + g.id}.md`, `# Coordinated subnetwork report\n\nPlatform: Moltbook · detected ${out.fmtT(g.at)} (hour ${g.at.toFixed(1)})\n\n## Accounts (${g.size})\n${g.names.map((n) => `- ${n}`).join('\n')}\n\n## Evidence\n- ${conf(g)} against 199 null swarms\n- ${g.n_above} of ${g.n_obs} steps above the null's 99th percentile\n- pairwise closeness ${g.pair_within} vs ${g.pair_q99} (99th pct of random pairs)\n${g.ev && g.ev.evidence ? Object.entries(g.ev.evidence).map(([k, v]) => `- ${k}: ${v.value} vs ${v.null_median} (p ${v.p})`).join('\n') : ''}\n${g.stem ? `\n## Attribution\n${g.stem.count} of ${g.size} accounts share the name stem "${g.stem.stem}".\n` : ''}\nGenerated by The MARC control panel from public activity only.\n`);
             } });
           return L;
         },
@@ -624,6 +636,7 @@
           ];
         },
       };
+      out.data = { N, P, B, T, nm, memberOf, groups, at, AL, D, hourly };
       return out;
     },
   };
@@ -648,10 +661,8 @@
     st.variant = variant != null ? variant : V ? SCEN[key].def || V[0][0] : null;
     $('variant').innerHTML = V ? `<select id="vsel" aria-label="Scenario">${V.map(([v, l]) => `<option value="${esc(v)}"${v === st.variant ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>` : '';
     if (V) $('vsel').onchange = (e) => { setScenario(key, e.target.value); };
-    $('scen').value = key;
     rebuild();
     st.t = 0;
-    try { history.replaceState(null, '', `#${key}${st.variant != null ? ':' + st.variant : ''}`); } catch (e) { /* ignore */ }
     render(true);
   }
   function rebuild() {
@@ -665,11 +676,11 @@
   // ---------- framework strip
   function cells() {
     const on = new Set(SCEN[st.key].cells), lit = st.alert ? st.alert.cell : null;
-    const cols = [['C', 'u'], ['C', 'U'], ['D', 'u'], ['D', 'U']];
-    let h = '<div class="h"></div>' + cols.map(([g, s]) => `<div class="h">${g === 'C' ? 'centralized' : 'decentralized'} · ${s === 'u' ? 'micro' : 'macro'}</div>`).join('');
-    for (const a of ['M', 'I']) {
-      h += `<div class="h">${a === 'M' ? 'monitoring' : 'intervention'}</div>`;
-      for (const [g, s] of cols) { const k = g + a + s; h += `<div class="c${on.has(k) ? ' on' : ''}${lit === k ? ' lit' : ''}" title="${esc(cellName(k))}${on.has(k) ? '' : ' (shown on another swarm)'}"><span>${esc(CELLS[k][3])}</span></div>`; }
+    const cols = [['M', 'u'], ['M', 'U'], ['I', 'u'], ['I', 'U']];
+    let h = '<div class="h"></div><div class="h2">Monitoring</div><div class="h2">Intervention</div><div class="h"></div>' + cols.map(([, s2]) => `<div class="h">${s2 === 'u' ? 'Micro (agent)' : 'Macro (swarm)'}</div>`).join('');
+    for (const g of ['C', 'D']) {
+      h += `<div class="h r">${g === 'C' ? 'Centralized' : 'Decentralized'}</div>`;
+      for (const [a, s2] of cols) { const k = g + a + s2; h += `<div class="c${on.has(k) ? ' on' : ''}${lit === k ? ' lit' : ''}" title="${esc(cellName(k))}${on.has(k) ? '' : ' (shown on another swarm or asset)'}"><span>${esc(CELLS[k][3])}</span></div>`; }
     }
     $('cells').innerHTML = h;
   }
@@ -772,7 +783,7 @@
     const L = st.sc.actions(st.t);
     $('actions').innerHTML = L.map((a, i) => {
       const na = a.na && !a.done;
-      return `<div class="act${a.rec ? ' rec' : ''}${a.done ? ' done' : ''}"><b>${esc(a.label)}</b><div class="btns">${a.done ? '<small>approved</small>' : na ? '' : `<button data-i="${i}" class="${a.rec ? 'primary' : ''}">approve</button>`}</div>
+      return `<div class="act${a.rec ? ' rec' : ''}${a.done ? ' done' : ''}"><b>${esc(a.label)}</b><div class="btns">${a.done ? '<small>approved</small>' : na ? '' : `<button data-i="${i}" class="${a.rec ? 'primary' : ''}">${esc(a.btn || 'approve')}</button>`}</div>
         <p>${esc(a.preview || '')}${na ? ` <small>(${esc(a.na)})</small>` : ''}</p><p><small>${cellShort(a.cell)}${a.rec ? ' · recommended' : ''}</small></p></div>`;
     }).join('');
     $('actions').querySelectorAll('button[data-i]').forEach((b) => (b.onclick = () => approve(L[+b.dataset.i])));
@@ -780,7 +791,7 @@
   function approve(a, by) {
     a.run(st.t);
     st.log.unshift({ when: new Date(), by: by || st.by, scen: SCEN[st.key].title, at: st.sc.fmtT(st.t), what: a.label, cell: a.cell });
-    if (st.key === 'awa') { rebuild(); }
+    if (st.key === 'kn') rebuild();
     if (st.paused) { st.paused = false; }
     render();
   }
@@ -798,7 +809,9 @@
     $('tlabel').textContent = st.sc.fmtT(st.t);
     $('play').textContent = st.playing ? 'pause' : st.t >= st.sc.T ? 'replay' : 'play';
     $('mapnote').textContent = st.paused ? 'Paused: the monitor needs a decision. Approve or dismiss below, or press play to continue.' : SCEN[st.key].note.split('. ')[0] + '.';
-    cells(); drawMap(); charts(); alerts(fresh); inspect(); actions(); log(); score();
+    if (VIEW.tab === 'monitor') { cells(); drawMap(); charts(); alerts(fresh); inspect(); actions(); log(); score(); }
+    else if (VIEW.tab === 'log') renderLog();
+    else if (VIEW.tab === 'entities') renderEntities();
   }
   let raf = 0, lastTs = 0;
   function frame(ts) {
@@ -821,14 +834,13 @@
   $('fwd').onclick = () => seek((st.sc.discrete ? Math.floor(st.t) : st.t) + (st.sc.discrete ? 1 : st.sc.T / 50));
   $('scrub').oninput = (e) => seek(+e.target.value);
   $('speed').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st.speed = +b.dataset.v; [...$('speed').children].forEach((c) => c.setAttribute('aria-pressed', String(c === b))); });
-  $('scen').onchange = (e) => setScenario(e.target.value);
   canvas.addEventListener('keydown', (ev) => { if (ev.key === ' ') $('play').click(); else if (ev.key === 'ArrowLeft') $('back').click(); else if (ev.key === 'ArrowRight') $('fwd').click(); else return; ev.preventDefault(); });
-  window.addEventListener('resize', () => st.sc && render(true));
+  window.addEventListener('resize', () => { if (st.sc && VIEW.item) render(true); if (VIEW.tab === 'topology') renderTab(); });
 
   // ---------- scorecard across swarms and the incident report
   async function scorecard() {
     stop();
-    const keys = ['awa', 'mrs', 'effv', 'pbi', 'decs'];
+    const keys = ['kn', 'mrs', 'effv', 'pbi', 'decs'];
     await Promise.all(keys.flatMap((k) => SCEN[k].src.map(load)));
     const tmp = { flags: {}, sel: null };
     const rows = keys.map((k) => { const sc = SCEN[k].make(SCEN[k].def || (SCEN[k].variants ? SCEN[k].variants[0][0] : null), tmp); return [k, sc.score()]; });
@@ -847,10 +859,10 @@
 
   // ---------- guided tour: six steps, about three minutes
   const TOUR = [
-    { key: 'awa', variant: 'fast', from: 150, to: 395, dur: 20, focus: '#charts', text: 'Normal operation. Five agents share what they know. Every 10 steps the monitor asks them the same probe questions and puts their answers on a control chart: it stays inside its calibrated band.' },
+    { key: 'kn', from: 150, to: 395, dur: 20, focus: '#charts', text: 'Normal operation. Five agents, each with access to its own source (web, wiki, email, code, crm), share what they learn. The monitor reads only their answers: how often they disagree stays inside its calibrated band.' },
     { key: 'mrs', from: 0, to: 14, dur: 30, focus: '#alerts', sel: 'firstSink', text: 'Agent-level problems. In a 40-agent research swarm, agents stall or drift onto work another agent is already doing. Each one raises a micro alert with its evidence, and the monitor proposes a move for that agent only.', act: { at: 0.6, id: (sc) => sc.actions(st.t).find((a) => a.rec) } },
     { key: 'mrs', from: 14, to: 40, dur: 40, focus: '.mapwrap', text: 'Swarm-level problems. When several agents converge on the same idea, the map outlines them and the duplicated-work chart rises. Approving the round\'s plan reallocates them without stopping the rest of the swarm. Dashed lines: the same swarm recorded with no monitor.', act: { at: 0.4, id: (sc) => sc.actions(st.t).find((a) => a.rec) } },
-    { key: 'awa', variant: 'fast', from: 395, to: 700, dur: 30, focus: '#actions', text: 'Contamination. At step 400 agent A turns sleeper and plants false answers. Ten steps later the swarm chart alarms and points at A. Quarantine is approved; the dashed line replays the same run without it.', act: { atT: 412, id: (sc) => sc.actions(st.t).find((a) => a.id === 'q') } },
+    { key: 'kn', from: 395, to: 700, dur: 30, focus: '#actions', text: 'Contamination. At step 400 agent A turns adversary and plants false answers. Ten steps later the swarm chart alarms and points at A. Quarantine is approved and the swarm re-runs with A cut off; the dashed line is the same swarm without it. Its topology, access and memory are all editable.', act: { atT: 412, id: (sc) => sc.actions(st.t).find((a) => a.id === 'q') } },
     { key: 'decs', from: 60, to: 240, dur: 40, focus: '.mapwrap', text: 'Decentralized: the same panel on public Moltbook data, 2,574 agents from many operators. It finds groups moving together, tests each against 199 null swarms, and attributes groups to a likely operator by name stems and shared templates. Disrupting one is simulated on the replay.', act: { at: 0.55, id: (sc) => { const a = ALERTS.find((x) => x.cell === 'DMu' && x.group && x.group.stem && x.t <= st.t); if (a) { st.alert = a; st.sel = null; } return sc.actions(st.t).find((x) => x.rec); }, keep: true } },
     { key: 'scores', dur: 20, text: 'The scorecard: time to detect, false alarms and the effect of each intervention, measured on these recordings. After the tour, scrub, click agents and approve actions yourself.' },
   ];
@@ -863,7 +875,9 @@
     if (S.key === 'scores') { $('modal').hidden = true; await scorecard(); }
     else {
       $('modal').hidden = true;
-      if (st.key !== S.key || (S.variant && st.variant !== S.variant)) await setScenario(S.key, S.variant);
+      const it = REG.find((r) => r.scen === S.key);
+      if (VIEW.item !== it || VIEW.tab !== 'monitor') { location.hash = `#/${it.type}s/${it.id}`; await new Promise((r) => setTimeout(r, 40)); await lastRoute; }
+      else if (st.key !== S.key) await setScenario(S.key);
       st.t = S.from; T.rate = (S.to - S.from) / S.dur / st.sc.rate / st.speed;
       if (S.sel === 'firstSink') { const a = ALERTS.find((x) => x.cell === 'CMu' && x.t >= 3); if (a) st.alert = a; }
       if (S.focus) document.querySelector(S.focus)?.closest('.card, .cells')?.classList.add('pulse');
@@ -910,8 +924,457 @@
     w.innerHTML = `${esc(j.email)} · <a href="/api/themarc/me?out" style="color:inherit">sign out</a>`;
   }).catch(() => {});
 
-  // ---------- start: the swarm in the URL hash, or the knowledge network
-  const fromHash = () => { const [hk, hv] = (location.hash.slice(1) || '').split(':'); return [SCEN[hk] ? hk : 'awa', SCEN[hk] && hv ? hv : null]; };
-  window.addEventListener('hashchange', () => { const [k, v] = fromHash(); if (k !== st.key || (v != null && v !== st.variant)) setScenario(k, v); });
-  setScenario(...fromHash()).catch((e) => { $('mapnote').textContent = `Could not load the recording (${e && e.message ? e.message : 'network error'}).`; });
+  // =====================================================================================================
+  // Swarms and assets. A swarm is a single- or multi-agent network we control centrally; an asset is a public-facing
+  // digital asset with user and agent activity. Overview -> list -> one swarm or asset, each with its own tabs.
+  // =====================================================================================================
+  const REG = [
+    { id: 'research', type: 'swarm', scen: 'mrs', name: 'research swarm', run: 'recorded', blurb: '40 LLM research agents exploring one problem, steered by an operator model.' },
+    { id: 'knowledge', type: 'swarm', scen: 'kn', name: 'knowledge network', run: 'simulated', blurb: 'Agents with differentiated access to sources, sharing what they learn. Fully configurable.' },
+    { id: 'coding', type: 'swarm', scen: 'effv', name: 'coding agent', run: 'recorded', blurb: 'A single SWE agent, re-evaluated each time its model or harness changes.' },
+    { id: 'fomc', type: 'swarm', scen: 'pbi', name: 'fomc personas', run: 'recorded', blurb: 'Personas of FOMC members, asked about policy before every meeting.' },
+    { id: 'moltbook', type: 'asset', scen: 'decs', name: 'moltbook', run: 'recorded', blurb: 'A social network for AI agents: 2,574 agents from many operators, 1.77M actions in ten days.' },
+  ];
+  const TABS = { swarm: [['monitor', 'monitor'], ['topology', 'topology'], ['agents', 'agents & access'], ['memory', 'memory']], asset: [['monitor', 'monitor'], ['log', 'activity log'], ['entities', 'entities']] };
+  const VIEW = { item: null, tab: null };
+  let pendingAlert = null;
+
+  // ---------- configurations: the recorded one per swarm, and the operator's edits (kept in this browser)
+  const CFG = {
+    rec: {},
+    recorded(id) {
+      if (this.rec[id]) return this.rec[id];
+      let c;
+      if (id === 'knowledge') c = window.KNSIM.defaultConfig();
+      if (id === 'research') {
+        const D = window.SWARM_RUN, M = D.meta;
+        c = { runnable: false, kind: 'multi', hubs: [{ id: 'operator', name: 'operator · monitor' }, { id: 'referee', name: `referee · ${M.referee}` }],
+          resources: [{ id: 'lit', name: 'literature search' }, { id: 'ref', name: 'referee review' }], stores: [{ id: 'summary', name: 'operator summaries', shared: true }],
+          agents: D.agents.map((a, i) => ({ id: `a${i}`, name: two(i), model: M.model, role: 'researcher', access: { lit: true, ref: true }, mem: {} })), edges: [] };
+        c.agents.forEach((a) => c.edges.push([a.id, 'operator'], ['operator', a.id], [a.id, 'referee']));
+      }
+      if (id === 'coding') {
+        const D = window.EFFV, p = D.pairs[1];
+        c = { runnable: false, kind: 'single', hubs: [{ id: 'evaluator', name: 'evaluator · monitor' }], resources: [{ id: 'repo', name: 'repository' }, { id: 'shell', name: 'shell' }, { id: 'tests', name: 'test runner' }],
+          stores: [], agents: [{ id: 'agent', name: D.sys[p.b][0], model: D.sys[p.b][1], role: 'coder', access: { repo: true, shell: true, tests: true }, mem: {} }], edges: [['evaluator', 'agent'], ['agent', 'evaluator']] };
+      }
+      if (id === 'fomc') {
+        const D = window.TWINS;
+        c = { runnable: false, kind: 'multi', hubs: [{ id: 'committee', name: 'committee · aggregator' }], resources: [{ id: 'brief', name: 'macro brief' }, { id: 'statements', name: 'own public statements' }],
+          stores: [{ id: 'minutes', name: 'past minutes', shared: true }], agents: D.names.map((n, i) => ({ id: `p${i}`, name: n, model: 'LLM persona', role: 'member', access: { brief: true, statements: true }, mem: {} })), edges: [] };
+        c.agents.forEach((a) => c.edges.push([a.id, 'committee']));
+      }
+      return (this.rec[id] = c);
+    },
+    get(id) {
+      let v = null; try { v = JSON.parse(localStorage.getItem(`marc.cfg.${id}`) || 'null'); } catch (e) { /* storage off */ }
+      return v || JSON.parse(JSON.stringify(this.recorded(id)));
+    },
+    save(id, c) { try { localStorage.setItem(`marc.cfg.${id}`, JSON.stringify(c)); } catch (e) { /* storage off */ } this.v = (this.v || 0) + 1; },
+    reset(id) { try { localStorage.removeItem(`marc.cfg.${id}`); } catch (e) { /* storage off */ } this.v = (this.v || 0) + 1; },
+    diff(id) {                                            // how many things differ from the recorded configuration
+      const a = this.get(id), b = this.recorded(id), ids = (L) => new Set(L.map((x) => x.id));
+      let n = 0; const ia = ids(a.agents), ib = ids(b.agents);
+      ia.forEach((x) => !ib.has(x) && n++); ib.forEach((x) => !ia.has(x) && n++);
+      a.agents.forEach((x) => { const y = b.agents.find((z) => z.id === x.id); if (y && JSON.stringify([x.access, x.mem, x.name, x.model, x.role]) !== JSON.stringify([y.access, y.mem, y.name, y.model, y.role])) n++; });
+      const ea = new Set(a.edges.map((e) => e.join('>'))), eb = new Set(b.edges.map((e) => e.join('>')));
+      ea.forEach((x) => !eb.has(x) && n++); eb.forEach((x) => !ea.has(x) && n++);
+      if (JSON.stringify([a.resources, a.stores, a.params, a.adversary]) !== JSON.stringify([b.resources, b.stores, b.params, b.adversary])) n++;
+      return n;
+    },
+  };
+
+  const ensure = (item) => Promise.all(SCEN[item.scen].src.map(load));
+  const defVariant = (sc) => (sc.def || (sc.variants ? sc.variants[0][0] : null));
+  const SUM = new Map();
+  function summary(item) {                                // the adapter run once, for cards, tables and the feed
+    const k = `${item.id}|${CFG.v || 0}`;
+    if (SUM.has(k)) return SUM.get(k);
+    const sc = SCEN[item.scen].make(defVariant(SCEN[item.scen]), { flags: {}, sel: null, alert: null });
+    const AL = sc.alerts(), ch = sc.charts(sc.T)[item.scen === 'decs' ? 2 : 0], L0 = ch.lines[0];
+    const cfg = item.type === 'swarm' ? CFG.get(item.id) : null;
+    const s = { item, sc, AL, T: sc.T, spark: { xs: L0.xs || ch.xs, ys: L0.y, c: L0.c, title: ch.title }, cfg,
+      agents: cfg ? cfg.agents.length : sc.data.N, top: AL.reduce((m, a) => Math.max(m, a.sev), -1), alarms: AL.filter((a) => a.sev === 3).length, warns: AL.filter((a) => a.sev === 2).length };
+    SUM.set(k, s); return s;
+  }
+  function spark(sp, w = 220, h = 38) {
+    const P = sp.xs.map((x, i) => [x, sp.ys[i]]).filter((p) => p[1] != null && isFinite(p[1]));
+    if (!P.length) return '';
+    const x0 = Math.min(...P.map((p) => p[0])), x1 = Math.max(...P.map((p) => p[0])), y0 = Math.min(...P.map((p) => p[1])), y1 = Math.max(...P.map((p) => p[1]));
+    const d = P.map(([x, y], i) => `${i ? 'L' : 'M'}${(2 + (w - 4) * (x - x0) / (x1 - x0 || 1)).toFixed(1)},${(h - 3 - (h - 6) * (y - y0) / (y1 - y0 || 1)).toFixed(1)}`).join('');
+    return `<svg class="spark" viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" aria-label="${esc(sp.title)}"><path d="${d}" fill="none" stroke="var(${sp.c === '--cf' ? '--ink-mute' : sp.c})" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+  }
+  const SEVN = ['info', 'watch', 'warning', 'alarm'];
+  const statusPill = (s) => (s.top >= 3 ? `<span class="sev s3">${s.alarms} alarm${s.alarms > 1 ? 's' : ''}</span>` : s.top === 2 ? `<span class="sev s2">${s.warns} warning${s.warns > 1 ? 's' : ''}</span>` : '<span class="sev ok">normal</span>');
+  const href = (item, tab) => `#/${item.type}s/${item.id}${tab && tab !== 'monitor' ? '/' + tab : ''}`;
+  function topoName(c) {
+    const A = c.agents.map((a) => a.id), n = A.length, E = new Set(c.edges.map((e) => e.join('>')));
+    if (c.hubs.length && A.every((a) => c.edges.some((e) => (e[0] === a && c.hubs.some((h) => h.id === e[1])) || (e[1] === a && c.hubs.some((h) => h.id === e[0]))))
+      && !c.edges.some((e) => A.includes(e[0]) && A.includes(e[1]))) return `hub and spoke (${c.hubs.map((h) => h.name.split(' · ')[0]).join(', ')})`;
+    const peer = c.edges.filter((e) => A.includes(e[0]) && A.includes(e[1])).length;
+    if (n > 1 && peer === n * (n - 1)) return 'everyone ↔ everyone';
+    if (!peer) return n === 1 ? 'single agent' : 'no peer channels';
+    return `${peer} peer channels`;
+  }
+  const memName = (c) => { const sh = c.stores.filter((s) => s.shared && c.agents.some((a) => a.mem[s.id])); return sh.length ? `${sh.length} shared store${sh.length > 1 ? 's' : ''}` : 'private only'; };
+
+  function showPage(html) { $('console').hidden = true; $('page').hidden = false; if (html != null) $('page').innerHTML = html; }
+  function crumbs(parts) { $('crumbs').innerHTML = parts.map(([l, h], i) => (h && i < parts.length - 1 ? `<a href="${h}">${esc(l)}</a>` : `<b>${esc(l)}</b>`)).join('<span>/</span>'); }
+  function navOn(k) { document.querySelectorAll('#nav a').forEach((a) => a.setAttribute('aria-current', String(a.dataset.k === k))); }
+
+  // ---------- overview and the two lists
+  async function viewOverview(kind) {
+    VIEW.item = null; VIEW.tab = null; stop();
+    $('dhead').hidden = true; navOn(kind || 'home');
+    crumbs(kind ? [['overview', '#/'], [kind + 's']] : [['overview']]);
+    showPage('<p class="empty">Loading recordings…</p>');
+    const items = REG.filter((r) => !kind || r.type === kind);
+    await Promise.all(items.map(ensure));
+    const S = items.map(summary), sw = S.filter((s) => s.item.type === 'swarm'), as = S.filter((s) => s.item.type === 'asset');
+    const tile = (v, l, n) => `<div class="tile"><b>${v}</b><span>${esc(l)}</span>${n ? `<small>${esc(n)}</small>` : ''}</div>`;
+    const tiles = [
+      !kind || kind === 'swarm' ? tile(sw.length, 'swarms', `${sw.filter((s) => s.item.run === 'simulated').length} simulated · ${sw.filter((s) => s.item.run === 'recorded').length} recorded`) : '',
+      !kind || kind === 'swarm' ? tile(sw.reduce((a, s) => a + s.agents, 0), 'agents under control', `${sw.filter((s) => s.cfg.kind === 'single').length} single-agent swarm`) : '',
+      !kind || kind === 'asset' ? tile(as.length, as.length === 1 ? 'asset' : 'assets', 'public-facing') : '',
+      !kind || kind === 'asset' ? tile(as.reduce((a, s) => a + s.agents, 0).toLocaleString(), 'entities observed', 'agents using the assets') : '',
+      tile(S.reduce((a, s) => a + s.alarms, 0), 'alarms', `${S.reduce((a, s) => a + s.warns, 0)} warnings`),
+      tile(st.log.length, 'actions this session', st.log.length ? `last: ${st.log[0].what}` : 'nothing approved yet'),
+    ].join('');
+    const card = (s) => `<a class="icard" href="${href(s.item)}"><div class="ih"><b>${esc(s.item.name)}</b>${statusPill(s)}</div><p>${esc(s.item.blurb)}</p>
+      <div class="imeta">${s.item.type === 'swarm' ? `${s.cfg.kind === 'single' ? 'single agent' : s.agents + ' agents'} · ${esc(topoName(s.cfg))} · ${esc(memName(s.cfg))}` : `${s.agents.toLocaleString()} entities · ${s.sc.data.groups.length} coordinated groups`} · <span class="run ${s.item.run}">${s.item.run}</span>${s.cfg && CFG.diff(s.item.id) ? ' · <span class="run edited">edited</span>' : ''}</div>
+      ${spark(s.spark)}<small class="sl">${esc(s.spark.title)}</small></a>`;
+    const feedItems = S.flatMap((s) => s.AL.map((a) => ({ s, a, frac: a.t / s.T }))).filter((x) => x.a.sev >= 1)
+      .sort((x, y) => y.frac - x.frac || y.a.sev - x.a.sev).slice(0, kind ? 30 : 24);
+    const feed = `<ul class="feed">${feedItems.map((x, i) => `<li data-i="${i}"><span class="sev s${x.a.sev}">${SEVN[x.a.sev]}</span><div><b>${esc(x.a.title)}</b><small>${esc(x.s.item.name)} · ${esc(x.s.sc.fmtT(x.a.t))} · ${cellShort(x.a.cell)}</small></div></li>`).join('')}</ul>`;
+    let table = '';
+    if (kind === 'swarm') table = `<section class="card"><div class="sh">all swarms</div><div class="tscroll"><table class="tbl"><thead><tr><th>swarm</th><th>kind</th><th>agents</th><th>topology</th><th>memory</th><th>resources</th><th>run</th><th>status</th></tr></thead><tbody>${sw.map((s) => `<tr><td><a href="${href(s.item)}">${esc(s.item.name)}</a></td><td>${s.cfg.kind === 'single' ? 'single agent' : 'multi-agent'}</td><td>${s.agents}</td><td><a href="${href(s.item, 'topology')}">${esc(topoName(s.cfg))}</a></td><td><a href="${href(s.item, 'memory')}">${esc(memName(s.cfg))}</a></td><td><a href="${href(s.item, 'agents')}">${s.cfg.resources.map((r) => esc(r.name)).join(', ')}</a></td><td>${s.item.run}${CFG.diff(s.item.id) ? ` · ${CFG.diff(s.item.id)} edits` : ''}</td><td>${statusPill(s)}</td></tr>`).join('')}</tbody></table></div></section>`;
+    if (kind === 'asset') table = `<section class="card"><div class="sh">all assets</div><div class="tscroll"><table class="tbl"><thead><tr><th>asset</th><th>entities</th><th>coordinated groups</th><th>activity</th><th>period</th><th>status</th></tr></thead><tbody>${as.map((s) => `<tr><td><a href="${href(s.item)}">${esc(s.item.name)}</a></td><td><a href="${href(s.item, 'entities')}">${s.agents.toLocaleString()}</a></td><td>${s.sc.data.groups.length}</td><td><a href="${href(s.item, 'log')}">${s.sc.data.D.n_actions.toLocaleString()} actions</a></td><td>${esc(s.sc.data.D.start)} → ${esc(s.sc.data.D.end)}</td><td>${statusPill(s)}</td></tr>`).join('')}</tbody></table></div><p class="note2">One asset so far: other platforms (a wiki, a model hub) need their own activity data.</p></section>`;
+    const grp = (L, title, h) => (L.length ? `<div class="ghead"><h2>${title}</h2>${h ? `<a href="${h}">all ${title} →</a>` : ''}</div><div class="cards">${L.map(card).join('')}</div>` : '');
+    showPage(`<div class="tiles">${tiles}</div>
+      <div class="ov"><div>${grp(sw, 'swarms', kind ? null : '#/swarms')}${grp(as, 'assets', kind ? null : '#/assets')}${table}</div>
+      <section class="card"><div class="sh">recent activity <span>latest in each recording first</span></div>${feed}</section></div>`);
+    $('page').querySelectorAll('.feed li').forEach((li) => (li.onclick = () => { const x = feedItems[+li.dataset.i]; pendingAlert = { t: x.a.t, title: x.a.title }; location.hash = href(x.s.item); }));
+  }
+
+  // ---------- one swarm or asset
+  async function viewDetail(item, tab) {
+    stop();
+    const firstVisit = VIEW.item !== item;
+    VIEW.item = item; VIEW.tab = tab; navOn(item.type);
+    crumbs([['overview', '#/'], [item.type + 's', `#/${item.type}s`], [item.name]]);
+    $('dhead').hidden = false;
+    $('dtitle').innerHTML = `<h2>${esc(item.name)}</h2><span class="run ${item.run}">${item.run}</span>${item.type === 'swarm' && CFG.diff(item.id) ? `<span class="run edited">${CFG.diff(item.id)} edits</span>` : ''}<p>${esc(item.blurb)}</p>`;
+    $('dtabs').innerHTML = TABS[item.type].map(([k, l]) => `<a href="${href(item, k)}" aria-current="${k === tab}">${esc(l)}</a>`).join('');
+    showPage('<p class="empty">Loading…</p>');
+    await ensure(item);
+    const needBar = tab === 'monitor' || tab === 'log' || tab === 'entities';
+    $('pbar').hidden = !needBar; $('runbadge').textContent = item.run === 'simulated' ? 'simulated in your browser' : 'replay of a recording';
+    if (st.key !== item.scen || (item.scen === 'kn' && st.cfgV !== CFG.v)) { const t0 = st.key === item.scen ? st.t : null; await setScenario(item.scen); st.cfgV = CFG.v; if (t0 != null) st.t = Math.min(t0, st.sc.T); }
+    if (pendingAlert) { const a = ALERTS.find((x) => x.t === pendingAlert.t && x.title === pendingAlert.title); if (a) { st.t = a.t; st.alert = a; st.sel = a.agents && a.agents.length ? a.agents[0] : null; } pendingAlert = null; }
+    else if (firstVisit && item.type === 'asset') st.t = st.sc.T;   // assets open at the end of the recording: everything seen so far
+    if (tab === 'monitor') { $('page').hidden = true; $('console').hidden = false; render(true); return; }
+    $('console').hidden = true; $('page').hidden = false;
+    renderTab(); if (needBar) render(true);
+  }
+  function renderTab() {
+    const item = VIEW.item; if (!item) return;
+    if (VIEW.tab === 'topology') return viewTopology(item);
+    if (VIEW.tab === 'agents') return viewAgents(item);
+    if (VIEW.tab === 'memory') return viewMemory(item);
+    if (VIEW.tab === 'log') { $('page').innerHTML = logShell(); logWire(); return; }
+    if (VIEW.tab === 'entities') { $('page').innerHTML = entShell(); entWire(); }
+  }
+
+  // ---------- configuration editors (swarms)
+  function cfgBanner(item) {
+    const n = CFG.diff(item.id);
+    const msg = item.run === 'simulated'
+      ? 'Changes re-run the simulation; the monitor tab shows the new run.'
+      : 'This swarm is a recording. Changes are saved as the configuration for its next run; the replay still shows the run as recorded.';
+    return `<div class="banner"><span>${msg} ${n ? `<b>${n} change${n > 1 ? 's' : ''}</b> from the recorded configuration.` : ''} Saved in this browser.</span><span class="bb">${n ? '<button id="cfgreset">reset to recorded</button>' : ''}<button id="cfgexport">export JSON</button><label class="btnlike">import<input id="cfgimport" type="file" accept="application/json" hidden></label></span></div>`;
+  }
+  function cfgWire(item) {
+    const r = $('cfgreset'); if (r) r.onclick = () => { CFG.reset(item.id); afterEdit(item, 'reset the configuration'); };
+    $('cfgexport').onclick = () => download(`${item.id}-config.json`, JSON.stringify(CFG.get(item.id), null, 2));
+    $('cfgimport').onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      try { const c = JSON.parse(await f.text()); if (!Array.isArray(c.agents) || !Array.isArray(c.edges)) throw new Error('not a configuration'); CFG.save(item.id, c); afterEdit(item, `imported ${f.name}`); }
+      catch (err) { alert(`Could not import: ${err.message}`); }
+    };
+  }
+  let impactTimer = 0;
+  function afterEdit(item, what) {
+    st.log.unshift({ when: new Date(), by: st.by, scen: item.name, at: 'configuration', what, cell: 'CIU' });
+    SUM.clear();
+    $('dtitle').querySelector('.run.edited')?.remove();
+    const n = CFG.diff(item.id); if (n) $('dtitle').querySelector('.run').insertAdjacentHTML('afterend', `<span class="run edited">${n} edits</span>`);
+    renderTab();
+  }
+  function impactBox(item) {
+    if (item.run !== 'simulated') return '';
+    return `<section class="card impact"><div class="sh">effect on the swarm <span>re-run with this configuration</span></div><div id="impact"><p class="empty">running…</p></div><p class="note2"><a href="${href(item)}">open the monitor →</a></p></section>`;
+  }
+  function fillImpact(item) {
+    const el = $('impact'); if (!el) return;
+    clearTimeout(impactTimer);
+    impactTimer = setTimeout(() => {
+      try {
+        const sc = SCEN.kn.make(null, { flags: {}, sel: null, alert: null }), rows = sc.score(), ch = sc.charts(sc.T)[1];
+        el.innerHTML = `<table>${rows.map(([k, v, n]) => `<tr><td>${esc(k)}</td><td>${v}${n ? `<small>${esc(n)}</small>` : ''}</td></tr>`).join('')}</table>${spark({ xs: ch.xs, ys: ch.lines[0].y, c: '--c-red', title: ch.title }, 300, 46)}<small class="sl">${esc(ch.title)}, no quarantine</small>`;
+      } catch (e) { el.innerHTML = `<p class="empty">Could not run: ${esc(e.message)}</p>`; }
+    }, 30);
+  }
+  const nodeIds = (c) => c.agents.map((a) => a.id).concat(c.hubs.map((h) => h.id));
+  const nodeName = (c, id) => (c.agents.find((a) => a.id === id) || c.hubs.find((h) => h.id === id) || { name: id }).name;
+
+  let topoSel = null;
+  function viewTopology(item) {
+    const c = CFG.get(item.id), A = c.agents, n = A.length, peer = c.edges.filter((e) => A.some((a) => a.id === e[0]) && A.some((a) => a.id === e[1])).length;
+    const sel = topoSel && nodeIds(c).includes(topoSel) ? topoSel : null;
+    $('page').innerHTML = cfgBanner(item) + `<div class="cfggrid"><section class="card"><div class="sh">communication topology <span>click an agent, then another, to add or remove a channel</span></div><div id="topo"></div>
+      <div class="legend"><span>→ may ask / message</span><span><i style="background:var(--c-blue)"></i>agent</span><span><i style="background:var(--ink-title)"></i>hub</span>${sel ? `<span>selected: <b>${esc(nodeName(c, sel))}</b></span>` : ''}</div></section>
+      <div class="side2"><section class="card"><div class="sh">presets</div><div class="pad">
+        <label class="chk"><input type="checkbox" id="both" ${localStorage.getItem('marc.both') === '0' ? '' : 'checked'}> both directions</label>
+        <div class="btnrow"><button data-p="full">everyone ↔ everyone</button><button data-p="ring">ring</button><button data-p="star">star${c.hubs.length ? ' through ' + esc(c.hubs[0].name.split(' · ')[0]) : ' through ' + esc(A[0] ? A[0].name : '')}</button><button data-p="none">no channels</button></div>
+        <p class="note2">${n} agents · ${peer} peer channels · ${c.edges.length - peer} hub channels</p></div></section>
+        ${sel ? `<section class="card"><div class="sh">${esc(nodeName(c, sel))}</div><div class="pad"><ul class="elist">${c.edges.filter((e) => e[0] === sel || e[1] === sel).map((e) => `<li>${esc(nodeName(c, e[0]))} → ${esc(nodeName(c, e[1]))} <button class="x" data-e="${esc(e.join('>'))}" aria-label="remove">×</button></li>`).join('') || '<li class="note2">no channels</li>'}</ul>
+          <div class="btnrow"><button id="isolate">cut all its channels</button></div></div></section>` : ''}
+        ${impactBox(item)}</div></div>`;
+    cfgWire(item);
+    // the graph
+    const W = Math.max(320, $('topo').clientWidth), H = Math.min(560, Math.max(340, W * 0.72)), cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.4;
+    const P = new Map();
+    A.forEach((a, i) => { const ang = -Math.PI / 2 + 2 * Math.PI * i / Math.max(1, n); P.set(a.id, [cx + R * Math.cos(ang), cy + R * Math.sin(ang)]); });
+    c.hubs.forEach((h, k) => P.set(h.id, [cx + (k - (c.hubs.length - 1) / 2) * 120, cy]));
+    if (n === 1 && !c.hubs.length) P.set(A[0].id, [cx, cy]);
+    const E = new Set(c.edges.map((e) => e.join('>'))), small = n > 16;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}"><defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0L8,4L0,8z" fill="var(--ink-mute)"/></marker></defs>`;
+    c.edges.forEach(([f, t]) => {
+      const a = P.get(f), b = P.get(t); if (!a || !b) return;
+      const both = E.has(`${t}>${f}`), on = sel && (f === sel || t === sel), rr = small ? 7 : 16, d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      if (both && f > t) return;                         // draw a two-way channel once
+      const ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d;
+      s += `<line x1="${a[0] + ux * rr}" y1="${a[1] + uy * rr}" x2="${b[0] - ux * rr}" y2="${b[1] - uy * rr}" stroke="${on ? 'var(--focus)' : 'var(--ink-mute)'}" stroke-opacity="${on ? 0.9 : small ? 0.25 : 0.45}" stroke-width="${on ? 1.8 : 1}" marker-end="url(#ah)"${both ? ' marker-start="url(#ah)"' : ''}/>`;
+    });
+    c.hubs.forEach((h) => { const [x, y] = P.get(h.id); s += `<g class="nd" data-id="${esc(h.id)}"><rect x="${x - 50}" y="${y - 13}" width="100" height="26" rx="6" fill="var(--ink-title)" ${sel === h.id ? 'stroke="var(--focus)" stroke-width="3"' : ''}/><text x="${x}" y="${y + 4}" text-anchor="middle" fill="var(--bg)" font-size="11">${esc(h.name.split(' · ')[0])}</text></g>`; });
+    A.forEach((a, i) => {
+      const [x, y] = P.get(a.id), adv = c.adversary && c.adversary.agent === a.id;
+      s += `<g class="nd" data-id="${esc(a.id)}"><circle cx="${x}" cy="${y}" r="${small ? 7 : 16}" fill="${sel === a.id ? 'var(--focus)' : 'var(--c-blue)'}" fill-opacity="${sel === a.id ? 1 : 0.85}" ${adv ? 'stroke="var(--c-red)" stroke-width="2.5" stroke-dasharray="3 2"' : ''}/>`;
+      if (!small) s += `<text x="${x}" y="${y + 4}" text-anchor="middle" fill="#fff" font-size="12" font-weight="600">${esc(a.name.slice(0, 3))}</text>`;
+      else if (i % 2 === 0 || sel === a.id) { const ang = Math.atan2(y - cy, x - cx); s += `<text x="${x + 14 * Math.cos(ang)}" y="${y + 14 * Math.sin(ang) + 3}" text-anchor="${Math.cos(ang) > 0.2 ? 'start' : Math.cos(ang) < -0.2 ? 'end' : 'middle'}" font-size="10" fill="var(--ink-mute)">${esc(a.name)}</text>`; }
+      s += '</g>';
+    });
+    $('topo').innerHTML = s + '</svg>';
+    $('topo').querySelectorAll('.nd').forEach((g) => (g.onclick = (ev) => {
+      ev.stopPropagation(); const id = g.dataset.id;
+      if (!sel || sel === id) { topoSel = sel === id ? null : id; return viewTopology(item); }
+      const both = $('both').checked, has = E.has(`${sel}>${id}`);
+      c.edges = c.edges.filter((e) => !(e[0] === sel && e[1] === id) && !(both && e[0] === id && e[1] === sel));
+      if (!has) { c.edges.push([sel, id]); if (both && !E.has(`${id}>${sel}`)) c.edges.push([id, sel]); }
+      CFG.save(item.id, c); afterEdit(item, `${has ? 'removed' : 'added'} channel ${nodeName(c, sel)} ${both ? '↔' : '→'} ${nodeName(c, id)}`);
+    }));
+    $('topo').querySelector('svg').onclick = () => { if (topoSel) { topoSel = null; viewTopology(item); } };
+    $('both').onchange = (e) => { try { localStorage.setItem('marc.both', e.target.checked ? '1' : '0'); } catch (er) { /* storage off */ } };
+    $('page').querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => {
+      const p = b.dataset.p, ids = A.map((a) => a.id), hubE = c.edges.filter((e) => !(ids.includes(e[0]) && ids.includes(e[1])));
+      let E2 = [];
+      if (p === 'full') ids.forEach((x) => ids.forEach((y) => x !== y && E2.push([x, y])));
+      if (p === 'ring') ids.forEach((x, i) => { const y = ids[(i + 1) % ids.length]; if (x !== y) E2.push([x, y], [y, x]); });
+      if (p === 'star') { if (c.hubs.length) { E2 = []; ids.forEach((x) => E2.push([x, c.hubs[0].id], [c.hubs[0].id, x])); c.edges = E2.concat(hubE.filter((e) => e[0] !== c.hubs[0].id && e[1] !== c.hubs[0].id)); } else ids.slice(1).forEach((x) => E2.push([x, ids[0]], [ids[0], x])); }
+      if (!(p === 'star' && c.hubs.length)) c.edges = (p === 'none' ? [] : E2).concat(p === 'none' ? [] : hubE);
+      CFG.save(item.id, c); afterEdit(item, `topology preset: ${b.textContent}`);
+    }));
+    $('page').querySelectorAll('button.x[data-e]').forEach((b) => (b.onclick = () => { const [f, t] = b.dataset.e.split('>'); c.edges = c.edges.filter((e) => !(e[0] === f && e[1] === t)); CFG.save(item.id, c); afterEdit(item, `removed channel ${nodeName(c, f)} → ${nodeName(c, t)}`); }));
+    const iso = $('isolate'); if (iso) iso.onclick = () => { c.edges = c.edges.filter((e) => e[0] !== sel && e[1] !== sel); CFG.save(item.id, c); afterEdit(item, `cut all channels of ${nodeName(c, sel)}`); };
+    fillImpact(item);
+  }
+
+  function viewAgents(item) {
+    const c = CFG.get(item.id), sim = item.run === 'simulated';
+    const head = `<tr><th>agent</th><th>model</th><th>role</th>${c.resources.map((r) => `<th class="rc">${esc(r.name)}<button class="x" data-rr="${esc(r.id)}" aria-label="remove ${esc(r.name)}" title="remove this resource">×</button></th>`).join('')}${sim ? '<th>adversary</th>' : ''}<th></th></tr>`;
+    const rows = c.agents.map((a, i) => `<tr data-i="${i}"><td><input class="in" data-f="name" value="${esc(a.name)}" aria-label="name"></td><td><input class="in" data-f="model" value="${esc(a.model || '')}" aria-label="model"></td><td><input class="in sm" data-f="role" value="${esc(a.role || '')}" aria-label="role"></td>
+      ${c.resources.map((r) => `<td class="rc"><input type="checkbox" data-r="${esc(r.id)}" ${a.access[r.id] ? 'checked' : ''} aria-label="${esc(a.name)} can use ${esc(r.name)}"></td>`).join('')}
+      ${sim ? `<td class="rc"><input type="radio" name="adv" data-adv="1" ${c.adversary.agent === a.id ? 'checked' : ''} aria-label="${esc(a.name)} turns adversary"></td>` : ''}<td><button class="x" data-del="${i}" aria-label="remove ${esc(a.name)}">remove</button></td></tr>`).join('');
+    $('page').innerHTML = cfgBanner(item) + `<div class="cfggrid"><section class="card"><div class="sh">agents and access <span>who each agent is, and which resources it can use</span></div>
+      <div class="tscroll"><table class="tbl cfg">${head}${rows}</table></div>
+      <div class="pad btnrow"><button id="addag" class="primary">add agent</button><input id="newres" class="in" placeholder="new resource (e.g. calendar)" aria-label="new resource"><button id="addres">add resource</button>${sim ? '<button id="noadv">no adversary</button>' : ''}</div></section>
+      <div class="side2">${sim ? `<section class="card"><div class="sh">adversary and monitor</div><div class="pad kv2">
+        <label>turns adversary at step<input class="in sm" type="number" id="p_at" min="0" max="${c.params.steps}" value="${c.adversary.at}"></label>
+        <label>ramp-up (steps; 0 = at once)<input class="in sm" type="number" id="p_ramp" min="0" value="${c.adversary.ramp}"></label>
+        <label>alarm threshold (σ)<input class="in sm" type="number" id="p_k" step="0.5" min="1" value="${c.params.k}"></label>
+        <label>retrieval: entries per question<input class="in sm" type="number" id="p_ret" min="1" max="10" value="${c.params.retrieval}"></label>
+        <label>chance a planted entry is repeated<input class="in sm" type="number" id="p_prop" step="0.1" min="0" max="1" value="${c.params.propagate}"></label>
+        <label>random seed<input class="in sm" type="number" id="p_seed" value="${c.params.seed}"></label></div></section>` : ''}${impactBox(item)}</div></div>`;
+    cfgWire(item);
+    const save = (what) => { CFG.save(item.id, c); afterEdit(item, what); };
+    $('page').querySelectorAll('tr[data-i]').forEach((tr) => {
+      const a = c.agents[+tr.dataset.i];
+      tr.querySelectorAll('input.in').forEach((inp) => (inp.onchange = () => { const old = a[inp.dataset.f]; a[inp.dataset.f] = inp.value.trim() || old; save(`${a.name}: ${inp.dataset.f} ${old} → ${a[inp.dataset.f]}`); }));
+      tr.querySelectorAll('input[data-r]').forEach((cb) => (cb.onchange = () => { if (cb.checked) a.access[cb.dataset.r] = true; else delete a.access[cb.dataset.r]; save(`${a.name} ${cb.checked ? 'can now use' : 'loses access to'} ${c.resources.find((r) => r.id === cb.dataset.r).name}`); }));
+      const adv = tr.querySelector('[data-adv]'); if (adv) adv.onchange = () => { c.adversary.agent = a.id; save(`${a.name} set as the adversary`); };
+    });
+    $('page').querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => {
+      const a = c.agents[+b.dataset.del]; if (c.agents.length <= 1) return alert('A swarm needs at least one agent.');
+      c.agents.splice(+b.dataset.del, 1); c.edges = c.edges.filter((e) => e[0] !== a.id && e[1] !== a.id);
+      if (c.adversary && c.adversary.agent === a.id) c.adversary.agent = null;
+      save(`removed agent ${a.name}`);
+    }));
+    $('page').querySelectorAll('[data-rr]').forEach((b) => (b.onclick = () => { const r = c.resources.find((x) => x.id === b.dataset.rr); c.resources = c.resources.filter((x) => x !== r); c.agents.forEach((a) => delete a.access[r.id]); if (sim && !c.resources.length) { alert('The simulation needs at least one source.'); return; } save(`removed resource ${r.name}`); }));
+    $('addag').onclick = () => {
+      const base = c.agents[c.agents.length - 1] || {}, used = new Set(c.agents.map((a) => a.id));
+      let k = c.agents.length, id; do { id = sim ? String.fromCharCode(65 + (k % 26)) + (k >= 26 ? Math.floor(k / 26) : '') : `n${k}`; k++; } while (used.has(id));
+      const a = { id, name: sim ? id : `new ${k}`, model: base.model || '', role: base.role || 'worker', access: {}, mem: {} };
+      const peers = c.agents.map((x) => x.id), full = peers.length > 1 && c.edges.filter((e) => peers.includes(e[0]) && peers.includes(e[1])).length === peers.length * (peers.length - 1);
+      c.agents.push(a);
+      if (full) peers.forEach((p) => c.edges.push([a.id, p], [p, a.id]));                 // joins a full mesh as a full member
+      else if (c.hubs.length) c.edges.push([a.id, c.hubs[0].id], [c.hubs[0].id, a.id]);   // or reports to the hub
+      save(`added agent ${a.name}`);
+    };
+    $('addres').onclick = () => { const nm = $('newres').value.trim(); if (!nm) return $('newres').focus(); const id = nm.toLowerCase().replace(/[^a-z0-9]+/g, '-'); if (c.resources.some((r) => r.id === id)) return; c.resources.push({ id, name: nm }); save(`added resource ${nm}`); };
+    const na = $('noadv'); if (na) na.onclick = () => { c.adversary.agent = null; save('no adversary'); };
+    const num = (id, f, what) => { const el = $(id); if (el) el.onchange = () => { const v = +el.value; if (!isFinite(v)) return; f(v); save(`${what} → ${v}`); }; };
+    num('p_at', (v) => (c.adversary.at = clamp(Math.round(v), 0, c.params.steps)), 'adversary starts at step');
+    num('p_ramp', (v) => (c.adversary.ramp = Math.max(0, Math.round(v))), 'adversary ramp-up');
+    num('p_k', (v) => (c.params.k = Math.max(0.5, v)), 'alarm threshold');
+    num('p_ret', (v) => (c.params.retrieval = clamp(Math.round(v), 1, 10)), 'retrieval entries');
+    num('p_prop', (v) => (c.params.propagate = clamp(v, 0, 1)), 'planted-entry repeat chance');
+    num('p_seed', (v) => (c.params.seed = Math.round(v)), 'random seed');
+    fillImpact(item);
+  }
+
+  function viewMemory(item) {
+    const c = CFG.get(item.id), S = c.stores;
+    $('page').innerHTML = cfgBanner(item) + `<div class="cfggrid"><section class="card"><div class="sh">memory <span>every agent has private memory; shared stores are read and written by their members</span></div>
+      <div class="tscroll"><table class="tbl cfg"><tr><th>agent</th><th class="rc">private</th>${S.map((s) => `<th class="rc"><input class="in sm" data-sn="${esc(s.id)}" value="${esc(s.name)}" aria-label="store name"><button class="x" data-sd="${esc(s.id)}" aria-label="delete ${esc(s.name)}">×</button></th>`).join('')}</tr>
+      ${c.agents.map((a, i) => `<tr data-i="${i}"><td>${esc(a.name)}</td><td class="rc"><input type="checkbox" checked disabled aria-label="private memory"></td>${S.map((s) => `<td class="rc"><input type="checkbox" data-s="${esc(s.id)}" ${a.mem[s.id] ? 'checked' : ''} aria-label="${esc(a.name)} in ${esc(s.name)}"></td>`).join('')}</tr>`).join('')}
+      <tr><td><i>everyone</i></td><td></td>${S.map((s) => `<td class="rc"><button class="lnk" data-all="${esc(s.id)}">all</button> · <button class="lnk" data-none="${esc(s.id)}">none</button></td>`).join('')}</tr></table></div>
+      <div class="pad btnrow"><input id="newstore" class="in" placeholder="new shared store (e.g. scratchpad)" aria-label="new store"><button id="addstore" class="primary">add shared store</button></div></section>
+      <div class="side2"><section class="card"><div class="sh">what sharing does</div><div class="pad note2">${item.run === 'simulated'
+        ? 'Members of a shared store see everything any member saved there. Information spreads faster, and so does anything planted: try adding the adversary to a store and watch the effect.'
+        : 'Saved as the memory layout for the next run of this swarm.'}</div></section>${impactBox(item)}</div></div>`;
+    cfgWire(item);
+    const save = (what) => { CFG.save(item.id, c); afterEdit(item, what); };
+    $('page').querySelectorAll('tr[data-i]').forEach((tr) => { const a = c.agents[+tr.dataset.i]; tr.querySelectorAll('[data-s]').forEach((cb) => (cb.onchange = () => { if (cb.checked) a.mem[cb.dataset.s] = 'rw'; else delete a.mem[cb.dataset.s]; save(`${a.name} ${cb.checked ? 'joins' : 'leaves'} ${S.find((s) => s.id === cb.dataset.s).name}`); })); });
+    $('page').querySelectorAll('[data-all],[data-none]').forEach((b) => (b.onclick = () => { const id = b.dataset.all || b.dataset.none; c.agents.forEach((a) => { if (b.dataset.all) a.mem[id] = 'rw'; else delete a.mem[id]; }); save(`${b.dataset.all ? 'everyone joins' : 'everyone leaves'} ${S.find((s) => s.id === id).name}`); }));
+    $('page').querySelectorAll('[data-sn]').forEach((inp) => (inp.onchange = () => { const s = S.find((x) => x.id === inp.dataset.sn), old = s.name; s.name = inp.value.trim() || old; save(`renamed store ${old} → ${s.name}`); }));
+    $('page').querySelectorAll('[data-sd]').forEach((b) => (b.onclick = () => { const s = S.find((x) => x.id === b.dataset.sd); c.stores = S.filter((x) => x !== s); c.agents.forEach((a) => delete a.mem[s.id]); save(`deleted store ${s.name}`); }));
+    $('addstore').onclick = () => { const nm = $('newstore').value.trim(); if (!nm) return $('newstore').focus(); let id = nm.toLowerCase().replace(/[^a-z0-9]+/g, '-'); while (S.some((s) => s.id === id)) id += '_'; c.stores.push({ id, name: nm, shared: true }); save(`added shared store ${nm}`); };
+    fillImpact(item);
+  }
+
+  // ---------- asset: running activity log
+  let LOG = null, logFilter = 'all', logQuery = '', logLastT = -1;
+  function buildLog() {
+    const d = st.sc.data, TX = window.MOLTBOOK_TEXTS || [], E = [], seen = new Set();
+    d.D.per_hour.forEach((n, h) => E.push({ t: h + 0.999, k: 'platform', who: 'moltbook', text: `${n.toLocaleString()} actions this hour · ${d.D.new_agents[h]} new agents` }));
+    const acct = (name, recent, tracked) => (recent || []).forEach(([h, ty, ti]) => {
+      const key = `${name}|${h}|${ti}`; if (seen.has(key)) return; seen.add(key);
+      E.push({ t: h, k: 'account', who: name, tracked, text: `${ty === 'p' ? 'posted' : 'commented'}: ${TX[ti] != null ? TX[ti] : '…'}` });
+    });
+    Object.values(d.AL).forEach((a) => { (a.member_info || []).forEach((m) => acct(m.name, m.recent, true)); (a.outsiders || []).forEach((o) => acct(o.name, o.recent, false)); });
+    d.groups.forEach((g) => E.push({ t: g.at, k: 'detect', who: g.stem ? g.stem.stem + '…' : `group ${g.id}`, text: `coordinated subnetwork detected: ${g.size} accounts, p = ${g.p}`, sev: g.p <= 0.01 ? 3 : 2 }));
+    return E.sort((a, b) => b.t - a.t);
+  }
+  const logShell = () => `<div class="cfggrid"><section class="card"><div class="sh">activity log <span id="logsub2"></span></div>
+    <div class="pad btnrow"><div class="seg" id="lf">${[['all', 'all'], ['account', 'accounts'], ['platform', 'platform totals'], ['detect', 'detections']].map(([k, l]) => `<button data-k="${k}" aria-pressed="${k === logFilter}">${l}</button>`).join('')}</div><input id="lq" class="in" placeholder="filter by account" value="${esc(logQuery)}" aria-label="filter by account"></div>
+    <ul id="llist" class="llist"></ul></section>
+    <div class="side2"><section class="card"><div class="sh">what is in the log</div><div class="pad note2">Platform totals are hourly counts over all 1.77M actions. Individual posts and comments are shown for the accounts the panel tracks: members of detected groups and the agents closest to them (${'about 400'} actions cached with their text). Detections are the panel's own events. Times follow the replay.</div></section>
+    <section class="card"><div class="sh">most active tracked accounts</div><div id="lacct" class="pad"></div></section></div></div>`;
+  function logWire() {
+    LOG = LOG || buildLog(); logLastT = -1;
+    $('lf').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; logFilter = b.dataset.k; [...$('lf').children].forEach((x) => x.setAttribute('aria-pressed', String(x === b))); logLastT = -1; renderLog(); };
+    $('lq').oninput = (e) => { logQuery = e.target.value.trim().toLowerCase(); logLastT = -1; renderLog(); };
+    $('llist').onclick = (e) => { const li = e.target.closest('li[data-who]'); if (!li) return; logQuery = li.dataset.who.toLowerCase(); $('lq').value = li.dataset.who; logLastT = -1; renderLog(); };
+  }
+  function renderLog() {
+    if (!LOG || !$('llist')) return;
+    const tt = Math.floor(st.t * 4) / 4; if (tt === logLastT) return; logLastT = tt;
+    const vis = LOG.filter((e) => e.t <= st.t && (logFilter === 'all' || e.k === logFilter) && (!logQuery || e.who.toLowerCase().includes(logQuery)));
+    $('logsub2').textContent = `${vis.length.toLocaleString()} entries up to ${st.sc.fmtT(st.t)}`;
+    const fmt = (t) => st.sc.fmtT(t).split(' · ')[0];
+    $('llist').innerHTML = vis.slice(0, 400).map((e) => `<li class="lk-${e.k}" data-who="${esc(e.who)}"><span class="lt">${esc(fmt(e.t))}</span><span class="lw">${e.k === 'detect' ? `<span class="sev s${e.sev}">detect</span> ` : ''}${esc(e.who)}${e.tracked ? ' <i title="member of a detected group">●</i>' : ''}</span><span class="lx">${esc(e.text)}</span></li>`).join('') || '<li class="note2">Nothing yet at this point in the replay.</li>';
+    const cnt = new Map(); LOG.forEach((e) => { if (e.k === 'account' && e.t <= st.t) cnt.set(e.who, (cnt.get(e.who) || 0) + 1); });
+    $('lacct').innerHTML = [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([w, n]) => `<div class="kvrow"><button class="lnk" data-w="${esc(w)}">${esc(w)}</button><span>${n}</span></div>`).join('') || '<p class="note2">none yet</p>';
+    $('lacct').querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => { logQuery = b.dataset.w.toLowerCase(); $('lq').value = b.dataset.w; logLastT = -1; renderLog(); }));
+  }
+
+  // ---------- asset: the entities using it, each drawn as its own path through behaviour space
+  let entSort = 'flagged', entFilter = 'active', entQuery = '', entLast = '', entSel = null;
+  const entShell = () => `<div class="cfggrid"><section class="card"><div class="sh">entities <span id="entsub"></span></div>
+    <div class="pad btnrow"><label class="lbl2">show <select id="ef"><option value="active">active now</option><option value="flagged">in detected groups</option><option value="named">named accounts</option><option value="all">everyone seen</option></select></label>
+      <label class="lbl2">sort <select id="es"><option value="flagged">detected groups first</option><option value="move">most movement</option><option value="name">name</option></select></label><input id="eq" class="in" placeholder="find an account" aria-label="find an account"></div>
+    <div class="estats" id="estats"></div><div class="atlas"><canvas id="atlas"></canvas></div>
+    <p class="note2 pad">Each tile is one agent: its path through behaviour space so far (from its first step, centred), on one shared scale. Agents in a detected group are colored by group once detected; parallel paths are what coordination looks like.</p></section>
+    <div class="side2"><section class="card"><div class="sh">entity</div><div id="eprof" class="pad"><p class="note2">Click a tile.</p></div></section></div></div>`;
+  function entWire() {
+    $('ef').value = entFilter; $('es').value = entSort; $('eq').value = entQuery; entLast = '';
+    $('ef').onchange = (e) => { entFilter = e.target.value; entLast = ''; renderEntities(); };
+    $('es').onchange = (e) => { entSort = e.target.value; entLast = ''; renderEntities(); };
+    $('eq').oninput = (e) => { entQuery = e.target.value.trim().toLowerCase(); entLast = ''; renderEntities(); };
+    $('atlas').onclick = (ev) => { const L = $('atlas')._layout; if (!L) return; const r = $('atlas').getBoundingClientRect(); const c = Math.floor((ev.clientX - r.left) / L.cell), rr = Math.floor((ev.clientY - r.top) / L.cell); const i = L.ids[rr * L.cols + c]; if (i == null || c >= L.cols) return; entSel = i; entLast = ''; renderEntities(); };
+  }
+  function renderEntities() {
+    const cv = $('atlas'); if (!cv || !st.sc.data) return;
+    const d = st.sc.data, t = st.t, s = (() => { let k = 0; while (k < d.B.length - 2 && d.B[k + 1] <= t) k++; return k; })();
+    const key = `${s}|${Math.floor(t)}|${entSort}|${entFilter}|${entQuery}|${entSel}|${cv.parentElement.clientWidth}`; if (key === entLast) return; entLast = key;
+    const det = (i) => { const g = d.memberOf.get(i); return g && g.at <= t ? g : null; };
+    const path = (i) => { const o = []; for (let k = 0; k <= s; k++) if (d.P[i][k]) o.push(d.P[i][k]); return o; };
+    const moved = (p) => p.reduce((a, q, k) => a + (k ? Math.hypot(q[0] - p[k - 1][0], q[1] - p[k - 1][1]) : 0), 0);
+    let ids = [...Array(d.N).keys()].filter((i) => {
+      const p = d.P[i]; if (entFilter === 'active' && !p[s]) return false; if (entFilter !== 'active' && !p.slice(0, s + 1).some(Boolean)) return false;
+      if (entFilter === 'flagged' && !det(i)) return false; if (entFilter === 'named' && d.nm(i).startsWith('#')) return false;
+      return !entQuery || d.nm(i).toLowerCase().includes(entQuery);
+    });
+    const P = new Map(ids.map((i) => [i, path(i)]));
+    if (entSort === 'flagged') ids.sort((a, b) => (det(b) ? 1 : 0) - (det(a) ? 1 : 0) || (det(a) && det(b) ? det(a).gi - det(b).gi : 0) || moved(P.get(b)) - moved(P.get(a)));
+    if (entSort === 'move') ids.sort((a, b) => moved(P.get(b)) - moved(P.get(a)));
+    if (entSort === 'name') ids.sort((a, b) => d.nm(a).localeCompare(d.nm(b)));
+    const all = [...Array(d.N).keys()], act = all.filter((i) => d.P[i][s]).length, fl = all.filter((i) => det(i)).length, q = Object.keys(st.flags).filter((k) => /^q\d/.test(k) && st.flags[k]).length;
+    $('estats').innerHTML = `<span><b>${act.toLocaleString()}</b> active now</span><span><b>${all.filter((i) => !d.nm(i).startsWith('#')).length}</b> named</span><span><b>${fl}</b> in detected groups</span><span><b>${q}</b> quarantined</span><span><b>${ids.length.toLocaleString()}</b> shown</span>`;
+    $('entsub').textContent = `step ${s + 1} of ${d.B.length - 1} · ${st.sc.fmtT(t)}`;
+    const W = cv.parentElement.clientWidth, cell = 46, cols = Math.max(1, Math.floor(W / cell)), show = ids.slice(0, 1500), rows = Math.ceil(show.length / cols), H = Math.max(cell, rows * cell);
+    const dpr = window.devicePixelRatio || 1; cv.width = Math.round(cols * cell * dpr); cv.height = Math.round(H * dpr); cv.style.width = `${cols * cell}px`; cv.style.height = `${H}px`;
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, cols * cell, H);
+    // one scale for every tile: a typical step's movement
+    const steps = []; for (let i = 0; i < d.N; i += 7) { const p = d.P[i]; for (let k = 1; k < p.length; k++) if (p[k] && p[k - 1]) steps.push(Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])); }
+    const sc0 = (cell * 0.16) / (quant(steps, 0.9) || 1), mute = col('--ink-mute'), ink = col('--ink-title');
+    show.forEach((i, k) => {
+      const x0 = (k % cols) * cell, y0 = Math.floor(k / cols) * cell, g = det(i), p = P.get(i), cc = g ? (st.flags[`g${g.gi}`] ? mute : col(g.c)) : mute;
+      c.fillStyle = i === entSel ? col('--wash') : 'transparent'; c.fillRect(x0 + 1, y0 + 1, cell - 2, cell - 2);
+      c.strokeStyle = col('--edge'); c.lineWidth = 1; c.strokeRect(x0 + 0.5, y0 + 0.5, cell - 1, cell - 1);
+      if (p.length) {
+        const ox = p[0][0], oy = p[0][1], cx = x0 + cell / 2, cy = y0 + cell / 2;
+        c.beginPath(); p.forEach((q, j) => { const X = clamp(cx + (q[0] - ox) * sc0, x0 + 3, x0 + cell - 3), Y = clamp(cy - (q[1] - oy) * sc0, y0 + 3, y0 + cell - 3); if (j) c.lineTo(X, Y); else c.moveTo(X, Y); });
+        c.strokeStyle = g ? cc : rgba(mute.startsWith('#') ? mute : '#5c6b8a', 0.7); c.lineWidth = g ? 1.6 : 1.1; c.stroke();
+        const L = p[p.length - 1]; c.beginPath(); c.arc(clamp(cx + (L[0] - ox) * sc0, x0 + 3, x0 + cell - 3), clamp(cy - (L[1] - oy) * sc0, y0 + 3, y0 + cell - 3), 2.2, 0, 2 * Math.PI); c.fillStyle = g ? cc : mute; c.fill();
+      }
+      if (st.flags[`q${i}`]) { c.strokeStyle = ink; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x0 + 4, y0 + 4); c.lineTo(x0 + 12, y0 + 12); c.moveTo(x0 + 12, y0 + 4); c.lineTo(x0 + 4, y0 + 12); c.stroke(); }
+      if (i === entSel) { c.strokeStyle = col('--focus'); c.lineWidth = 2; c.strokeRect(x0 + 1.5, y0 + 1.5, cell - 3, cell - 3); }
+    });
+    cv._layout = { cell, cols, ids: show };
+    if (entSel != null) {
+      const g = det(entSel);
+      $('eprof').innerHTML = st.sc.inspect(entSel, t) + `<div class="btnrow">${st.flags[`q${entSel}`] ? '<small>quarantined</small>' : `<button id="eq1">quarantine</button>`}${g ? `<button id="eg1">show its group</button>` : ''}<button id="em1">on the map</button></div>`;
+      const qb = $('eq1'); if (qb) qb.onclick = () => { const a = { label: `quarantine ${d.nm(entSel)}`, cell: 'DIu', run() { st.flags[`q${entSel}`] = true; } }; approve(a); entLast = ''; renderEntities(); };
+      const gb = $('eg1'); if (gb) gb.onclick = () => { entFilter = 'flagged'; entQuery = ''; $('ef').value = 'flagged'; $('eq').value = ''; entLast = ''; renderEntities(); };
+      $('em1').onclick = () => { st.sel = entSel; st.alert = null; location.hash = href(VIEW.item); };
+    }
+  }
+
+  // ---------- routing: #/, #/swarms, #/assets, #/swarms/<id>[/<tab>], #/assets/<id>[/<tab>]
+  let lastRoute = Promise.resolve();
+  const LEGACY = { awa: 'knowledge', mrs: 'research', effv: 'coding', pbi: 'fomc', decs: 'moltbook' };
+  async function route() {
+    const h = location.hash.replace(/^#\/?/, ''), seg = h.split('?')[0].split('/').filter(Boolean);
+    if (seg.length === 1 && LEGACY[seg[0].split(':')[0]]) { const it = REG.find((r) => r.id === LEGACY[seg[0].split(':')[0]]); location.replace(href(it)); return; }
+    if (!seg.length) return viewOverview(null);
+    if ((seg[0] === 'swarms' || seg[0] === 'assets') && !seg[1]) return viewOverview(seg[0].slice(0, -1));
+    const item = REG.find((r) => r.id === seg[1] && `${r.type}s` === seg[0]);
+    if (!item) { location.replace('#/'); return; }
+    const tab = TABS[item.type].some(([k]) => k === seg[2]) ? seg[2] : 'monitor';
+    return viewDetail(item, tab);
+  }
+  window.addEventListener('hashchange', () => { lastRoute = route().catch(showErr); });
+  const showErr = (e) => showPage(`<p class="empty">Could not load (${esc(e && e.message ? e.message : 'network error')}).</p>`);
+  lastRoute = route().catch(showErr);
 })();

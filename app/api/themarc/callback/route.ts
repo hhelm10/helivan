@@ -5,9 +5,11 @@ export const runtime = "edge";
 
 const page = (msg: string, status: number) =>
   new NextResponse(
-    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>the marc · helivan</title>` +
-      `<body style="font:15px/1.5 Inter,system-ui,sans-serif;max-width:480px;margin:18vh auto;padding:0 16px;color:#263c5c;background:#f4f7fc">` +
-      `<h1 style="font-size:20px;color:#0a1638">the marc</h1><p>${msg}</p><p><a href="/api/themarc/login">sign in with another account</a> · <a href="/">helivan.io</a></p>`,
+    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>sign in · The MARC</title>` +
+      `<link rel="icon" href="/p/themarc/brand/favicon.ico">` +
+      `<body style="font:15px/1.5 Arial,Helvetica,sans-serif;max-width:480px;margin:18vh auto;padding:0 16px;color:#1b2023;background:#fafafa">` +
+      `<img src="/p/themarc/brand/marc-mark-teal.svg" width="40" height="40" alt="">` +
+      `<h1 style="font:700 22px Cambria,Caladea,Georgia,serif;margin:12px 0">The MARC</h1><p>${msg}</p><p><a style="color:#0e7c74" href="/api/themarc/login">sign in with another account</a></p>`,
     { status, headers: { "content-type": "text/html; charset=utf-8" } },
   );
 

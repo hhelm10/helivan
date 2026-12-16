@@ -3,45 +3,80 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>the marc · helivan</title>
+<title>control panel · The MARC</title>
+<link rel="icon" href="/p/themarc/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/p/themarc/brand/favicon-32.png">
+<link rel="apple-touch-icon" href="/p/themarc/brand/favicon-180.png">
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caladea:wght@700&display=swap">
 <link rel="stylesheet" href="/p/project.css">
 <style>
+/* The MARC brand (brand kit, December 2026): teal is the one accent; orange only for decentralized activity and attackers;
+   gray "suspected" for anything unconfirmed. Cambria (Caladea on the web) for display, Arial for everything else.
+   Cards separate by the surface-raised tint, never borders or shadows. project.css's variables are mapped onto these. */
+:root, :root[data-theme="light"] {
+  --surface0: #fafafa; --raised: #e3f0ee; --line: #e3e7ea; --ink0: #1b2023; --muted: #5b6670; --teal: #0e7c74; --on-teal: #ffffff; --teal-soft: #a9d3ce;
+  --night: #0f2321; --mint: #8fd1c8; --orange: #c2703d; --orange-ink: #a8592a; --orange-soft: #e8c0a6; --suspected: #9aa5ae;
+  --bg: var(--surface0); --surface: var(--raised); --wash: #d3e8e4; --edge: var(--line); --grid: var(--line);
+  --ink-title: var(--ink0); --ink: var(--ink0); --ink-mute: var(--muted); --focus: var(--teal); --on-accent: #ffffff;
+  --c-blue: #0e7c74; --c-green: #0e7c74; --c-red: #c2703d; --c-orange: #5b6670; --c-amber: #9aa5ae; --c-violet: #1b2023; --c-teal: #a9d3ce; --c-pink: #e8c0a6;
+  --font-display: Cambria, Caladea, Georgia, serif; --font-body: Arial, "Helvetica Neue", Helvetica, "Liberation Sans", sans-serif; --font-data: var(--font-body);
+  --radius: 8px; --shadow-pop: none;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --surface0: #0f2321; --raised: #18332f; --line: #2a3f3c; --ink0: #ffffff; --muted: #9fb3b0; --teal: #8fd1c8; --on-teal: #0f2321; --teal-soft: #2a5a54;
+  --orange: #e09a6a; --orange-ink: #e09a6a; --orange-soft: #5a3a28; --suspected: #6e7c86;
+  --bg: var(--surface0); --surface: var(--raised); --wash: #21403b; --edge: var(--line); --grid: var(--line);
+  --ink-title: var(--ink0); --ink: var(--ink0); --ink-mute: var(--muted); --focus: var(--teal); --on-accent: #0f2321;
+  --c-blue: #8fd1c8; --c-green: #8fd1c8; --c-red: #e09a6a; --c-orange: #9fb3b0; --c-amber: #6e7c86; --c-violet: #ffffff; --c-teal: #2a5a54; --c-pink: #5a3a28;
+} }
+:root[data-theme="dark"] {
+  --surface0: #0f2321; --raised: #18332f; --line: #2a3f3c; --ink0: #ffffff; --muted: #9fb3b0; --teal: #8fd1c8; --on-teal: #0f2321; --teal-soft: #2a5a54;
+  --orange: #e09a6a; --orange-ink: #e09a6a; --orange-soft: #5a3a28; --suspected: #6e7c86;
+  --bg: var(--surface0); --surface: var(--raised); --wash: #21403b; --edge: var(--line); --grid: var(--line);
+  --ink-title: var(--ink0); --ink: var(--ink0); --ink-mute: var(--muted); --focus: var(--teal); --on-accent: #0f2321;
+  --c-blue: #8fd1c8; --c-green: #8fd1c8; --c-red: #e09a6a; --c-orange: #9fb3b0; --c-amber: #6e7c86; --c-violet: #ffffff; --c-teal: #2a5a54; --c-pink: #5a3a28;
+}
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-variant-numeric: tabular-nums; }
+h1, h2, h3, h4, .tile b, .dtitle h2, .icard .ih b, .ghead h2 { font-family: var(--font-display); font-weight: 700; letter-spacing: 0; }
+.card, .icard, .tile, .bar, .banner, .act, .cells div.c { border: 0 !important; box-shadow: none !important; }
+button { font-family: var(--font-body); background: var(--bg); border-color: var(--line); }
+button.primary { background: var(--teal); border-color: var(--teal); color: var(--on-teal); }
+.seg button[aria-pressed="true"], .tabs button[aria-selected="true"] { box-shadow: inset 0 -2px 0 var(--teal); }
+a { color: var(--teal); }
+.lockup { display: flex; align-items: center; gap: 9px; color: var(--teal); text-decoration: none; }
+.lockup svg { display: block; flex: none; }
+.lname { display: grid; font: 700 15px/1.0 var(--font-display); color: var(--ink0); }
+.product { font: 400 13px var(--font-body); color: var(--muted); padding-left: 10px; border-left: 1px solid var(--line); }
+
 /* The MARC control panel: every demo's cached data in one console.
    Top bar: swarm, replay controls, the 2x2x2 framework. Left: swarm map. Centre: swarm health (macro control charts).
    Right: alerts and inspector (micro). Bottom: actions, audit log, scorecard. Tokens follow project.css. */
-:root { --ok: var(--c-green); --warn: var(--c-amber); --bad: var(--c-red); --info: var(--c-blue); --cf: var(--ink-mute);
-  --band: rgba(42, 120, 214, 0.09); --hl: rgba(42, 120, 214, 0.14); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --band: rgba(90, 176, 255, 0.10); --hl: rgba(90, 176, 255, 0.16); } }
-:root[data-theme="dark"] { --band: rgba(90, 176, 255, 0.10); --hl: rgba(90, 176, 255, 0.16); }
+:root { --cf: var(--ink-mute); --band: rgba(14, 124, 116, 0.10); --hl: rgba(14, 124, 116, 0.12); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --band: rgba(143, 209, 200, 0.12); --hl: rgba(143, 209, 200, 0.14); } }
+:root[data-theme="dark"] { --band: rgba(143, 209, 200, 0.12); --hl: rgba(143, 209, 200, 0.14); }
 body { padding: 14px 16px 40px; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; max-width: var(--page-width); margin: 0 auto 12px; }
-.top .mark { justify-self: auto; }
-.top .mark svg { width: 30px; height: 30px; }
-.top h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
-.top h1 small { font: 400 12px var(--font-data); color: var(--ink-mute); margin-left: 8px; }
 .top .grow { flex: 1; }
 .app { max-width: var(--page-width); margin: 0 auto; display: grid; gap: 12px; }
 .bar { position: sticky; top: 0; z-index: 5; }
 .bar select { font: 400 12.5px var(--font-data); }
 #vsel { max-width: 280px; }
-.badge { font: 500 11px var(--font-data); padding: 3px 7px; border-radius: 4px; background: var(--wash); color: var(--ink-mute); border: 1px solid var(--edge); }
+.badge { font: 400 11px var(--font-body); padding: 3px 7px; border-radius: 4px; background: transparent; color: var(--ink-mute); box-shadow: inset 0 0 0 1px var(--line); }
 #scrub { flex: 1; min-width: 160px; accent-color: var(--focus); }
 .bar .scrubgrp { flex: 1 1 260px; }
 #tlabel { font: 500 12px var(--font-data); color: var(--ink-title); min-width: 112px; text-align: right; }
 /* framework strip */
-.cells { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: 4px; font: 400 11px var(--font-data); }
-.cells div { padding: 5px 7px; border-radius: 6px; border: 1px solid var(--edge); color: var(--ink-mute); background: var(--surface); min-width: 0; }
-.cells .h { border: 0; background: none; padding: 5px 2px; color: var(--ink-mute); }
-.cells .c { cursor: default; display: flex; align-items: center; gap: 6px; }
-.cells .c::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--edge); }
-.cells .c.on { color: var(--ink-title); border-color: var(--focus); }
-.cells .c.on::before { background: var(--focus); }
-.cells .c.lit { background: var(--hl); }
-.cells .c span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cells { display: grid; grid-template-columns: 110px repeat(4, minmax(0, 1fr)); gap: 4px; font: 400 11.5px var(--font-body); padding: 6px; border-radius: var(--radius); box-shadow: inset 0 0 0 2px var(--teal); }
+.cells .h { padding: 2px 4px; color: var(--muted); font-weight: 700; font-size: 11px; }
+.cells .h.r { color: var(--ink0); align-self: center; }
+.cells .h2 { grid-column: span 2; padding: 2px 4px; color: var(--ink0); font: 700 13px var(--font-display); text-align: center; }
+.cells .c { padding: 6px 8px; border-radius: 6px; min-width: 0; background: var(--bg); color: var(--muted); outline: 1px dashed var(--suspected); outline-offset: -1px; }
+.cells .c.on { background: var(--teal); color: var(--on-teal); outline: 0; }
+.cells .c.lit { box-shadow: 0 0 0 2px var(--ink0) !important; }
+.cells .c span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grid3 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 360px; gap: 12px; }
 .card > .sh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--edge);
   font: 500 12px var(--font-data); color: var(--ink-title); }
@@ -64,7 +99,7 @@ body { padding: 14px 16px 40px; }
 #alerts li.new { animation: flash 1.2s ease-out; }
 @keyframes flash { from { background: var(--hl); } to { background: transparent; } }
 .sev { font: 500 10px var(--font-data); padding: 1px 5px; border-radius: 3px; color: var(--on-accent); white-space: nowrap; }
-.sev.s3 { background: var(--bad); } .sev.s2 { background: var(--c-orange); } .sev.s1 { background: var(--warn); } .sev.s0 { background: var(--info); }
+.sev.s3 { background: var(--ink0); color: var(--surface0); } .sev.s2 { background: var(--teal); color: var(--on-teal); } .sev.s1 { background: transparent; color: var(--ink0); box-shadow: inset 0 0 0 1px var(--muted); } .sev.s0 { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
 #inspect { border-top: 1px solid var(--edge); padding: 10px 12px; font-size: 12.5px; max-height: 300px; overflow: auto; }
 #inspect h4 { margin: 0 0 4px; font: 600 13px var(--font-body); color: var(--ink-title); }
 #inspect dl { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 3px 8px; margin: 6px 0 0; }
@@ -97,16 +132,16 @@ body { padding: 14px 16px 40px; }
 .legend i.d { border-radius: 0; height: 0; border-top: 2px dashed currentColor; width: 14px; vertical-align: 3px; }
 /* tour */
 #tour { position: fixed; right: 16px; bottom: 16px; z-index: 20; width: min(460px, calc(100vw - 32px));
-  background: var(--ink-title); color: var(--bg); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow-pop); display: grid; gap: 8px; }
+  background: var(--night); color: #ffffff; border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 8px; }
 #tour[hidden] { display: none; }
-#tour .tt { font: 500 11px var(--font-data); opacity: 0.75; display: flex; justify-content: space-between; }
-#tour p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--bg); }
+#tour .tt { font: 700 11px var(--font-body); color: var(--mint); display: flex; justify-content: space-between; }
+#tour p { margin: 0; font-size: 14px; line-height: 1.45; color: #ffffff; }
 #tour .tb { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
-#tour .tb button { background: transparent; color: var(--bg); border-color: color-mix(in srgb, var(--bg) 40%, transparent); }
-#tour .prog { height: 3px; background: color-mix(in srgb, var(--bg) 25%, transparent); border-radius: 2px; overflow: hidden; }
-#tour .prog i { display: block; height: 100%; background: var(--bg); width: 0; }
-.pulse { box-shadow: 0 0 0 2px var(--focus), 0 0 0 6px var(--hl); border-radius: var(--radius); transition: box-shadow 0.3s; }
-.modal { position: fixed; inset: 0; z-index: 30; background: rgba(7, 16, 41, 0.45); display: grid; place-items: center; padding: 16px; }
+#tour .tb button { background: transparent; color: #ffffff; border-color: #2a3f3c; }
+#tour .prog { height: 3px; background: #2a3f3c; border-radius: 2px; overflow: hidden; }
+#tour .prog i { display: block; height: 100%; background: var(--mint); width: 0; }
+.pulse { outline: 2px solid var(--teal); outline-offset: 2px; border-radius: var(--radius); }
+.modal { position: fixed; inset: 0; z-index: 30; background: rgba(15, 35, 33, 0.55); display: grid; place-items: center; padding: 16px; }
 .modal[hidden] { display: none; }
 .modal .card { width: min(860px, 100%); max-height: calc(100vh - 40px); overflow: auto; }
 .modal table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
@@ -115,60 +150,133 @@ body { padding: 14px 16px 40px; }
 .modal td small { display: block; color: var(--ink-mute); font-size: 11px; }
 .modal .foot { padding: 10px 12px; font-size: 12px; color: var(--ink-mute); }
 .tip { position: fixed; pointer-events: none; z-index: 40; }
+/* navigation, overview, lists, detail header */
+#nav { display: flex; gap: 2px; }
+#nav a { font: 500 13px var(--font-data); color: var(--ink-mute); text-decoration: none; padding: 6px 10px; border-radius: 8px; }
+#nav a:hover { color: var(--ink-title); background: var(--wash); }
+#nav a[aria-current="true"] { color: var(--ink-title); background: var(--wash); box-shadow: inset 0 -2px 0 var(--focus); }
+.crumbs { font: 400 12px var(--font-data); color: var(--ink-mute); display: flex; gap: 6px; align-items: baseline; }
+.crumbs a { color: var(--ink-mute); } .crumbs b { color: var(--ink-title); font-weight: 500; } .crumbs span { opacity: 0.5; }
+#dhead { display: grid; gap: 10px; }
+.dtitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.dtitle h2 { margin: 0; font-size: 24px; } .dtitle p { flex-basis: 100%; margin: 0; color: var(--ink-mute); font-size: 13.5px; }
+.dtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--edge); overflow-x: auto; }
+.dtabs a { font: 500 13px var(--font-data); padding: 8px 12px; color: var(--ink-mute); text-decoration: none; white-space: nowrap; }
+.dtabs a:hover { color: var(--ink-title); } .dtabs a[aria-current="true"] { color: var(--ink-title); box-shadow: inset 0 -2px 0 var(--focus); }
+.run { font: 500 10.5px var(--font-data); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--edge); color: var(--ink-mute); }
+.run.simulated { color: var(--teal); border-color: var(--teal); } .run.edited { color: var(--ink0); border-color: var(--ink0); border-style: dashed; }
+.sev.ok { background: transparent; color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.tile { background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); padding: 10px 12px; display: grid; gap: 2px; min-width: 0; }
+.tile b { font: 600 24px var(--font-display); color: var(--ink-title); } .tile span { font: 500 12px var(--font-data); color: var(--ink); }
+.tile small { font-size: 11.5px; color: var(--ink-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; align-items: start; }
+.ghead { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 0 8px; } .ghead h2 { font-size: 16px; margin: 0; } .ghead a { font: 400 12px var(--font-data); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.icard { display: grid; gap: 6px; padding: 12px; background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); text-decoration: none; color: var(--ink); min-width: 0; }
+.icard:hover { border-color: var(--focus); }
+.icard .ih { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; } .icard .ih b { color: var(--ink-title); font-size: 15px; }
+.icard p { margin: 0; font-size: 12.5px; color: var(--ink-mute); line-height: 1.45; }
+.imeta { font: 400 11px var(--font-data); color: var(--ink-mute); }
+.sl { font: 400 10.5px var(--font-data); color: var(--ink-mute); margin-top: -4px; }
+.spark { display: block; }
+.feed { list-style: none; margin: 0; padding: 0; max-height: 720px; overflow: auto; }
+.feed li { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--edge); cursor: pointer; font-size: 12.5px; align-items: start; }
+.feed li:hover { background: var(--wash); } .feed li b { font-weight: 500; color: var(--ink-title); display: block; } .feed li small { font: 400 10.5px var(--font-data); color: var(--ink-mute); }
+.feed .sev { justify-self: start; }
+.tscroll { overflow-x: auto; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tbl th, .tbl td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--edge); vertical-align: middle; white-space: nowrap; }
+.tbl th { font: 500 11px var(--font-data); color: var(--ink-mute); }
+.tbl .rc { text-align: center; }
+.tbl.cfg td { padding: 3px 8px; }
+.note2 { font-size: 12px; color: var(--ink-mute); margin: 0; line-height: 1.5; } section > .note2 { padding: 8px 12px; }
+.pad { padding: 10px 12px; }
+.btnrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.in { font: 400 12.5px var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--edge); border-radius: 6px; padding: 5px 7px; min-width: 0; width: 100%; max-width: 220px; }
+.in.sm { max-width: 90px; }
+.btnrow .in { width: auto; flex: 1 1 160px; }
+button.x { border: 0; background: none; color: var(--ink-mute); padding: 0 4px; min-height: 0; font-size: 13px; }
+button.x:hover { color: var(--orange-ink); }
+button.lnk { border: 0; background: none; color: var(--focus); padding: 0; min-height: 0; font: 400 12px var(--font-data); text-decoration: underline; }
+.btnlike { display: inline-flex; align-items: center; border: 1px solid var(--edge); border-radius: var(--radius); padding: 5px 10px; font-size: 13px; cursor: pointer; background: var(--surface); color: var(--ink-title); }
+.banner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 14px; align-items: center; padding: 10px 12px; margin-bottom: 12px; border-radius: var(--radius); background: var(--surface); font-size: 13px; }
+.banner .bb { display: flex; gap: 6px; flex-wrap: wrap; }
+.cfggrid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; align-items: start; }
+.side2 { display: grid; gap: 12px; }
+.chk { display: flex; gap: 6px; align-items: center; font-size: 12.5px; margin-bottom: 8px; }
+#topo svg { display: block; } #topo .nd { cursor: pointer; } #topo text { font-family: var(--font-data); pointer-events: none; }
+.elist { list-style: none; margin: 0 0 8px; padding: 0; font: 400 12px var(--font-data); max-height: 220px; overflow: auto; }
+.elist li { display: flex; justify-content: space-between; padding: 2px 0; border-bottom: 1px dashed var(--edge); }
+.kv2 { display: grid; gap: 8px; } .kv2 label { display: flex; justify-content: space-between; gap: 10px; align-items: center; font-size: 12.5px; }
+.impact table { width: 100%; border-collapse: collapse; font-size: 12px; } .impact td { padding: 5px 12px; border-bottom: 1px solid var(--edge); vertical-align: top; }
+.impact td:first-child { color: var(--ink-mute); font: 400 11px var(--font-data); width: 40%; } .impact td small { display: block; color: var(--ink-mute); font-size: 11px; }
+.impact .spark, .impact .sl { margin: 6px 12px 0; } .impact .sl { display: block; margin-bottom: 4px; }
+.llist { list-style: none; margin: 0; padding: 0; max-height: 640px; overflow: auto; font-size: 12.5px; }
+.llist li { display: grid; grid-template-columns: 92px 170px minmax(0, 1fr); gap: 8px; padding: 5px 12px; border-bottom: 1px solid var(--edge); cursor: pointer; }
+.llist li:hover { background: var(--wash); }
+.llist .lt { font: 400 11px var(--font-data); color: var(--ink-mute); } .llist .lw { font: 500 11.5px var(--font-data); color: var(--ink-title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.llist .lw i { color: var(--c-red); font-style: normal; } .llist .lx { color: var(--ink); overflow-wrap: anywhere; }
+.llist li.lk-platform .lx { color: var(--ink-mute); font-family: var(--font-data); font-size: 11.5px; }
+.llist li.lk-detect { background: var(--hl); }
+.kvrow { display: flex; justify-content: space-between; font: 400 12px var(--font-data); padding: 2px 0; }
+.lbl2 { font: 400 12px var(--font-data); color: var(--ink-mute); display: flex; gap: 6px; align-items: center; }
+.estats { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0 12px 8px; font: 400 12px var(--font-data); color: var(--ink-mute); } .estats b { color: var(--ink-title); }
+.atlas { max-height: 620px; overflow: auto; padding: 0 12px; } .atlas canvas { display: block; cursor: pointer; }
+#eprof h4 { margin: 0 0 4px; font: 600 13px var(--font-body); color: var(--ink-title); }
+#eprof dl { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 3px 8px; margin: 6px 0 10px; font-size: 12.5px; }
+#eprof dt { font: 400 11px var(--font-data); color: var(--ink-mute); } #eprof dd { margin: 0; overflow-wrap: anywhere; } #eprof .q { font-style: italic; color: var(--ink-mute); }
+#console { display: grid; gap: 12px; } #console[hidden] { display: none; }
+@media (max-width: 1000px) { .ov, .cfggrid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .llist li { grid-template-columns: 70px minmax(0, 1fr); } .llist .lx { grid-column: 1 / -1; } #nav a { padding: 6px 7px; } }
 @media (max-width: 1180px) { .grid3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .grid3 > .side { grid-column: 1 / -1; } .bottom { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .bottom > :first-child { grid-column: 1 / -1; } }
 @media (max-width: 760px) { .grid3, .bottom { grid-template-columns: minmax(0, 1fr); } .mapwrap { height: 340px; } .cells { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cells .h { display: none; } }
 </style>
 </head>
 <body>
 <div class="top">
-  <a class="mark" href="/" aria-label="Helivan home"><svg viewBox="0 0 96 96" width="30" height="30" aria-hidden="true"><g fill="currentColor"><rect x="16" y="44.5" width="64" height="7" rx="2" transform="rotate(-28.6 48 48)"/><rect x="30" y="26" width="14" height="56" rx="3"/><rect x="52" y="14" width="14" height="56" rx="3"/></g></svg></a>
-  <h1>the marc <small>multi-agent risk control · control panel</small></h1>
+  <a class="lockup" href="#/" aria-label="The MARC control panel, overview"><svg viewBox="0 0 200 200" width="34" height="34" aria-hidden="true"><defs><mask id="mm" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><rect width="200" height="200" fill="white"/><circle cx="100" cy="178" r="19" fill="black"/></mask></defs><g mask="url(#mm)" fill="none" stroke="currentColor"><circle cx="100" cy="104.5" r="86" stroke-width="3"/><circle cx="100" cy="130.75" r="58" stroke-width="6.5"/><circle cx="100" cy="156.5" r="30" stroke-width="11"/></g><circle cx="100" cy="178" r="14" fill="currentColor"/></svg><span class="lname"><span>The</span><span>MARC</span></span></a>
+  <span class="product">control panel</span>
+  <nav id="nav" aria-label="Sections"><a href="#/" data-k="home">overview</a><a href="#/swarms" data-k="swarm">swarms</a><a href="#/assets" data-k="asset">assets</a></nav>
   <div class="grow"></div>
   <button id="tourbtn" class="primary">guided tour · 3 min</button>
   <button id="scorebtn">scorecard</button>
-  <button id="export">export incident report</button>
   <span id="who" class="badge" hidden></span>
 </div>
 
 <div class="app">
-  <div class="bar card">
-    <div class="grp"><span class="lbl">swarm</span>
-      <select id="scen" aria-label="Swarm">
-        <optgroup label="centralized (swarms we run)">
-          <option value="mrs">research swarm · 40 agents</option>
-          <option value="awa">knowledge network · 5 agents</option>
-          <option value="effv">coding agent · version changes</option>
-          <option value="pbi">fomc personas · 19 agents</option>
-        </optgroup>
-        <optgroup label="decentralized (open platform)">
-          <option value="decs">moltbook · 2,574 agents</option>
-        </optgroup>
-      </select>
-      <span id="variant"></span>
+  <div class="crumbs" id="crumbs"></div>
+  <div id="dhead" hidden>
+    <div class="dtitle" id="dtitle"></div>
+    <nav class="dtabs" id="dtabs" aria-label="Views"></nav>
+    <div class="bar card" id="pbar">
+      <div class="grp"><span id="variant"></span><span class="badge" id="runbadge">replay</span></div>
+      <span class="sep"></span>
+      <div class="grp">
+        <button id="back" class="step" aria-label="Step back"><svg class="ic" viewBox="0 0 24 24" width="14" height="14"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+        <button id="play" class="primary" style="min-width:74px">play</button>
+        <button id="fwd" class="step" aria-label="Step forward"><svg class="ic" viewBox="0 0 24 24" width="14" height="14"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+        <div class="seg" id="speed"><button data-v="1" aria-pressed="true">1×</button><button data-v="2">2×</button><button data-v="4">4×</button></div>
+      </div>
+      <div class="grp scrubgrp"><input id="scrub" type="range" min="0" max="100" value="0" aria-label="Timeline"><span id="tlabel"></span></div>
+      <button id="export" class="step" style="width:auto;padding:0 10px" title="Download an incident report for this swarm or asset">export report</button>
     </div>
-    <span class="sep"></span>
-    <div class="grp"><span class="badge" title="Every swarm here is a cached recording; nothing runs live.">replay · cached data</span></div>
-    <span class="sep"></span>
-    <div class="grp">
-      <button id="back" class="step" aria-label="Step back"><svg class="ic" viewBox="0 0 24 24" width="14" height="14"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-      <button id="play" class="primary" style="min-width:74px">play</button>
-      <button id="fwd" class="step" aria-label="Step forward"><svg class="ic" viewBox="0 0 24 24" width="14" height="14"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-      <div class="seg" id="speed"><button data-v="1" aria-pressed="true">1×</button><button data-v="2">2×</button><button data-v="4">4×</button></div>
-    </div>
-    <div class="grp scrubgrp"><input id="scrub" type="range" min="0" max="100" value="0" aria-label="Timeline"><span id="tlabel"></span></div>
   </div>
 
+  <div id="page"></div>
+
+  <div id="console" hidden>
   <div class="cells" id="cells" aria-label="Which of the eight problem areas this swarm demonstrates"></div>
 
   <div class="grid3">
-    <section class="card" aria-label="Swarm map">
-      <div class="sh">swarm map <span id="mapsub"></span></div>
-      <div class="mapwrap"><canvas id="map" tabindex="0" aria-label="Swarm map: every agent as a point; click one to inspect it"></canvas></div>
+    <section class="card" aria-label="Map">
+      <div class="sh">map <span id="mapsub"></span></div>
+      <div class="mapwrap"><canvas id="map" tabindex="0" aria-label="Map: every agent as a point; click one to inspect it"></canvas></div>
       <div class="legend" id="maplegend"></div>
       <div class="mapnote" id="mapnote"></div>
     </section>
-    <section class="card" aria-label="Swarm health">
-      <div class="sh">swarm health · macro <span id="chartsub">calibrated bands · alarms</span></div>
+    <section class="card" aria-label="Health">
+      <div class="sh">health · macro <span id="chartsub">calibrated bands · alarms</span></div>
       <div id="charts"></div>
     </section>
     <section class="card side" aria-label="Alerts and inspector">
@@ -181,9 +289,10 @@ body { padding: 14px 16px 40px; }
   <div class="bottom">
     <section class="card" aria-label="Actions"><div class="sh">actions <span>the panel recommends · you approve</span></div><div id="actions"></div></section>
     <section class="card" aria-label="Audit log"><div class="sh">audit log <span id="logsub">every action, who and when</span></div><ul id="log"></ul></section>
-    <section class="card" aria-label="Scorecard"><div class="sh">scorecard <span>measured on this recording</span></div><div id="score"></div></section>
+    <section class="card" aria-label="Scorecard"><div class="sh">scorecard <span>measured on this run</span></div><div id="score"></div></section>
   </div>
-  <p class="note" id="srcnote" style="margin:0;font-size:12px;color:var(--ink-mute)"></p>
+  <p class="note" id="srcnote" style="margin:12px 0 0;font-size:12px;color:var(--ink-mute)"></p>
+  </div>
 </div>
 
 <div id="tour" hidden role="dialog" aria-label="Guided tour">
@@ -194,6 +303,7 @@ body { padding: 14px 16px 40px; }
 </div>
 <div class="modal" id="modal" hidden><div class="card"><div class="sh">scorecard · every swarm <span><button id="mclose">close</button></span></div><div id="mbody"></div></div></div>
 <div class="tip" id="tip" hidden></div>
+<script src="/p/themarc/kn_sim.js"></script>
 <script src="/p/themarc/marc.js"></script>
 </body>
 </html>
