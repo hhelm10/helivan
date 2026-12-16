@@ -897,7 +897,7 @@
     if (!force && st.sc.discrete && Math.floor(prev) === Math.floor(st.t) && VIEW.tab === 'monitor') { $('tlabel').textContent = `${clock(Date.now())} · ${st.sc.fmtT(st.t)}`; return; }
     render(force === true);
   }
-  setInterval(() => { if (VIEW.item) buildNav(); }, 5000);   // status dots in the sidebar
+  setInterval(() => { if (VIEW.item) buildNav(); }, 2000);   // status dots in the sidebar
   const seek = (t) => { stop(); leaveLive(); st.t = clamp(t, 0, st.sc.T); render(); };
   $('play').onclick = () => { leaveLive(); if (st.playing) { stop(); render(); } else play(); };
   $('livebtn').onclick = () => (st.live ? (leaveLive(), render()) : goLive());
@@ -985,7 +985,7 @@
   // =====================================================================================================
   // ---------- the live clock: every swarm and asset runs on the wall clock, looping its recording (or, for the
   // simulated swarm, re-simulating with a fresh seed each run). One loop of each, in seconds of real time:
-  const EPOCH = Date.UTC(2026, 0, 1), LOOP = { kn: 360, mrs: 360, effv: 360, pbi: 360, decs: 360 };
+  const EPOCH = Date.UTC(2026, 0, 1), LOOP = { kn: 120, mrs: 120, effv: 120, pbi: 120, decs: 120 };
   function livePos(key) { const sec = (Date.now() - EPOCH) / 1000, L = LOOP[key], run = Math.floor(sec / L); return { run, frac: (sec - run * L) / L, start: EPOCH + run * L * 1000, L }; }
   const wallAt = (key, run, frac) => EPOCH + (run + frac) * LOOP[key] * 1000;
   const clock = (ms) => new Date(ms).toTimeString().slice(0, 8);
@@ -1118,7 +1118,7 @@
     const items = REG.filter((r) => !kind || r.type === kind);
     await Promise.all(items.map(ensure));
     const draw = () => { if (VIEW.item || location.hash.replace(/^#\/?/, '').split('/')[0] !== (kind ? kind + 's' : '')) return; drawOverview(kind, items); };
-    draw(); clearInterval(ovTimer); ovTimer = setInterval(draw, 3000);
+    draw(); clearInterval(ovTimer); ovTimer = setInterval(draw, 1000);
   }
   const liveTag = () => '<span class="tag live"><i></i>Live</span><span class="tag" title="Recordings are replayed on the wall clock in a loop; the knowledge network is simulated, a new run each loop.">Replayed and simulated data</span>';
   function drawOverview(kind, items) {
