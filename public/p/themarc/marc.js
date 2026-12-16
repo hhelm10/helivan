@@ -1,6 +1,6 @@
 /* The MARC control panel: one console over the cached data of every demo (/p/mrs, /p/awa, /p/effv, /p/pbi, /p/decs).
    Each swarm is an adapter with the same interface: a time axis, a map, macro control charts, a ranked alert feed,
-   actions the operator approves, an inspector and a scorecard. Nothing runs live: every number comes from a recording.
+   actions the operator approves, an inspector and measured results. Nothing runs live: every number comes from a recording.
    Where an action changes what happens next, the panel switches to the branch that was recorded with that action
    (contamination: the quarantine run) or labels the effect as simulated on the replay (Moltbook removals). */
 (() => {
@@ -868,34 +868,20 @@
   canvas.addEventListener('keydown', (ev) => { if (ev.key === ' ') $('play').click(); else if (ev.key === 'ArrowLeft') $('back').click(); else if (ev.key === 'ArrowRight') $('fwd').click(); else return; ev.preventDefault(); });
   window.addEventListener('resize', () => { if (st.sc && VIEW.item) render(true); if (VIEW.tab === 'topology') renderTab(); });
 
-  // ---------- scorecard across swarms and the incident report
-  async function scorecard() {
-    stop();
-    const keys = ['kn', 'mrs', 'effv', 'pbi', 'decs'];
-    await Promise.all(keys.flatMap((k) => SCEN[k].src.map(load)));
-    const tmp = { flags: {}, sel: null };
-    const rows = keys.map((k) => { const sc = SCEN[k].make(SCEN[k].def || (SCEN[k].variants ? SCEN[k].variants[0][0] : null), tmp); return [k, sc.score()]; });
-    $('mbody').innerHTML = `<table><thead><tr><th>Swarm</th><th>Measure</th><th>Result</th></tr></thead><tbody>${rows.map(([k, R]) => R.map(([a, b, n], i) => `<tr>${i ? '<td></td>' : `<td rowspan="1"><b>${esc(SCEN[k].title)}</b><small>${SCEN[k].cells.length} of 8 framework cells</small></td>`}<td>${esc(a)}</td><td>${b}${n ? `<small>${esc(n)}</small>` : ''}</td></tr>`).join('')).join('')}</tbody></table>
-      <p class="foot">Every number is measured on the cached recording named in each panel's footnote. Not shown because we have not measured it: cost avoided in dollars, and a comparison with single-agent monitoring only.</p>`;
-    $('modal').hidden = false;
-  }
-  $('scorebtn').onclick = scorecard;
-  $('mclose').onclick = () => ($('modal').hidden = true);
-  $('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') $('modal').hidden = true; });
+  // ---------- the incident report
   $('export').onclick = () => {
     const vis = ALERTS.filter((a) => a.t <= st.t);
     const strip = (h) => h.replace(/<li>/g, '\n- ').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
     download(`incident-${st.key}.md`, `# Incident report · ${SCEN[st.key].title}\n\n${SCEN[st.key].note}\n\nReplay position: ${st.sc.fmtT(st.t)}\n\n## Timeline (${vis.length} alerts)\n${vis.map((a) => `\n### ${st.sc.fmtT(a.t)} · ${a.title}\n${cellName(a.cell)}${a.conf ? ' · confidence: ' + a.conf : ''}\n\n${a.body ? strip(a.body()) : ''}`).join('\n')}\n\n## Actions\n${st.log.length ? st.log.map((l) => `- ${l.when.toISOString()} · ${l.by} · ${l.what} (${l.scen}, ${l.at})`).join('\n') : 'none'}\n\n## Scorecard\n${st.sc.score().map(([k, v, n]) => `- ${k}: ${strip(v)}${n ? ' (' + n + ')' : ''}`).join('\n')}\n`);
   };
 
-  // ---------- guided tour: six steps, about three minutes
+  // ---------- guided tour: five steps, under three minutes
   const TOUR = [
     { key: 'kn', from: 150, to: 395, dur: 20, focus: '#charts', text: 'Normal operation. Five agents, each with access to its own source (web, wiki, email, code, crm), share what they learn. The monitor reads only their answers: how often they disagree stays inside its calibrated band.' },
     { key: 'mrs', from: 0, to: 14, dur: 30, focus: '#alerts', sel: 'firstSink', text: 'Agent-level problems. In a 40-agent research swarm, agents stall or drift onto work another agent is already doing. Each one raises a micro alert with its evidence, and the monitor proposes a move for that agent only.', act: { at: 0.6, id: (sc) => sc.actions(st.t).find((a) => a.rec) } },
     { key: 'mrs', from: 14, to: 40, dur: 40, focus: '.mapwrap', text: 'Swarm-level problems. When several agents converge on the same idea, the map outlines them and the duplicated-work chart rises. Approving the round\'s plan reallocates them without stopping the rest of the swarm. Dashed lines: the same swarm recorded with no monitor.', act: { at: 0.4, id: (sc) => sc.actions(st.t).find((a) => a.rec) } },
     { key: 'kn', from: 395, to: 700, dur: 30, focus: '#actions', text: 'Contamination. At step 400 agent A turns adversary and plants false answers. Ten steps later the swarm chart alarms and points at A. Quarantine is approved and the swarm re-runs with A cut off; the dashed line is the same swarm without it. Its topology, access and memory are all editable.', act: { atT: 412, id: (sc) => sc.actions(st.t).find((a) => a.id === 'q') } },
-    { key: 'decs', from: 60, to: 240, dur: 40, focus: '.mapwrap', text: 'Decentralized: the same panel on public Moltbook data, 2,574 agents from many operators. It finds groups moving together, tests each against 199 null swarms, and attributes groups to a likely operator by name stems and shared templates. Disrupting one is simulated on the replay.', act: { at: 0.55, id: (sc) => { const a = ALERTS.find((x) => x.cell === 'DMu' && x.group && x.group.stem && x.t <= st.t); if (a) { st.alert = a; st.sel = null; } return sc.actions(st.t).find((x) => x.rec); }, keep: true } },
-    { key: 'scores', dur: 20, text: 'The scorecard: time to detect, false alarms and the effect of each intervention, measured on these recordings. After the tour, scrub, click agents and approve actions yourself.' },
+    { key: 'decs', from: 60, to: 240, dur: 40, focus: '.mapwrap', text: 'Decentralized: the same panel on public Moltbook data, 2,574 agents from many operators. It finds groups moving together, tests each against 199 null swarms, and attributes groups to a likely operator by name stems and shared templates. Disrupting one is simulated on the replay. After the tour, scrub, click agents and approve actions yourself.', act: { at: 0.55, id: (sc) => { const a = ALERTS.find((x) => x.cell === 'DMu' && x.group && x.group.stem && x.t <= st.t); if (a) { st.alert = a; st.sel = null; } return sc.actions(st.t).find((x) => x.rec); }, keep: true } },
   ];
   async function tourStep(k) {
     const T = st.tour; if (!T) return;
@@ -903,9 +889,7 @@
     document.querySelectorAll('.pulse').forEach((e) => e.classList.remove('pulse'));
     const S = TOUR[k];
     $('tstep').textContent = `step ${k + 1} of ${TOUR.length}`; $('ttext').textContent = S.text;
-    if (S.key === 'scores') { $('modal').hidden = true; await scorecard(); }
-    else {
-      $('modal').hidden = true;
+    {
       const it = REG.find((r) => r.scen === S.key);
       if (VIEW.item !== it || VIEW.tab !== 'monitor') { location.hash = `#/${it.type}s/${it.id}`; await new Promise((r) => setTimeout(r, 40)); await lastRoute; }
       else if (st.key !== S.key) await setScenario(S.key);
@@ -939,7 +923,6 @@
   function endTour(finished) {
     st.tour = null; $('tour').hidden = true;
     document.querySelectorAll('.pulse').forEach((e) => e.classList.remove('pulse'));
-    if (!finished) $('modal').hidden = true;
     stop(); if (st.sc) render();
   }
   $('tourbtn').onclick = startTour;
