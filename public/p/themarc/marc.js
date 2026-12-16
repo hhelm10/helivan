@@ -1167,7 +1167,7 @@
     if ($('dtitle').innerHTML !== html) $('dtitle').innerHTML = html;
   }
   async function viewDetail(item, tab) {
-    stop();
+    stop(); clearInterval(liveTimer);                     // the old live clock must not tick against data still loading
     const firstVisit = VIEW.item !== item; clearInterval(ovTimer);
     VIEW.item = item; VIEW.tab = tab; navOn(item.id);
     crumbs([['Overview', '#/'], [item.type === 'swarm' ? 'Swarms' : 'Assets', `#/${item.type}s`], [item.name[0].toUpperCase() + item.name.slice(1)]]);
