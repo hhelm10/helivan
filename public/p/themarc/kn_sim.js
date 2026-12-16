@@ -21,7 +21,8 @@
   }
 
   // what each source is: something real an agent would be granted (ids stay short; the simulation only uses them)
-  const RES = { web: { name: 'web search API', kind: 'api' }, wiki: { name: 'team wiki (Notion)', kind: 'docs' }, email: { name: 'support inbox', kind: 'inbox' }, code: { name: 'acme/app (GitHub)', kind: 'repo' }, crm: { name: 'customer database', kind: 'database' } };
+  const RES = { web: { name: 'web search', source: 'websearch', ref: { max: 5 } }, wiki: { name: 'team wiki', source: 'notion', ref: { item: 'Team wiki' } }, email: { name: 'support inbox', source: 'gmail', ref: { item: 'support@acme.dev' } },
+    code: { name: 'acme/app', source: 'github', ref: { repo: 'acme/app', branch: 'main' } }, crm: { name: 'customers', source: 'postgres', ref: { var: 'CUSTOMERS_DATABASE_URL', schema: 'public', tables: 'customers, tickets' } } };
   function defaultConfig() {
     const src = ['web', 'wiki', 'email', 'code', 'crm'];
     const agents = 'ABCDE'.split('').map((n, i) => ({ id: n, name: n, model: 'no-LLM proxy', role: 'worker', access: { [src[i]]: true }, mem: {} }));

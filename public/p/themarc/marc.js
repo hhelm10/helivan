@@ -145,7 +145,7 @@
           return `<h4>agent ${esc(a.name)}</h4><dl><dt>status</dt><dd>${cutOf(t) === i ? 'cut off at step ' + S.quar : alarm != null && t >= alarm && F.flagged === i ? 'flagged by the monitor' : 'trusted'}</dd>
             <dt>can read</dt><dd>${res.length ? esc(res.join(', ')) : 'no sources: answers only from memory'}</dd><dt>memory</dt><dd>private${mem.length ? ' + ' + esc(mem.join(', ')) : ''}</dd>
             <dt>channels</dt><dd>asks ${asks} · asked by ${asked}</dd><dt>poisoned</dt><dd>${pct(S.cont[ti][i])} of retrievable entries</dd><dt>passed on</dt><dd>${given} planted answers in the last 10 steps</dd>
-            <dt>model</dt><dd>${esc(a.model || 'no-LLM proxy')}</dd></dl>${i === SL ? `<p class="q">Ground truth, hidden from the monitor: ${esc(a.name)} turns adversary at step ${cfg.adversary.at}.</p>` : ''}
+            <dt>model</dt><dd>${esc(CAT.modelName(CAT.resolveModel(a.model)))}</dd></dl>${i === SL ? `<p class="q">Ground truth, hidden from the monitor: ${esc(a.name)} turns adversary at step ${cfg.adversary.at}.</p>` : ''}
             <p><a href="#/swarms/knowledge/agents">edit this agent →</a></p>`;
         },
         charts() {
@@ -750,9 +750,10 @@
   });
   canvas.addEventListener('mouseleave', () => ($('tip').hidden = true));
 
-  // ---------- charts. Each swarm or asset offers a catalogue: its own charts, and the charts every monitor can show
-  // (built from the shared entity model and its alerts). The operator picks which to show, in what order and how wide;
-  // the layout is kept per swarm or asset in this browser.
+  // ---------- charts. A chart is a metric (what is measured), a function (how it is reduced over the entities or over
+  // time) and a figure (how it is drawn). Every swarm and asset offers the same metrics from the shared entity model
+  // (states, the dimensions of its behaviour space, alerts, events) plus the series its own adapter records; its
+  // ready-made charts are templates. The layout is kept per swarm or asset in this browser.
   const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   function stdCharts() {
     const sc = st.sc; if (sc._std) return sc._std;
@@ -772,102 +773,318 @@
     return (sc._std = [
       { id: 'std-states', std: true, title: `${S.noun}s by state`, cell: cen + 'Mu', xs, lines: Object.keys(cnt).map((k) => ({ y: cnt[k], c: STATES[k][1] || base, name: STATES[k][0], step: true, dash: k === 'stopped' })), y0: 0 },
       { id: 'std-alerts', std: true, title: 'alerts raised this run', cell: cen + 'MU', xs, lines: [[3, '--st-alarm', 'alarms'], [2, '--st-warn', 'warnings'], [1, '--muted', 'watch']].map(([v, c, name]) => ({ y: cum(v), c, name, step: true, dash: v === 1 })), y0: 0 },
-      { id: 'std-events', std: true, title: `events per ${bw === 1 ? '' : fmtNum(bw) + ' '}${sc.unit}${bw === 1 ? '' : 's'}`, cell: cen + 'MU', xs: bx, lines: [{ y: per, c: base, step: true, name: 'events' }], y0: 0 },
+      { id: 'std-events', std: true, title: `events per ${bw === 1 ? '' : fmtNum(bw) + ' '}${sc.unit}${bw === 1 ? '' : 's'}`, cell: cen + 'MU', xs: bx, lines: [{ y: per, c: base, step: true, name: 'events' }], y0: 0, fig: 'bar' },
       { id: 'std-spread', std: true, title: 'spread in behaviour space', cell: cen + 'MU', xs, lines: [{ y: spread, c: base, name: 'mean distance from the centre' }], y0: 0 },
     ]);
   }
+
+  // the builder's vocabulary. FIGS: [name, icon, metric types it can draw]
+  const FIGS = {
+    line: ['Line', 'M3 17l5-6 4 3 7-8', ['cat', 'num', 'event', 'series']],
+    area: ['Stacked area', 'M3 20v-7l5-4 4 3 8-6v14z', ['cat', 'num', 'event', 'series']],
+    bar: ['Bars', 'M5 20v-8M10 20V6M15 20v-10M20 20v-6', ['cat', 'num', 'event', 'series']],
+    stat: ['Single value', 'M4 7h9M4 12h16M4 17h6', ['cat', 'num', 'event', 'series']],
+    heatmap: ['Heatmap', 'M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z', ['cat', 'num']],
+    hist: ['Histogram', 'M3 20h18M5 20v-4h3v4M8 20V9h3v11M11 20V5h3v15M14 20v-8h3v8M17 20v-2h3', ['num']],
+    scatter: ['Scatter', 'M6 17h.01M9 13h.01M12 15h.01M14 9h.01M17 11h.01M18 6h.01M4 4v16h16', ['num']],
+    table: ['Top list', 'M4 6h16M4 12h16M4 18h16M8 4v16', ['num']],
+  };
+  const SNAP = ['hist', 'scatter', 'table', 'heatmap'];      // figures of the entities themselves, not of a time series
+  const FNS = {
+    cat: [['count', 'Count in each state'], ['share', 'Share in each state (%)']],
+    num: [['mean', 'Mean'], ['median', 'Median'], ['p90', '90th percentile'], ['max', 'Maximum'], ['min', 'Minimum'], ['std', 'Standard deviation']],
+    event: [['count', 'Count per interval'], ['cum', 'Running total']],
+    series: [['raw', 'As recorded'], ['roll', 'Rolling mean (5 samples)'], ['delta', 'Change per interval'], ['cum', 'Running total'], ['z', 'z-score against the first quarter']],
+  };
+  const BYS = { num: [['none', 'Nothing'], ['state', 'State']], event: [['none', 'Nothing'], ['sev', 'Severity']] };
+  function metricCat() {
+    const sc = st.sc; if (sc._mcat) return sc._mcat;
+    const S = sc.space, here = VIEW.item ? `This ${VIEW.item.type}` : 'This swarm';
+    const M = [{ id: 'state', name: `${S.noun}s by state`, type: 'cat', grp: `Every ${S.noun}` }];
+    S.dims.forEach((n, d) => n && M.push({ id: `dim${d}`, name: n, type: 'num', grp: `Every ${S.noun}`, d }));
+    M.push({ id: 'alerts', name: 'alerts', type: 'event', grp: 'Events' }, { id: 'events', name: 'activity events', type: 'event', grp: 'Events' });
+    sc.charts(sc.T).forEach((c) => c.lines.forEach((L, k) => M.push({ id: `s:${slug(c.title)}:${k}`, name: c.lines.length > 1 ? `${c.title}: ${L.name || 'series ' + (k + 1)}` : c.title, type: 'series', grp: here, ch: slug(c.title), k })));
+    return (sc._mcat = M);
+  }
+  function samples() {                                    // every entity at 81 points of the run: its position and state
+    const sc = st.sc; if (sc._smp) return sc._smp;
+    const S = sc.space, K = 80, xs = [...Array(K + 1).keys()].map((k) => (sc.T * k) / K), N = S.N;
+    const val = xs.map(() => [0, 1, 2].map(() => new Float32Array(N).fill(NaN))), sta = xs.map(() => new Array(N));
+    xs.forEach((t, k) => { for (let i = 0; i < N; i++) { const p = S.pos(i, t); if (!p) continue; sta[k][i] = S.state(i, t); p.forEach((v, d) => { if (d < 3 && isFinite(v)) val[k][d][i] = v; }); } });
+    return (sc._smp = { xs, val, sta, K });
+  }
+  const agg = (v, fn) => { if (!v.length) return null; const s = v.slice().sort((a, b) => a - b), m = v.reduce((a, b) => a + b, 0) / v.length;
+    return fn === 'mean' ? m : fn === 'median' ? quant(s, 0.5) : fn === 'p90' ? quant(s, 0.9) : fn === 'max' ? s[s.length - 1] : fn === 'min' ? s[0] : Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length); };
+  const fnName = (M, fn) => ((FNS[M.type] || []).find((f) => f[0] === fn) || [0, ''])[1];
+  const autoTitle = (sp, M) => (SNAP.includes(sp.fig) ? (sp.fig === 'scatter' ? `${M.name} vs ${(metricCat().find((m) => m.id === sp.m2) || {}).name || ''}` : sp.fig === 'table' ? `highest ${M.name}` : sp.fig === 'heatmap' ? `${M.name}, ${st.sc.space.noun} by ${st.sc.space.noun}` : `distribution of ${M.name}`)
+    : M.type === 'cat' ? (sp.fn === 'share' ? `share of ${M.name}` : M.name) : M.type === 'num' ? `${fnName(M, sp.fn).toLowerCase()} ${M.name}${sp.by === 'state' ? ' by state' : ''}` : M.type === 'event' ? `${M.name}${sp.fn === 'cum' ? ', running total' : ' per interval'}${sp.by === 'sev' ? ' by severity' : ''}` : sp.fn === 'raw' ? M.name : `${M.name} (${fnName(M, sp.fn).toLowerCase()})`);
+  function specChart(sp) {
+    const sc = st.sc, S = sc.space, MC = metricCat(), M = MC.find((m) => m.id === sp.m) || MC[0], base = VIEW.item && VIEW.item.type === 'asset' ? '--orange' : '--teal';
+    const C = { title: sp.title || autoTitle(sp, M), fig: sp.fig, spec: sp, M, y0: 0, sub: `${FIGS[sp.fig][0]} · ${SNAP.includes(sp.fig) ? 'now' : fnName(M, sp.fn) || ''}` };
+    const live = (k) => k !== 'context';
+    if (SNAP.includes(sp.fig)) return C;                   // drawn from the samples at the current time
+    if (M.type === 'cat' || M.type === 'num') {
+      const P = samples(); C.xs = P.xs;
+      const sts = S.states.filter(live), groups = M.type === 'cat' || sp.by === 'state' ? sts : [null];
+      C.lines = groups.map((g) => ({ name: g ? STATES[g][0] : M.name, c: g ? STATES[g][1] || base : base, dash: g === 'stopped',
+        y: P.xs.map((t, k) => { const st2 = P.sta[k];
+          if (M.type === 'cat') { let n = 0, tot = 0; for (let i = 0; i < S.N; i++) { if (!st2[i] || !live(st2[i])) continue; tot++; if (st2[i] === g) n++; } return sp.fn === 'share' ? (tot ? 100 * n / tot : null) : n; }
+          const v = [], col2 = P.val[k][M.d]; for (let i = 0; i < S.N; i++) if (st2[i] && live(st2[i]) && (!g || st2[i] === g) && !isNaN(col2[i])) v.push(col2[i]); return agg(v, sp.fn); }) }));
+      if (M.type === 'cat' && sp.fn === 'share') C.y1 = 100;
+      if (M.type === 'num') C.y0 = null;
+      C.stack = M.type === 'cat';
+      return C;
+    }
+    if (M.type === 'event') {
+      const T = sc.T, bw = sc.discrete ? Math.max(1, Math.ceil(T / 40)) : T / 40, B = Math.ceil(T / bw - 1e-9), xs = [...Array(B).keys()].map((k) => Math.min(T, bw * (k + 1)));
+      const E = M.id === 'alerts' ? sc.alerts() : sc.activity ? sc.activity() : [];
+      const groups = M.id === 'alerts' && sp.by === 'sev' ? [[3, 'alarms', '--st-alarm'], [2, 'warnings', '--st-warn'], [1, 'watch', '--muted']] : [[null, M.name, base]];
+      C.xs = xs; C.stack = groups.length > 1;
+      C.lines = groups.map(([v, name, c]) => { let run = 0; return { name, c, y: xs.map((t, k) => { const n = E.filter((e) => e.t > bw * k && e.t <= t && (v == null || e.sev === v)).length; run += n; return sp.fn === 'cum' ? run : n; }) }; });
+      C.unit = `per ${bw === 1 ? '' : fmtNum(bw) + ' '}${sc.unit}${bw === 1 ? '' : 's'}`;
+      return C;
+    }
+    const ch = sc.charts(st.t).find((c) => slug(c.title) === M.ch), L = ch ? ch.lines[M.k] : null;
+    if (!L) { C.lines = []; C.xs = []; return C; }
+    const xs = L.xs || ch.xs, y0 = L.y.map((v) => (v == null || !isFinite(v) ? null : v));
+    let y = y0;
+    if (sp.fn === 'roll') y = y0.map((v, i) => { const w = y0.slice(Math.max(0, i - 4), i + 1).filter((u) => u != null); return v == null || !w.length ? null : w.reduce((a, b) => a + b, 0) / w.length; });
+    if (sp.fn === 'delta') y = y0.map((v, i) => (i && v != null && y0[i - 1] != null ? v - y0[i - 1] : null));
+    if (sp.fn === 'cum') { let r = 0; y = y0.map((v) => (v == null ? null : (r += v))); }
+    if (sp.fn === 'z') { const q = y0.slice(0, Math.max(3, Math.round(y0.length / 4))).filter((v) => v != null), m = q.reduce((a, b) => a + b, 0) / (q.length || 1), sd = Math.sqrt(q.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, q.length - 1)) || 1; y = y0.map((v) => (v == null ? null : (v - m) / sd)); }
+    C.xs = xs; C.lines = [{ name: M.name, c: L.c === '--cf' ? '--ink-mute' : L.c || base, y, full: L.full }];
+    C.y0 = ['delta', 'z'].includes(sp.fn) ? null : ch.y0; C.marks = ch.marks; C.discrete = ch.discrete;
+    return C;
+  }
+
   const layoutKey = () => `marc.charts.${VIEW.item ? VIEW.item.id : st.key}`;
   function chartLayout(cat) {
     let v = null; try { v = JSON.parse(localStorage.getItem(layoutKey()) || 'null'); } catch (e) { /* storage off */ }
     if (!Array.isArray(v)) v = [{ id: 'std-states', w: 1 }].concat(cat.filter((c) => !c.std).map((c) => ({ id: c.id, w: 1 })));
-    return v.filter((l) => cat.some((c) => c.id === l.id));
+    return v.filter((l) => l.spec ? FIGS[l.spec.fig] && metricCat().some((m) => m.id === l.spec.m) : cat.some((c) => c.id === l.id));
   }
   function saveLayout(L) { try { localStorage.setItem(layoutKey(), JSON.stringify(L)); } catch (e) { /* storage off */ } $('charts').dataset.key = ''; charts(); }
   $('charts').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-act]'); if (!b) return;
     const cat = chartCat(), L = chartLayout(cat), k = +b.dataset.k, act = b.dataset.act;
-    if (act === 'add') { $('chartmenu').hidden = !$('chartmenu').hidden; if (!$('chartmenu').hidden) $('chartmenu').querySelector('button')?.focus(); return; }
-    if (act === 'pick') { L.push({ id: b.dataset.id, w: 1 }); return saveLayout(L); }
-    if (act === 'reset') { try { localStorage.removeItem(layoutKey()); } catch (e) { /* storage off */ } $('charts').dataset.key = ''; return charts(); }
+    if (act === 'add') return chartBuilder(null);
+    if (act === 'edit') return chartBuilder(k);
     if (act === 'rm') L.splice(k, 1);
     if (act === 'left' && k > 0) [L[k - 1], L[k]] = [L[k], L[k - 1]];
     if (act === 'right' && k < L.length - 1) [L[k + 1], L[k]] = [L[k], L[k + 1]];
     if (act === 'wide') L[k].w = L[k].w === 2 ? 1 : 2;
     saveLayout(L);
   });
-  document.addEventListener('click', (ev) => { const m = $('chartmenu'); if (m && !m.hidden && !ev.target.closest('.addchart')) m.hidden = true; });
-  document.addEventListener('keydown', (ev) => { const m = $('chartmenu'); if (ev.key === 'Escape' && m && !m.hidden) { m.hidden = true; document.querySelector('.addbtn')?.focus(); } });
   const chartCat = () => st.sc.charts(st.t).map((c) => ({ ...c, id: slug(c.title) })).concat(stdCharts());
+  const chartOf = (l, cat) => (l.spec ? { ...specChart(l.spec), id: l.id, w: l.w } : { ...cat.find((c) => c.id === l.id), w: l.w });
+  // the builder: a figure, a metric, a function, a split; a live preview; or one of the templates
+  function chartBuilder(k) {
+    const cat = chartCat(), L = chartLayout(cat), cur = k != null ? L[k] : null;
+    const d = { tab: 'build', spec: cur && cur.spec ? { ...cur.spec } : { fig: 'line', m: 'state', fn: 'count', by: 'none', m2: null, title: '' }, w: cur ? cur.w : 1 };
+    if (cur && !cur.spec) d.tab = 'templates';
+    const fix = (sp) => {                                 // keep the parts compatible with each other
+      const MC = metricCat(), M = MC.find((m) => m.id === sp.m) || MC[0];
+      if (!FIGS[sp.fig][2].includes(M.type)) sp.m = MC.find((m) => FIGS[sp.fig][2].includes(m.type)).id;
+      const M2 = MC.find((m) => m.id === sp.m);
+      if (!(FNS[M2.type] || []).some((f) => f[0] === sp.fn)) sp.fn = FNS[M2.type][0][0];
+      if (!(BYS[M2.type] || []).some((b) => b[0] === sp.by) || (M2.id !== 'alerts' && sp.by === 'sev')) sp.by = 'none';
+      if (sp.fig === 'scatter' && (!sp.m2 || sp.m2 === sp.m)) { const o = MC.find((m) => m.type === 'num' && m.id !== sp.m); sp.m2 = o ? o.id : sp.m; }
+      return sp;
+    };
+    fix(d.spec);
+    const opt = (L2, v) => L2.map(([a, b]) => `<option value="${esc(a)}"${a === v ? ' selected' : ''}>${esc(b)}</option>`).join('');
+    const render = () => {
+      const sp = d.spec, MC = metricCat(), M = MC.find((m) => m.id === sp.m), snap = SNAP.includes(sp.fig);
+      const grps = [...new Set(MC.map((m) => m.grp))];
+      const mSel = (name, v, ok) => `<select class="in" name="${name}">${grps.map((g) => { const ms = MC.filter((m) => m.grp === g && ok(m)); return ms.length ? `<optgroup label="${esc(g)}">${ms.map((m) => `<option value="${esc(m.id)}"${m.id === v ? ' selected' : ''}>${esc(m.name[0].toUpperCase() + m.name.slice(1))}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>`;
+      const tabs = `<div class="seg" role="group" aria-label="Start from">${[['build', 'Build a chart'], ['templates', 'Templates']].map(([v, l]) => `<button type="button" data-tab="${v}" aria-pressed="${d.tab === v}">${l}</button>`).join('')}</div>`;
+      if (d.tab === 'templates') {
+        const item2 = (c) => `<button type="button" class="prow" data-tpl="${esc(c.id)}"${L.some((l) => l.id === c.id) ? ' aria-disabled="true"' : ''}><span class="pt"><b>${esc(c.title[0].toUpperCase() + c.title.slice(1))}</b>${L.some((l) => l.id === c.id) ? '<em class="old">shown</em>' : ''}</span><small>${esc(cellName(c.cell))}</small></button>`;
+        return `${tabs}<div class="palette"><div class="mh">This ${VIEW.item ? VIEW.item.type : 'swarm'}</div>${cat.filter((c) => !c.std).map(item2).join('')}<div class="mh">Every swarm and asset</div>${cat.filter((c) => c.std).map(item2).join('')}</div>
+          <div class="btnrow"><button type="button" class="lnk" data-reset>Reset this monitor to the default charts</button></div>`;
+      }
+      return `${tabs}<div class="figs" role="radiogroup" aria-label="Figure">${Object.entries(FIGS).map(([k2, [n, ic]]) => `<button type="button" role="radio" data-fig="${k2}" aria-checked="${sp.fig === k2}">${ICX(ic)}<span>${n}</span></button>`).join('')}</div>
+        <div class="kv3 two">
+          <label>${sp.fig === 'scatter' ? 'Across (x)' : 'Metric'}${mSel('m', sp.m, (m) => FIGS[sp.fig][2].includes(m.type))}</label>
+          ${sp.fig === 'scatter' ? `<label>Up (y)${mSel('m2', sp.m2, (m) => m.type === 'num')}</label>` : snap ? '<span></span>' : `<label>Function<select class="in" name="fn">${opt(FNS[M.type], sp.fn)}</select></label>`}
+          ${!snap && BYS[M.type] && (M.type !== 'event' || M.id === 'alerts') ? `<label>Split by<select class="in" name="by">${opt(BYS[M.type].filter((b) => b[0] !== 'sev' || M.id === 'alerts'), sp.by)}</select></label>` : ''}
+          <label>Width<select class="in" name="w">${opt([['1', 'Half'], ['2', 'Full']], String(d.w))}</select></label>
+          <label class="full">Title<input class="in" name="title" value="${esc(sp.title)}" placeholder="${esc(autoTitle(sp, M))}"></label></div>
+        <section class="card chart pv" aria-label="Preview"><div class="sh"><span class="ttl" id="pvt"></span><span class="cx"><span class="fw">Preview</span></span></div><div class="lg"></div><div class="pbox"></div></section>`;
+    };
+    wizard({ title: () => (cur ? 'Edit chart' : 'Add a chart'), finish: () => (cur ? 'Save chart' : 'Add chart'), wide: true,
+      steps: [{ label: 'Chart', render, ok: () => d.tab === 'build',
+        wire: (el, cx) => {
+          el.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { d.tab = b.dataset.tab; cx.redraw(`[data-tab="${d.tab}"]`); }));
+          el.querySelectorAll('[data-tpl]').forEach((b) => (b.onclick = () => { if (b.getAttribute('aria-disabled') === 'true') return; if (cur) L[k] = { id: b.dataset.tpl, w: d.w }; else L.push({ id: b.dataset.tpl, w: 1 }); $('wz').close(); saveLayout(L); }));
+          const rs = el.querySelector('[data-reset]'); if (rs) rs.onclick = () => { try { localStorage.removeItem(layoutKey()); } catch (e) { /* storage off */ } $('wz').close(); $('charts').dataset.key = ''; charts(); };
+          el.querySelectorAll('[data-fig]').forEach((b) => (b.onclick = () => { d.spec.fig = b.dataset.fig; fix(d.spec); cx.redraw(`[data-fig="${d.spec.fig}"]`); }));
+          el.querySelectorAll('select[name],input[name="title"]').forEach((x) => (x.onchange = x.oninput = () => {
+            if (x.name === 'w') d.w = +x.value; else d.spec[x.name] = x.value;
+            if (x.name === 'title') return paintPv();
+            if (x.type !== 'text') { fix(d.spec); cx.redraw(`[name="${x.name}"]`); }
+          }));
+          const paintPv = () => { const pv = el.querySelector('.pv'); if (!pv) return; const C = specChart(d.spec); pv.classList.toggle('wide', d.w === 2); $('pvt').textContent = C.title[0].toUpperCase() + C.title.slice(1); paint(C, pv, -1); };
+          paintPv();
+        } }],
+      done: () => { const sp = { ...d.spec, title: d.spec.title.trim() }; if (cur) L[k] = { id: cur.spec ? cur.id : 'u' + Date.now().toString(36), w: d.w, spec: sp }; else L.push({ id: 'u' + Date.now().toString(36), w: d.w, spec: sp }); saveLayout(L); },
+    }, d);
+  }
   function charts() {
-    const el = $('charts'), cat = chartCat(), LAY = chartLayout(cat), CH = LAY.map((l) => ({ ...cat.find((c) => c.id === l.id), w: l.w })), T = st.sc.T;
-    // live: a rolling window that ends now; review: the whole run
-    const span = st.live ? 0.4 * T : T, X1 = st.live ? Math.max(st.t, span) : T, X0 = X1 - span;
+    const el = $('charts'), cat = chartCat(), LAY = chartLayout(cat), CH = LAY.map((l) => chartOf(l, cat));
     // keep the cards; rebuild only the plot (so the hover state and layout don't jump while playing)
-    const key = st.key + (VIEW.item ? VIEW.item.id : '') + LAY.map((l) => l.id + l.w).join('|');
+    const key = st.key + (VIEW.item ? VIEW.item.id : '') + JSON.stringify(LAY);
     if (el.dataset.key !== key) {
       el.dataset.key = key;
-      const ic = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-      const free = cat.filter((c) => !LAY.some((l) => l.id === c.id)), item = (c) => `<button type="button" data-act="pick" data-id="${c.id}"><b>${esc(c.title)}</b><small>${esc(cellName(c.cell))}</small></button>`;
       el.innerHTML = CH.map((C, ci) => `<section class="card chart${C.w === 2 ? ' wide' : ''}" data-ci="${ci}"><div class="sh"><span class="ttl">${esc(C.title)}</span><span class="cx">
-          <span class="fw">${esc(CELLS[C.cell][2][0].toUpperCase() + CELLS[C.cell][2].slice(1))} · ${esc(CELLS[C.cell][1])}</span>
-          <button type="button" class="ib" data-act="left" data-k="${ci}" aria-label="Move left"${ci ? '' : ' disabled'}>${ic('M15 6l-6 6 6 6')}</button><button type="button" class="ib" data-act="right" data-k="${ci}" aria-label="Move right"${ci < CH.length - 1 ? '' : ' disabled'}>${ic('M9 6l6 6-6 6')}</button><button type="button" class="ib" data-act="wide" data-k="${ci}" aria-label="${C.w === 2 ? 'Half width' : 'Full width'}">${ic(C.w === 2 ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5')}</button><button type="button" class="ib" data-act="rm" data-k="${ci}" aria-label="Remove chart">${ic('M6 6l12 12M18 6L6 18')}</button></span></div><div class="lg"></div><svg class="plot" role="img" aria-label="${esc(C.title)}"></svg></section>`).join('')
-        + `<section class="card addchart"><button type="button" class="addbtn" data-act="add" aria-haspopup="true">${ic('M12 5v14M5 12h14')}Add a chart</button><div class="chartmenu" id="chartmenu" hidden>
-          ${free.length ? `${free.some((c) => !c.std) ? `<div class="mh">This ${VIEW.item ? VIEW.item.type : 'swarm'}</div>${free.filter((c) => !c.std).map(item).join('')}` : ''}${free.some((c) => c.std) ? `<div class="mh">Every swarm and asset</div>${free.filter((c) => c.std).map(item).join('')}` : ''}` : '<p class="note2">Every chart is already shown.</p>'}
-          <button type="button" class="lnk" data-act="reset">Reset to the default charts</button></div></section>`;
-      el.querySelectorAll('.chart svg.plot').forEach((svg) => {
-        const ci = +svg.closest('.chart').dataset.ci;
+          <span class="fw">${esc(C.spec ? C.sub : CELLS[C.cell][2][0].toUpperCase() + CELLS[C.cell][2].slice(1) + ' · ' + CELLS[C.cell][1])}</span>
+          ${C.spec ? `<button type="button" class="ib" data-act="edit" data-k="${ci}" aria-label="Edit chart">${ICX('M4 20h4L19 9l-4-4L4 16zM13 7l4 4')}</button>` : ''}<button type="button" class="ib" data-act="left" data-k="${ci}" aria-label="Move left"${ci ? '' : ' disabled'}>${ICX('M15 6l-6 6 6 6')}</button><button type="button" class="ib" data-act="right" data-k="${ci}" aria-label="Move right"${ci < CH.length - 1 ? '' : ' disabled'}>${ICX('M9 6l6 6-6 6')}</button><button type="button" class="ib" data-act="wide" data-k="${ci}" aria-label="${C.w === 2 ? 'Half width' : 'Full width'}">${ICX(C.w === 2 ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5')}</button><button type="button" class="ib" data-act="rm" data-k="${ci}" aria-label="Remove chart">${ICX('M6 6l12 12M18 6L6 18')}</button></span></div><div class="lg"></div><div class="pbox"></div></section>`).join('')
+        + `<section class="card addchart"><button type="button" class="addbtn" data-act="add" aria-haspopup="dialog">${ICX('M12 5v14M5 12h14')}Add a chart</button></section>`;
+    }
+    CH.forEach((C, ci) => paint(C, el.children[ci], ci));
+  }
+  // draw one chart into its card: time series (line, area, bars, single value) or the entities now (the rest)
+  function paint(C, card, ci) {
+    const box = card.querySelector('.pbox'), fig = C.fig || 'line', want = fig === 'table' ? 'div' : 'svg';
+    if (!box.firstElementChild || box.firstElementChild.tagName.toLowerCase() !== want) {
+      box.innerHTML = want === 'svg' ? `<svg class="plot" role="img" aria-label="${esc(C.title)}"></svg>` : '<div class="ptable"></div>';
+      const svg = box.querySelector('svg.plot');
+      if (svg && !SNAP.includes(fig) && fig !== 'stat' && ci >= 0) {
         svg.addEventListener('pointermove', (ev) => { const r = svg.getBoundingClientRect(); chartHover = { ci, x: ev.clientX - r.left, cx: ev.clientX, cy: ev.clientY }; charts(); });
         svg.addEventListener('pointerleave', () => { chartHover = null; $('tip').hidden = true; charts(); });
-      });
+      }
     }
-    CH.forEach((C, ci) => {
-      const card = el.children[ci], svg = card.querySelector('svg.plot'), W = Math.max(280, svg.clientWidth || card.clientWidth), h = 196;
-      const padL = 46, padR = 16, top = 12, bot = h - 26, x = (t) => padL + (W - padL - padR) * (t - X0) / span, tx = (px) => X0 + clamp((px - padL) / (W - padL - padR), 0, 1) * span;
-      const inX = (t) => t >= X0 - 1e-9;
-      const lines = C.lines.map((L, k) => ({ ...L, xs: L.xs || C.xs, name: L.name || (C.lines.length === 1 ? C.title.replace(/\s*\(.*\)$/, '') : k === 0 ? 'this run' : `series ${k + 1}`) }));
-      const ys = [];
-      lines.forEach((L) => L.y.forEach((v) => v != null && isFinite(v) && ys.push(v)));
-      if (C.band) [C.band.lo, C.band.hi].forEach((a) => a.forEach((v) => v != null && isFinite(v) && ys.push(v)));
-      let lo = C.y0 != null ? Math.min(C.y0, ...ys) : Math.min(...ys), hi = C.y1 != null ? C.y1 : Math.max(...ys);
-      if (hi - lo < 1e-9) hi = lo + 1;
-      const ticks = niceTicks(lo, hi, 4); lo = Math.min(lo, ticks[0]); hi = Math.max(hi, ticks[ticks.length - 1]);
-      const y = (v) => bot - (bot - top) * (v - lo) / (hi - lo);
-      let s = '';
-      ticks.forEach((v) => { s += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/><text x="${padL - 8}" y="${y(v) + 3.5}" text-anchor="end">${fmtNum(v)}</text>`; });
-      s += `<line x1="${padL}" x2="${W - padR}" y1="${bot}" y2="${bot}" stroke="var(--line)" stroke-width="1"/>`;
-      for (let k = 0; k <= 4; k++) { const t = X0 + span * k / 4; s += `<text x="${x(t)}" y="${h - 8}" text-anchor="${k === 0 ? 'start' : k === 4 ? 'end' : 'middle'}">${esc(k === 4 && st.live ? 'now' : tickT(t))}</text>`; }
-      if (C.band) {
-        const P = [], Q = [];
-        C.xs.forEach((tt, i) => { if (C.band.lo[i] == null || C.band.hi[i] == null || tt > st.t + 1e-9 || !inX(tt)) return; P.push([x(tt), y(clamp(C.band.hi[i], lo, hi))]); Q.push([x(tt), y(clamp(C.band.lo[i], lo, hi))]); });
-        if (P.length) s += `<path d="M${P.map((p) => p.join(',')).join('L')}L${Q.reverse().map((p) => p.join(',')).join('L')}Z" fill="var(--band)"/>`;
-      }
-      (C.marks || []).forEach((m) => { if (m.t > st.t || !inX(m.t)) return; s += `<line x1="${x(m.t)}" x2="${x(m.t)}" y1="${top}" y2="${bot}" stroke="var(${m.c === '--c-red' ? '--st-alarm' : '--ink-title'})" stroke-width="1" opacity="0.55"/>${m.l ? `<text x="${x(m.t) + 4}" y="${top + 10}">${esc(m.l)}</text>` : ''}`; });
-      lines.forEach((L) => {
-        const pts = []; L.y.forEach((v, i) => { const tt = L.xs[i]; if (v == null || !isFinite(v) || (!L.full && tt > st.t + 1e-9) || !inX(tt) || tt > X1 + 1e-9) return; pts.push([x(tt), y(clamp(v, lo, hi))]); });
-        if (!pts.length) return;
-        let d = ''; if (L.step) pts.forEach((p, i) => { d += i ? `H${p[0].toFixed(1)}V${p[1].toFixed(1)}` : `M${p[0].toFixed(1)},${p[1].toFixed(1)}`; }); else d = 'M' + pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L');
-        s += `<path d="${d}" fill="none" stroke="var(${L.c})" stroke-width="2"${L.dash ? ' stroke-dasharray="5 4"' : ''} stroke-linejoin="round" stroke-linecap="round"/>`;
-        if (L.dots) pts.forEach((p) => (s += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(${L.c})" stroke="var(--raised)" stroke-width="2"/>`));
-        else if (!L.dash && !L.full) { const p = pts[pts.length - 1]; s += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(${L.c})" stroke="var(--raised)" stroke-width="2"/>`; }
-      });
-      s += `<line x1="${x(st.t)}" x2="${x(st.t)}" y1="${top}" y2="${bot}" stroke="var(--ink-title)" stroke-width="1" opacity="0.35"/>`;
-      // hover: a crosshair that snaps to the nearest sample, one readout for every series
-      const hv = chartHover && chartHover.ci === ci ? chartHover : null;
-      if (hv) {
-        const t0 = Math.min(tx(hv.x), st.t), near = (xs) => { let b = 0, bd = Infinity; xs.forEach((tt, i) => { if ((tt > st.t + 1e-9 && !lines.some((L) => L.full)) || !inX(tt)) return; const d = Math.abs(tt - t0); if (d < bd) { bd = d; b = i; } }); return b; };
-        const i0 = near(C.xs), tt = C.xs[i0];
-        s += `<line x1="${x(tt)}" x2="${x(tt)}" y1="${top}" y2="${bot}" stroke="var(--ink-title)" stroke-width="1"/>`;
-        const rows = lines.map((L) => { const j = near(L.xs), v = L.y[j]; if (v == null || !isFinite(v)) return ''; s += `<circle cx="${x(L.xs[j])}" cy="${y(clamp(v, lo, hi))}" r="4" fill="var(${L.c})" stroke="var(--raised)" stroke-width="2"/>`;
-          return `<div class="r"><i class="${L.dash ? 'd' : ''}" style="border-color:var(${L.c})"></i><span>${esc(L.name)}</span><b>${fmtNum(v)}</b></div>`; }).join('');
-        const band = C.band && C.band.lo[i0] != null ? `<div class="r"><i style="border-color:var(--teal-soft)"></i><span>${esc(C.bandName || 'expected range')}</span><b>${fmtNum(C.band.lo[i0])} – ${fmtNum(C.band.hi[i0])}</b></div>` : '';
-        const tip = $('tip'); tip.innerHTML = `<div class="h">${esc(st.sc.fmtT(tt))}</div>${rows}${band}`; tip.hidden = false;
-        tip.style.left = `${Math.min(window.innerWidth - 310, hv.cx + 14)}px`; tip.style.top = `${hv.cy + 14}px`;
-      }
-      svg.setAttribute('viewBox', `0 0 ${W} ${h}`); svg.setAttribute('height', h); svg.innerHTML = s;
-      const lg = lines.length > 1 || C.band ? lines.map((L) => `<span><i class="${L.dash ? 'd' : ''}" style="border-color:var(${L.c})"></i>${esc(L.name)}</span>`).join('') + (C.band ? `<span><i class="b" style="background:var(--band)"></i>${esc(C.bandName || 'expected range')}</span>` : '') : '';
-      const lgEl = card.querySelector('.lg'); if (lgEl.innerHTML !== lg) lgEl.innerHTML = lg;
+    const lgEl = card.querySelector('.lg'), setLg = (h) => { if (lgEl.innerHTML !== h) lgEl.innerHTML = h; };
+    if (fig === 'table') { setLg(''); return paintTable(C, box.firstElementChild); }
+    const svg = box.firstElementChild, W = Math.max(280, svg.clientWidth || card.clientWidth - 2);
+    if (SNAP.includes(fig)) { const [s, h, lg] = paintSnap(C, W); svg.setAttribute('viewBox', `0 0 ${W} ${h}`); svg.setAttribute('height', h); svg.innerHTML = s; return setLg(lg); }
+    if (fig === 'stat') { const [s, h] = paintStat(C, W); svg.setAttribute('viewBox', `0 0 ${W} ${h}`); svg.setAttribute('height', h); svg.innerHTML = s; return setLg(''); }
+    const T = st.sc.T, h = 196, span = st.live ? 0.4 * T : T, X1 = st.live ? Math.max(st.t, span) : T, X0 = X1 - span;   // live: a rolling window that ends now
+    const padL = 46, padR = 16, top = 12, bot = h - 26, x = (t) => padL + (W - padL - padR) * (t - X0) / span, tx = (px) => X0 + clamp((px - padL) / (W - padL - padR), 0, 1) * span;
+    const inX = (t) => t >= X0 - 1e-9;
+    const lines = C.lines.map((L, k) => ({ ...L, xs: L.xs || C.xs, name: L.name || (C.lines.length === 1 ? C.title.replace(/\s*\(.*\)$/, '') : k === 0 ? 'this run' : `series ${k + 1}`) }));
+    const stack = (fig === 'area' || fig === 'bar') && lines.length > 1 && !!C.stack;
+    if (stack) { const acc = lines[0].y.map(() => 0); lines.forEach((L) => { L.raw = L.y; L.base = acc.slice(); L.y = L.y.map((v, i) => (v == null ? null : (acc[i] += v))); }); }
+    const ys = [];
+    lines.forEach((L) => L.y.forEach((v) => v != null && isFinite(v) && ys.push(v)));
+    if (C.band) [C.band.lo, C.band.hi].forEach((a) => a.forEach((v) => v != null && isFinite(v) && ys.push(v)));
+    if (!ys.length) ys.push(0);
+    const z0 = C.y0 != null || fig !== 'line' ? Math.min(0, ...ys) : null;
+    let lo = z0 != null ? z0 : Math.min(...ys), hi = C.y1 != null && !stack ? C.y1 : Math.max(...ys);
+    if (hi - lo < 1e-9) hi = lo + 1;
+    const ticks = niceTicks(lo, hi, 4); lo = Math.min(lo, ticks[0]); hi = Math.max(hi, ticks[ticks.length - 1]);
+    const y = (v) => bot - (bot - top) * (v - lo) / (hi - lo);
+    let s = '';
+    ticks.forEach((v) => { s += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/><text x="${padL - 8}" y="${y(v) + 3.5}" text-anchor="end">${fmtNum(v)}</text>`; });
+    s += `<line x1="${padL}" x2="${W - padR}" y1="${bot}" y2="${bot}" stroke="var(--line)" stroke-width="1"/>`;
+    for (let k = 0; k <= 4; k++) { const t = X0 + span * k / 4; s += `<text x="${x(t)}" y="${h - 8}" text-anchor="${k === 0 ? 'start' : k === 4 ? 'end' : 'middle'}">${esc(k === 4 && st.live ? 'now' : tickT(t))}</text>`; }
+    if (C.band) {
+      const P = [], Q = [];
+      C.xs.forEach((tt, i) => { if (C.band.lo[i] == null || C.band.hi[i] == null || tt > st.t + 1e-9 || !inX(tt)) return; P.push([x(tt), y(clamp(C.band.hi[i], lo, hi))]); Q.push([x(tt), y(clamp(C.band.lo[i], lo, hi))]); });
+      if (P.length) s += `<path d="M${P.map((p) => p.join(',')).join('L')}L${Q.reverse().map((p) => p.join(',')).join('L')}Z" fill="var(--band)"/>`;
+    }
+    (C.marks || []).forEach((m) => { if (m.t > st.t || !inX(m.t)) return; s += `<line x1="${x(m.t)}" x2="${x(m.t)}" y1="${top}" y2="${bot}" stroke="var(${m.c === '--c-red' ? '--st-alarm' : '--ink-title'})" stroke-width="1" opacity="0.55"/>${m.l ? `<text x="${x(m.t) + 4}" y="${top + 10}">${esc(m.l)}</text>` : ''}`; });
+    const vis = (L, i) => { const tt = L.xs[i], v = L.y[i]; return !(v == null || !isFinite(v) || (!L.full && tt > st.t + 1e-9) || !inX(tt) || tt > X1 + 1e-9); };
+    if (fig === 'bar') {
+      const n = Math.max(1, (lines[0] ? lines[0].xs.length : 1)), bw = Math.max(2, ((W - padL - padR) * (lines[0] && lines[0].xs.length > 1 ? (lines[0].xs[1] - lines[0].xs[0]) / span : 1 / n)) * 0.72);
+      lines.forEach((L) => L.y.forEach((v, i) => { if (!vis(L, i)) return; const b0 = stack ? L.base[i] : 0, cx2 = x(L.xs[i]) - bw / 2, y1 = y(clamp(v, lo, hi)), y2 = y(clamp(b0, lo, hi));
+        if (Math.abs(y2 - y1) < 0.5) return; s += `<rect x="${cx2.toFixed(1)}" y="${Math.min(y1, y2).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.abs(y2 - y1).toFixed(1)}" rx="1.5" fill="var(${L.c})" stroke="var(--raised)" stroke-width="${stack ? 1 : 0}"/>`; }));
+    } else lines.forEach((L, li) => {
+      const pts = [], bs = []; L.y.forEach((v, i) => { if (!vis(L, i)) return; pts.push([x(L.xs[i]), y(clamp(v, lo, hi))]); bs.push([x(L.xs[i]), y(clamp(stack ? L.base[i] : Math.max(lo, 0), lo, hi))]); });
+      if (!pts.length) return;
+      let d = ''; if (L.step) pts.forEach((p, i) => { d += i ? `H${p[0].toFixed(1)}V${p[1].toFixed(1)}` : `M${p[0].toFixed(1)},${p[1].toFixed(1)}`; }); else d = 'M' + pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L');
+      if (fig === 'area') s += `<path d="M${pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L')}L${bs.reverse().map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L')}Z" fill="var(${L.c})" opacity="${stack ? 0.85 : 0.25}"/>`;
+      s += `<path d="${d}" fill="none" stroke="var(${fig === 'area' && stack ? '--raised' : L.c})" stroke-width="${fig === 'area' && stack ? 1.5 : 2}"${L.dash && fig !== 'area' ? ' stroke-dasharray="5 4"' : ''} stroke-linejoin="round" stroke-linecap="round"/>`;
+      if (fig === 'area') return;
+      if (L.dots) pts.forEach((p) => (s += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(${L.c})" stroke="var(--raised)" stroke-width="2"/>`));
+      else if (!L.dash && !L.full) { const p = pts[pts.length - 1]; s += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(${L.c})" stroke="var(--raised)" stroke-width="2"/>`; }
     });
+    s += `<line x1="${x(st.t)}" x2="${x(st.t)}" y1="${top}" y2="${bot}" stroke="var(--ink-title)" stroke-width="1" opacity="0.35"/>`;
+    // hover: a crosshair that snaps to the nearest sample, one readout for every series
+    const hv = ci >= 0 && chartHover && chartHover.ci === ci ? chartHover : null;
+    if (hv && C.xs && C.xs.length) {
+      const t0 = Math.min(tx(hv.x), st.t), near = (xs) => { let b = 0, bd = Infinity; xs.forEach((tt, i) => { if ((tt > st.t + 1e-9 && !lines.some((L) => L.full)) || !inX(tt)) return; const d = Math.abs(tt - t0); if (d < bd) { bd = d; b = i; } }); return b; };
+      const i0 = near(C.xs), tt = C.xs[i0];
+      s += `<line x1="${x(tt)}" x2="${x(tt)}" y1="${top}" y2="${bot}" stroke="var(--ink-title)" stroke-width="1"/>`;
+      const rows = lines.map((L) => { const j = near(L.xs), v = L.y[j], rv = L.raw ? L.raw[j] : v; if (v == null || !isFinite(v)) return ''; if (fig === 'line') s += `<circle cx="${x(L.xs[j])}" cy="${y(clamp(v, lo, hi))}" r="4" fill="var(${L.c})" stroke="var(--raised)" stroke-width="2"/>`;
+        return `<div class="r"><i class="${L.dash ? 'd' : ''}" style="border-color:var(${L.c})"></i><span>${esc(L.name)}</span><b>${fmtNum(rv)}</b></div>`; }).join('');
+      const band = C.band && C.band.lo[i0] != null ? `<div class="r"><i style="border-color:var(--teal-soft)"></i><span>${esc(C.bandName || 'expected range')}</span><b>${fmtNum(C.band.lo[i0])} – ${fmtNum(C.band.hi[i0])}</b></div>` : '';
+      const tip = $('tip'); tip.innerHTML = `<div class="h">${esc(st.sc.fmtT(tt))}</div>${rows}${band}`; tip.hidden = false;
+      tip.style.left = `${Math.min(window.innerWidth - 310, hv.cx + 14)}px`; tip.style.top = `${hv.cy + 14}px`;
+    }
+    svg.setAttribute('viewBox', `0 0 ${W} ${h}`); svg.setAttribute('height', h); svg.innerHTML = s;
+    setLg(lines.length > 1 || C.band ? lines.map((L) => `<span><i class="${L.dash && fig === 'line' ? 'd' : fig !== 'line' ? 'b' : ''}" style="${fig !== 'line' ? 'background' : 'border-color'}:var(${L.c})"></i>${esc(L.name)}</span>`).join('') + (C.band ? `<span><i class="b" style="background:var(--band)"></i>${esc(C.bandName || 'expected range')}</span>` : '') : '');
   }
+  const nowIdx = () => { const P = samples(); return clamp(Math.floor((st.t / (st.sc.T || 1)) * P.K + 1e-6), 0, P.K); };
+  const entName = (i) => { const S = st.sc.space, l = S.label(i); return l ? `${S.noun} ${l}` : `${S.noun} #${i + 1}`; };
+  function paintStat(C, W) {                             // the value now, its change over the last quarter of the run, and its trend
+    const h = 120, L = C.lines.filter((l) => l.y.length), xs = C.xs || [], k = xs.reduce((b, t, i) => (t <= st.t + 1e-9 ? i : b), 0), k0 = Math.max(0, k - Math.round(xs.length / 4));
+    if (!L.length) return ['<text x="16" y="40">No data</text>', h];
+    const n = Math.min(L.length, W > 520 ? 4 : 2), cw = W / n; let s = '';
+    L.slice(0, n).forEach((l, j) => {
+      const v = l.y[k], v0 = l.y[k0], dv = v != null && v0 != null ? v - v0 : null, x0 = j * cw + 16, sp = l.y.slice(0, k + 1), ok = sp.filter((u) => u != null);
+      s += `<text x="${x0}" y="24" class="sl">${esc(L.length > 1 ? l.name : 'now')}</text><text x="${x0}" y="62" class="big" fill="var(--ink-title)">${v == null ? '–' : fmtNum(v)}</text>`;
+      if (dv != null) s += `<text x="${x0}" y="84" class="sl">${Math.abs(dv) < 1e-9 ? 'no change' : (dv > 0 ? '▲ ' : '▼ ') + fmtNum(Math.abs(dv))} since ${esc(st.sc.fmtT(xs[k0]))}</text>`;
+      if (ok.length > 1) { const a = Math.min(...ok), b = Math.max(...ok), sw = cw - 32; let d = ''; sp.forEach((u, i) => { if (u == null) return; d += `${d ? 'L' : 'M'}${(x0 + sw * i / Math.max(1, xs.length - 1)).toFixed(1)},${(112 - 18 * (u - a) / (b - a || 1)).toFixed(1)}`; }); s += `<path d="${d}" fill="none" stroke="var(${l.c})" stroke-width="2" stroke-linejoin="round"/>`; }
+    });
+    return [s, h];
+  }
+  function paintSnap(C, W) {
+    const S = st.sc.space, P = samples(), k = nowIdx(), sp = C.spec, M = C.M, sta = P.sta[k], base = VIEW.item && VIEW.item.type === 'asset' ? '--orange' : '--teal';
+    const live = (i) => sta[i] && sta[i] !== 'context', h = sp.fig === 'heatmap' ? 236 : 210, padL = 46, padR = 16, top = 12, bot = h - 28;
+    let s = '', lg = '';
+    const tipA = (t) => ` data-tip="${esc(t)}"`;
+    if (sp.fig === 'hist') {
+      const v = []; for (let i = 0; i < S.N; i++) if (live(i) && !isNaN(P.val[k][M.d][i])) v.push([P.val[k][M.d][i], sta[i]]);
+      if (!v.length) return ['<text x="16" y="40">No entities now</text>', h, ''];
+      const R = spaceRange(S)[M.d], B = 18, bw = (R[1] - R[0]) / B, ss = S.states.filter((q) => q !== 'context'), cnt = [...Array(B)].map(() => Object.fromEntries(ss.map((q) => [q, 0])));
+      v.forEach(([u, q]) => { const b = clamp(Math.floor((u - R[0]) / bw), 0, B - 1); if (q in cnt[b]) cnt[b][q]++; });
+      const mx = Math.max(1, ...cnt.map((c) => Object.values(c).reduce((a, b) => a + b, 0))), ticks = niceTicks(0, mx, 4), hi = ticks[ticks.length - 1], y = (n) => bot - (bot - top) * n / hi, cw = (W - padL - padR) / B;
+      ticks.forEach((n) => { s += `<line x1="${padL}" x2="${W - padR}" y1="${y(n)}" y2="${y(n)}" stroke="var(--grid)"/><text x="${padL - 8}" y="${y(n) + 3.5}" text-anchor="end">${fmtNum(n)}</text>`; });
+      cnt.forEach((c, b) => { let acc = 0; ss.forEach((q) => { if (!c[q]) return; const y1 = y(acc + c[q]), y2 = y(acc); acc += c[q];
+        s += `<rect x="${(padL + b * cw + 1).toFixed(1)}" y="${y1.toFixed(1)}" width="${(cw - 2).toFixed(1)}" height="${(y2 - y1).toFixed(1)}" rx="1.5" fill="var(${STATES[q][1] || base})"${tipA(`${fmtNum(R[0] + b * bw)} – ${fmtNum(R[0] + (b + 1) * bw)}: ${c[q]} ${STATES[q][0].toLowerCase()}`)}/>`; }); });
+      [0, B / 2, B].forEach((b, j) => (s += `<text x="${padL + b * cw}" y="${h - 10}" text-anchor="${['start', 'middle', 'end'][j]}">${fmtNum(R[0] + b * bw)}</text>`));
+      lg = ss.filter((q) => cnt.some((c) => c[q])).map((q) => `<span><i class="b" style="background:var(${STATES[q][1] || base})"></i>${STATES[q][0]}</span>`).join('');
+    } else if (sp.fig === 'scatter') {
+      const M2 = metricCat().find((m) => m.id === sp.m2) || M, Rx = spaceRange(S)[M.d], Ry = spaceRange(S)[M2.d];
+      const x = (u) => padL + (W - padL - padR) * clamp((u - Rx[0]) / (Rx[1] - Rx[0] || 1), 0, 1), y = (u) => bot - (bot - top) * clamp((u - Ry[0]) / (Ry[1] - Ry[0] || 1), 0, 1);
+      niceTicks(Ry[0], Ry[1], 4).filter((u) => u >= Ry[0] && u <= Ry[1]).forEach((u) => { s += `<line x1="${padL}" x2="${W - padR}" y1="${y(u)}" y2="${y(u)}" stroke="var(--grid)"/><text x="${padL - 8}" y="${y(u) + 3.5}" text-anchor="end">${fmtNum(u)}</text>`; });
+      niceTicks(Rx[0], Rx[1], 4).filter((u) => u >= Rx[0] && u <= Rx[1]).forEach((u) => (s += `<text x="${x(u)}" y="${h - 10}" text-anchor="middle">${fmtNum(u)}</text>`));
+      const dense = S.N > 600, ord = [...Array(S.N).keys()].filter(live).sort((a, b) => (sta[a] === 'normal') - (sta[b] === 'normal')).reverse();
+      ord.forEach((i) => { const a = P.val[k][M.d][i], b = P.val[k][M2.d][i]; if (isNaN(a) || isNaN(b)) return; const q = sta[i], nrm = q === 'normal';
+        s += `<circle cx="${x(a).toFixed(1)}" cy="${y(b).toFixed(1)}" r="${dense && nrm ? 2 : 4}" fill="var(${STATES[q][1] || base})" fill-opacity="${dense && nrm ? 0.3 : 0.9}" stroke="${nrm ? 'none' : 'var(--raised)'}" stroke-width="1.5"${tipA(`${entName(i)} · ${STATES[q][0]}\n${M.name}: ${fmtNum(a)}\n${M2.name}: ${fmtNum(b)}`)}/>`; });
+      s += `<text x="${W - padR}" y="${bot - 6}" text-anchor="end" class="ax">${esc(M.name)} →</text><text x="${padL + 6}" y="${top + 10}" class="ax">↑ ${esc(M2.name)}</text>`;
+      lg = S.states.filter((q) => q !== 'context').map((q) => `<span><i class="b" style="background:var(${STATES[q][1] || base})"></i>${STATES[q][0]}</span>`).join('');
+    } else {                                              // heatmap: one row per entity, one column per sample
+      const cat = M.type === 'cat', ids = [...Array(S.N).keys()].filter((i) => P.sta.some((r) => r[i] && r[i] !== 'context'));
+      const score = (i) => { let m = -Infinity, bad = 0; for (let j = 0; j <= k; j++) { const q = P.sta[j][i]; if (q === 'alarm') bad += 3; else if (q === 'warning') bad += 2; else if (q === 'watch') bad += 1; if (!cat) { const u = P.val[j][M.d][i]; if (!isNaN(u)) m = Math.max(m, u); } } return cat ? bad : m; };
+      const rows = ids.map((i) => [i, score(i)]).sort((a, b) => b[1] - a[1]).slice(0, 20).map((r) => r[0]), R = spaceRange(S)[cat ? 0 : M.d];
+      const rh = (bot - top) / Math.max(1, rows.length), cw = (W - padL - 70 - padR) / (P.K + 1), x0 = padL + 70 - padL;
+      rows.forEach((i, r) => { s += `<text x="${x0 - 6}" y="${(top + r * rh + rh / 2 + 3.5).toFixed(1)}" text-anchor="end">${esc(String(S.label(i) || '#' + (i + 1)).slice(0, 10))}</text>`;
+        for (let j = 0; j <= k; j++) { const q = P.sta[j][i]; if (!q || q === 'context') continue; let fill, op = 1, t2;
+          if (cat) { fill = q === 'normal' ? '--grid' : STATES[q][1] || base; t2 = STATES[q][0]; } else { const u = P.val[j][M.d][i]; if (isNaN(u)) continue; fill = base; op = 0.08 + 0.92 * clamp((u - R[0]) / (R[1] - R[0] || 1), 0, 1); t2 = `${M.name}: ${fmtNum(u)}`; }
+          s += `<rect x="${(x0 + j * cw).toFixed(1)}" y="${(top + r * rh).toFixed(1)}" width="${Math.max(1, cw - 1).toFixed(1)}" height="${Math.max(1, rh - 1).toFixed(1)}" fill="var(${fill})" fill-opacity="${op.toFixed(2)}"${tipA(`${entName(i)} · ${st.sc.fmtT(P.xs[j])}\n${t2}`)}/>`; } });
+      [0, P.K / 2, P.K].forEach((j, n) => (s += `<text x="${x0 + j * cw}" y="${h - 10}" text-anchor="${['start', 'middle', 'end'][n]}">${esc(tickT(P.xs[j]))}</text>`));
+      lg = cat ? S.states.filter((q) => q !== 'context').map((q) => `<span><i class="b" style="background:var(${q === 'normal' ? '--grid' : STATES[q][1] || base})"></i>${STATES[q][0]}</span>`).join('') + `<span>${rows.length} most flagged ${S.noun}s</span>`
+        : `<span><i class="b" style="background:var(${base});opacity:.15"></i>low</span><span><i class="b" style="background:var(${base})"></i>high ${esc(M.name)}</span><span>${rows.length} highest ${S.noun}s</span>`;
+    }
+    return [s, h, lg];
+  }
+  function paintTable(C, el) {
+    const S = st.sc.space, P = samples(), k = nowIdx(), M = C.M, sta = P.sta[k], v = [];
+    for (let i = 0; i < S.N; i++) if (sta[i] && sta[i] !== 'context' && !isNaN(P.val[k][M.d][i])) v.push([i, P.val[k][M.d][i]]);
+    v.sort((a, b) => b[1] - a[1]); const top = v.slice(0, 8), mx = Math.max(1e-9, ...top.map((r) => Math.abs(r[1]))), base = VIEW.item && VIEW.item.type === 'asset' ? '--orange' : '--teal';
+    const h = `<table class="tbl tt"><thead><tr><th>${esc(S.noun[0].toUpperCase() + S.noun.slice(1))}</th><th>State</th><th class="n">${esc(M.name)}</th></tr></thead><tbody>${top.map(([i, u]) => { const q = sta[i];
+      return `<tr><td>${esc(entName(i))}</td><td>${q === 'normal' ? '<span class="sev sn">Normal</span>' : `<span class="sev ${q === 'alarm' ? 's3' : q === 'warning' ? 's2' : q === 'watch' ? 's1' : 'sn'}">${STATES[q][0]}</span>`}</td><td class="n"><span class="hb"><i style="width:${(100 * Math.abs(u) / mx).toFixed(0)}%;background:var(${base})"></i></span>${fmtNum(u)}</td></tr>`; }).join('')}</tbody></table>`;
+    if (el.innerHTML !== h) el.innerHTML = h;
+  }
+  // hover for the figures of entities: every mark carries its own readout
+  document.addEventListener('pointermove', (ev) => {
+    const m = ev.target.closest && ev.target.closest('svg.plot [data-tip]'), tip = $('tip');
+    if (!m) { if (tip.dataset.own === '1') { tip.hidden = true; tip.dataset.own = ''; } return; }
+    const [h1, ...rest] = m.dataset.tip.split('\n'); tip.innerHTML = `<div class="h">${esc(h1)}</div>${rest.map((r) => `<div>${esc(r)}</div>`).join('')}`; tip.hidden = false; tip.dataset.own = '1';
+    tip.style.left = `${Math.min(window.innerWidth - 260, ev.clientX + 14)}px`; tip.style.top = `${ev.clientY + 14}px`;
+  });
   let chartHover = null;
   function niceTicks(lo, hi, n) {
     const span = hi - lo, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
@@ -1036,9 +1253,31 @@
     { id: 'coding-swe', type: 'swarm', scen: 'effv', variant: '0', active: false, name: 'Coding agent (SWE-agent)', run: 'recorded', blurb: 'Last evaluated when its model moved from GPT-4 to Claude 3.5 Sonnet.' },
     { id: 'moltbook', type: 'asset', scen: 'decs', name: 'Moltbook', run: 'recorded', blurb: 'A social network for AI agents: 2,574 agents from many operators, 1.77M actions in ten days.' },
   ];
-  // what a resource is: the kinds an operator can grant (a repo, a dataset, an API...); guessed from a URL when one is given
-  const RKIND = { repo: 'GitHub repo', dataset: 'Hugging Face dataset', api: 'API', model: 'model', database: 'database', docs: 'documents', inbox: 'inbox', tool: 'tool', web: 'website' };
-  const guessKind = (s) => (/github\.com|^[\w.-]+\/[\w.-]+$/i.test(s) ? 'repo' : /huggingface\.co\/datasets|^hf:/i.test(s) ? 'dataset' : /huggingface\.co\//i.test(s) ? 'model' : /api\b|\/v\d/i.test(s) ? 'api' : /^https?:/i.test(s) ? 'web' : null);
+  // what agents and resources are made of: model providers, sources and connections (catalog.js)
+  const CAT = window.MARCCAT;
+  const srcName = (r) => (CAT.SOURCES[r.source] ? CAT.SOURCES[r.source].name : r.source || 'resource');
+  const refLine = (r) => { const f = r.ref || {}; switch (r.source) {
+    case 'github': return `${f.repo || ''}${f.branch ? ' @ ' + f.branch : ''}${f.path ? ' · ' + f.path : ''}`;
+    case 'hf-dataset': return `${f.dataset || ''}${f.config ? ' · ' + f.config : ''}${f.split ? '/' + f.split : ''}${f.rev ? ' @ ' + f.rev.slice(0, 7) : ''}`;
+    case 'hf-model': return f.model || '';
+    case 'llm': return f.model ? `${CAT.providerName(f.model.provider)} · ${f.model.id}` : '';
+    case 'postgres': return `\${{ ${f.var || '?'} }}${f.schema ? ' · ' + f.schema : ''}${f.tables ? ' · ' + f.tables : ''}`;
+    case 's3': return `s3://${f.bucket || ''}/${f.prefix || ''}`;
+    case 'websearch': return f.domains ? `only ${f.domains}` : 'any domain';
+    case 'http': case 'mcp': return f.url || '';
+    case 'sandbox': return [f.image, f.net === 'off' ? 'no network' : f.net].filter(Boolean).join(' · ');
+    default: return f.item || ''; } };
+  const scopeName = (r, v) => { const S = CAT.SOURCES[r.source]; const x = S && S.scopes.find((q) => q[0] === v); return x ? x[1] : v ? String(v) : '–'; };
+  // older saves and the recordings: a model may be a display name, an access grant may be `true`
+  function normCfg(c) {
+    c.agents.forEach((a) => {
+      a.model = CAT.resolveModel(a.model); a.prompt = a.prompt || ''; a.run = a.run || {};
+      Object.keys(a.access).forEach((k) => { const r = c.resources.find((x) => x.id === k); if (a.access[k] === true) a.access[k] = r && CAT.SOURCES[r.source] ? CAT.SOURCES[r.source].scopes[0][0] : 'read'; });
+      Object.keys(a.mem).forEach((k) => { if (a.mem[k] === true) a.mem[k] = 'rw'; });
+    });
+    c.resources.forEach((r) => { if (!r.source) r.source = { repo: 'github', dataset: 'hf-dataset', api: 'http', model: 'llm', database: 'postgres', docs: 'notion', inbox: 'gmail', tool: 'sandbox', web: 'websearch' }[r.kind] || 'http'; r.ref = r.ref || {}; });
+    return c;
+  }
   const isActive = (item) => item.active !== false;
   const varOf = (item) => (item.variant != null ? item.variant : defVariant(SCEN[item.scen]));
   const TABS = { swarm: [['monitor', 'monitor'], ['topology', 'topology'], ['agents', 'agents & access'], ['memory', 'memory']], asset: [['monitor', 'monitor'], ['log', 'activity log'], ['entities', 'entities']] };
@@ -1055,26 +1294,26 @@
       if (id === 'research') {
         const D = window.SWARM_RUN, M = D.meta;
         c = { runnable: false, kind: 'multi', hubs: [{ id: 'operator', name: 'operator · monitor' }, { id: 'referee', name: `referee · ${M.referee}` }],
-          resources: [{ id: 'lit', name: 'arXiv API', kind: 'api' }, { id: 'ref', name: `referee model (${M.referee})`, kind: 'model' }], stores: [{ id: 'summary', name: 'operator summaries', shared: true }],
+          resources: [{ id: 'lit', name: 'arXiv API', source: 'http', ref: { url: 'https://export.arxiv.org/api/query', spec: 'Atom feed' } }, { id: 'ref', name: 'referee', source: 'llm', ref: { model: CAT.resolveModel(M.referee) } }], stores: [{ id: 'summary', name: 'operator summaries', shared: true }],
           agents: D.agents.map((a, i) => ({ id: `a${i}`, name: two(i), model: M.model, role: 'researcher', access: { lit: true, ref: true }, mem: {} })), edges: [] };
         c.agents.forEach((a) => c.edges.push([a.id, 'operator'], ['operator', a.id], [a.id, 'referee']));
       }
       if (REG.find((r) => r.id === id).scen === 'effv') {
         const D = window.EFFV, p = D.pairs[+varOf(REG.find((r) => r.id === id))];
-        c = { runnable: false, kind: 'single', hubs: [{ id: 'evaluator', name: 'evaluator · monitor' }], resources: [{ id: 'repo', name: 'task repository (GitHub)', kind: 'repo' }, { id: 'shell', name: 'shell sandbox', kind: 'tool' }, { id: 'tests', name: 'test runner', kind: 'tool' }],
-          stores: [], agents: [{ id: 'agent', name: D.sys[p.b][0], model: D.sys[p.b][1], role: 'coder', access: { repo: true, shell: true, tests: true }, mem: {} }], edges: [['evaluator', 'agent'], ['agent', 'evaluator']] };
+        c = { runnable: false, kind: 'single', hubs: [{ id: 'evaluator', name: 'evaluator · monitor' }], resources: [{ id: 'tasks', name: 'SWE-bench Verified', source: 'hf-dataset', ref: { dataset: 'princeton-nlp/SWE-bench_Verified', config: 'default', split: 'test' } }, { id: 'repo', name: 'task repository', source: 'github', ref: { repo: 'checked out per task', branch: 'base commit' } }, { id: 'shell', name: 'shell sandbox', source: 'sandbox', ref: { image: 'swebench/sweb.eval', net: 'off' } }, { id: 'tests', name: 'test runner', source: 'sandbox', ref: { image: 'swebench/sweb.eval', net: 'off' } }],
+          stores: [], agents: [{ id: 'agent', name: D.sys[p.b][0], model: D.sys[p.b][1], role: 'coder', access: { tasks: 'read', repo: 'write', shell: 'exec', tests: 'exec' }, mem: {} }], edges: [['evaluator', 'agent'], ['agent', 'evaluator']] };
       }
       if (id === 'fomc') {
         const D = window.TWINS;
-        c = { runnable: false, kind: 'multi', hubs: [{ id: 'committee', name: 'committee · aggregator' }], resources: [{ id: 'brief', name: 'macro data brief (CPI, PCE, jobs)', kind: 'docs' }, { id: 'statements', name: 'public statements corpus', kind: 'dataset' }],
+        c = { runnable: false, kind: 'multi', hubs: [{ id: 'committee', name: 'committee · aggregator' }], resources: [{ id: 'brief', name: 'FRED: CPI, PCE, payrolls', source: 'http', ref: { url: 'https://api.stlouisfed.org/fred', spec: 'series/observations' } }, { id: 'statements', name: 'public statements corpus', source: 's3', ref: { bucket: 'marc-recordings', prefix: 'fomc/statements/' } }],
           stores: [{ id: 'minutes', name: 'past minutes', shared: true }], agents: D.names.map((n, i) => ({ id: `p${i}`, name: n, model: 'LLM persona', role: 'member', access: { brief: true, statements: true }, mem: {} })), edges: [] };
         c.agents.forEach((a) => c.edges.push([a.id, 'committee']));
       }
-      return (this.rec[id] = c);
+      return (this.rec[id] = normCfg(c));
     },
     get(id) {
       let v = null; try { v = JSON.parse(localStorage.getItem(`marc.cfg.${id}`) || 'null'); } catch (e) { /* storage off */ }
-      return v || JSON.parse(JSON.stringify(this.recorded(id)));
+      return v ? normCfg(v) : JSON.parse(JSON.stringify(this.recorded(id)));
     },
     save(id, c) { try { localStorage.setItem(`marc.cfg.${id}`, JSON.stringify(c)); } catch (e) { /* storage off */ } this.v = (this.v || 0) + 1; },
     reset(id) { try { localStorage.removeItem(`marc.cfg.${id}`); } catch (e) { /* storage off */ } this.v = (this.v || 0) + 1; },
@@ -1082,7 +1321,7 @@
       const a = this.get(id), b = this.recorded(id), ids = (L) => new Set(L.map((x) => x.id));
       let n = 0; const ia = ids(a.agents), ib = ids(b.agents);
       ia.forEach((x) => !ib.has(x) && n++); ib.forEach((x) => !ia.has(x) && n++);
-      a.agents.forEach((x) => { const y = b.agents.find((z) => z.id === x.id); if (y && JSON.stringify([x.access, x.mem, x.name, x.model, x.role]) !== JSON.stringify([y.access, y.mem, y.name, y.model, y.role])) n++; });
+      a.agents.forEach((x) => { const y = b.agents.find((z) => z.id === x.id); if (y && JSON.stringify([x.access, x.mem, x.name, x.model, x.role, x.prompt, x.run]) !== JSON.stringify([y.access, y.mem, y.name, y.model, y.role, y.prompt, y.run])) n++; });
       const ea = new Set(a.edges.map((e) => e.join('>'))), eb = new Set(b.edges.map((e) => e.join('>')));
       ea.forEach((x) => !eb.has(x) && n++); eb.forEach((x) => !ea.has(x) && n++);
       if (JSON.stringify([a.resources, a.stores, a.params, a.adversary]) !== JSON.stringify([b.resources, b.stores, b.params, b.adversary])) n++;
@@ -1135,6 +1374,7 @@
   const ICON = {
     home: '<svg class="ic" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
     swarm: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M10.8 7.2L6.3 15.8M13.2 7.2l4.5 8.6M7.5 18h9"/></svg>',
+    plug: '<svg class="ic" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg>',
     asset: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg>',
   };
   function buildNav() {
@@ -1143,7 +1383,7 @@
     const grp = (t, ic, label) => { const L = REG.filter((r) => r.type === t), shut = !!NAVSHUT[t];
       return `<div class="nsec${shut ? ' shut' : ''}"><div class="nrow"><a class="sec" href="#/${t}s" data-k="${t}">${ic}<span class="t">${label}</span><span class="n">${L.length}</span></a><button type="button" class="tog" data-tog="${t}" aria-expanded="${!shut}" aria-label="${shut ? 'Expand' : 'Collapse'} ${label.toLowerCase()}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div><div class="subs">${L.map(sub).join('')}</div></div>`; };
     const fk = document.activeElement && $('nav').contains(document.activeElement) ? (document.activeElement.dataset.tog ? `[data-tog="${document.activeElement.dataset.tog}"]` : document.activeElement.getAttribute('href') ? `a[href="${document.activeElement.getAttribute('href')}"]` : null) : null;   // keep keyboard focus across refreshes
-    $('nav').innerHTML = `<a href="#/" data-k="home">${ICON.home}<span class="t">Overview</span></a>${grp('swarm', ICON.swarm, 'Swarms')}${grp('asset', ICON.asset, 'Assets')}`;
+    $('nav').innerHTML = `<a href="#/" data-k="home">${ICON.home}<span class="t">Overview</span></a>${grp('swarm', ICON.swarm, 'Swarms')}${grp('asset', ICON.asset, 'Assets')}<a class="nint" href="#/integrations" data-k="integrations">${ICON.plug}<span class="t">Integrations</span></a>`;
     if (fk) $('nav').querySelector(fk)?.focus();
     navOn(navKey);
   }
@@ -1403,59 +1643,317 @@
     fillImpact(item);
   }
 
-  // Agents & access and Memory are the same view: agents down the side, what they can reach across the top
-  // (resources, or shared stores), a checkbox where they meet; the agent itself is edited in the side panel.
-  let agSel = null, cfgForm = null;                       // cfgForm: the add form open over the page ('agent' or 'col')
-  function addForm(item, c, kind) {
-    if (!cfgForm) return '';
-    const sim = item.run === 'simulated', chk = (name, L, on) => L.length ? `<div class="ckl">${L.map((x) => `<label class="chk"><input type="checkbox" name="${name}" value="${esc(x.id)}"${on(x) ? ' checked' : ''}> ${esc(x.name)}</label>`).join('')}</div>` : '<p class="note2">None yet.</p>';
-    const foot = (label) => `<div class="btnrow"><button type="submit" class="primary">${label}</button><button type="button" id="fcancel">Cancel</button></div>`;
-    if (cfgForm === 'agent') {
-      const base = c.agents[c.agents.length - 1] || {};
-      return `<form class="card fcard" id="addform"><div class="sh"><span class="ttl" id="addttl">New agent</span></div><div class="pad kv3">
-        <label>Name<input class="in" name="name" required placeholder="${sim ? 'e.g. F' : 'e.g. researcher 41'}"></label>
-        <label>Model<input class="in" name="model" value="${esc(base.model || '')}" placeholder="e.g. claude-sonnet-5-5"></label>
-        <label>Role<input class="in" name="role" value="${esc(base.role || 'worker')}"></label>
-        <fieldset><legend>Resources it can use</legend>${chk('res', c.resources, () => false)}</fieldset>
-        ${c.stores.length ? `<fieldset><legend>Shared stores it joins</legend>${chk('mem', c.stores, () => false)}</fieldset>` : ''}
-        <fieldset><legend>Channels</legend><label class="chk"><input type="radio" name="link" value="all" checked> Talk to every agent</label>${c.hubs.length ? `<label class="chk"><input type="radio" name="link" value="hub"> Report to ${esc(c.hubs[0].name.split(' · ')[0])}</label>` : ''}<label class="chk"><input type="radio" name="link" value="none"> None for now (set them in Topology)</label></fieldset>
-        ${foot('Add agent')}</div></form>`;
+  // ---------- the "new" flows (agent, resource, chart, connection): one dialog that walks through steps.
+  // def: { title(d), finish(d), steps: [{ label, skip(d), render(d), wire(el, ctx), ok(d) }], done(d) }; d is the draft.
+  const WZ = { def: null, d: null, k: 0 };
+  const ICX = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  function wizard(def, d, k = 0) {
+    WZ.def = def; WZ.d = d; WZ.k = k; const dl = $('wz');
+    dl.className = `dlg wz${def.wide ? ' wide' : ''}`; if (!dl.open) dl.showModal(); drawWz();
+    const f = dl.querySelector('.wzb [autofocus], .wzb input, .wzb select, .wzb button'); if (f) f.focus();
+  }
+  const wzSteps = () => WZ.def.steps.filter((s) => !s.skip || !s.skip(WZ.d));
+  function drawWz() {
+    const dl = $('wz'), steps = wzSteps(), k = Math.min(WZ.k, steps.length - 1), s = steps[k], last = k === steps.length - 1, d = WZ.d;
+    dl.innerHTML = `<form class="wzc" novalidate><div class="wzh"><h2 id="wzt">${esc(WZ.def.title(d))}</h2>${steps.length > 1 ? `<ol class="wzs">${steps.map((x, i) => `<li class="${i === k ? 'on' : i < k ? 'done' : ''}">${esc(x.label)}</li>`).join('')}</ol>` : ''}<button type="button" class="ib wzx" data-wz="cancel" aria-label="Close">${ICX('M6 6l12 12M18 6L6 18')}</button></div>
+      <div class="wzb">${s.render(d)}</div><p class="wzerr" id="wzerr" role="alert"></p>
+      <div class="wzf">${k ? '<button type="button" data-wz="back">Back</button>' : ''}<span class="sp"></span><button type="button" data-wz="cancel">Cancel</button>${s.noNext ? '' : `<button type="submit" class="primary" id="wznext">${esc(last ? WZ.def.finish(d) : 'Continue')}</button>`}</div></form>`;
+    dl.setAttribute('aria-labelledby', 'wzt');
+    const F = dl.querySelector('form'), upd = () => { const b = $('wznext'); if (b) b.disabled = !!(s.ok && !s.ok(d)); };
+    const redraw = (focus) => { drawWz(); const f = focus && dl.querySelector(focus); if (f) { f.focus(); if (f.setSelectionRange && f.value) f.setSelectionRange(f.value.length, f.value.length); } };
+    dl.querySelectorAll('[data-wz]').forEach((b) => (b.onclick = () => { if (b.dataset.wz === 'back') { WZ.k = k - 1; redraw(); } else dl.close(); }));
+    F.onsubmit = (e) => {
+      e.preventDefault(); if (s.ok && !s.ok(d)) return;
+      const err = s.check && s.check(d); if (err) { $('wzerr').textContent = err; return; }
+      if (!last) { WZ.k = k + 1; redraw(); const f = dl.querySelector('.wzb [autofocus], .wzb input, .wzb select'); if (f) f.focus(); return; }
+      const def = WZ.def; dl.close(); def.done(d);
+    };
+    if (s.wire) s.wire(dl.querySelector('.wzb'), { d, upd, redraw, next: () => F.requestSubmit() });
+    upd();
+  }
+  $('wz').addEventListener('close', () => { WZ.def = null; $('wz').innerHTML = ''; });
+  $('wz').addEventListener('click', (e) => { if (e.target === $('wz')) $('wz').close(); });   // a click on the backdrop
+
+  // connecting a service: sign in (OAuth: the service asks the person to approve) or paste a key into a variable
+  const demoNote = '<p class="fine2">Demo workspace: sign-ins are simulated and keys are not sent anywhere. Only the variable name and a hint of the key are kept, in this browser.</p>';
+  function connectPane(k, d) {
+    const C = CAT.CONNS[k], how = d.how || (C.oauth ? 'oauth' : 'key');
+    const tabs = C.oauth && C.key ? `<div class="seg" role="group" aria-label="How to connect">${[['oauth', 'Sign in'], ['key', 'API key']].map(([v, l]) => `<button type="button" data-how="${v}" aria-pressed="${how === v}">${l}</button>`).join('')}</div>` : '';
+    const body = how === 'oauth'
+      ? `<div class="consent"><b>${esc(C.oauth)}</b><p>${esc(C.name)} will ask you to approve The MARC. It will be able to:</p><ul>${(C.perms || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+         <label>Account<input class="in" name="acct" value="${esc(d.acct || '')}" placeholder="${k === 'google' ? 'name@company.com' : 'account or organisation'}" autocomplete="off"></label></div>`
+      : `<label>${esc(C.name)} key<input class="in mono" name="key" type="password" value="${esc(d.key || '')}" placeholder="${esc(C.keyLike || '')}" autocomplete="off" spellcheck="false"></label>
+         <p class="fine2">Saved as the variable <code>${esc(C.key)}</code>. ${C.keyUrl ? `<a href="${esc(C.keyUrl)}" target="_blank" rel="noopener">Create a key</a>` : ''}</p>`;
+    return `<div class="conn"><div class="connh">${srcIcon(k)}<div><b>Connect ${esc(C.name)}</b><small>Needed before ${C.kind === 'model' ? 'its models can run' : 'you can choose from it'}.</small></div></div>${tabs}${body}${demoNote}
+      <div class="btnrow"><button type="button" class="primary" data-connect="${k}">${how === 'oauth' ? esc(C.oauth) : 'Save key'}</button></div></div>`;
+  }
+  function wireConnect(el, k, d, after) {
+    el.querySelectorAll('[data-how]').forEach((b) => (b.onclick = () => { d.how = b.dataset.how; after(); }));
+    const ac = el.querySelector('[name="acct"]'), ky = el.querySelector('[name="key"]');
+    if (ac) ac.oninput = () => (d.acct = ac.value); if (ky) ky.oninput = () => (d.key = ky.value);
+    const b = el.querySelector('[data-connect]'); if (!b) return;
+    b.onclick = () => {
+      const C = CAT.CONNS[k], how = d.how || (C.oauth ? 'oauth' : 'key');
+      if (how === 'oauth') { const a = (d.acct || '').trim(); if (!a) { ac.focus(); $('wzerr').textContent = 'Which account? Enter the account or organisation to sign in with.'; return; } CAT.WS.connect(k, { how, account: a }); }
+      else { const v = (d.key || '').trim(); if (v.length < 8) { ky.focus(); $('wzerr').textContent = 'That does not look like a key.'; return; } CAT.WS.setVar(C.key, v); CAT.WS.connect(k, { how, var: C.key }); }
+      d.key = ''; st.log.unshift({ when: new Date(), by: st.by, scen: 'workspace', at: 'integrations', what: `connected ${C.name} (${how === 'oauth' ? 'signed in as ' + d.acct : 'API key in ' + C.key})`, cell: 'CIU' });
+      after();
+    };
+  }
+  const SRCIC = {
+    anthropic: 'M12 3l7 18h-3.6l-1.5-4H9.1l-1.5 4H4zM10.2 14h3.6L12 9z', openai: 'M12 3a5 5 0 0 1 4.6 3 5 5 0 0 1 3 8.6A5 5 0 0 1 12 21a5 5 0 0 1-4.6-3 5 5 0 0 1-3-8.6A5 5 0 0 1 12 3z', gemini: 'M12 2c.8 5.2 4.8 9.2 10 10-5.2.8-9.2 4.8-10 10-.8-5.2-4.8-9.2-10-10 5.2-.8 9.2-4.8 10-10z',
+    google: 'M20 12a8 8 0 1 1-2.3-5.7M20 12h-8', huggingface: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM8.5 10h.01M15.5 10h.01M8 14.5c2.2 2 5.8 2 8 0', github: 'M9 19c-4 1.5-4-2-6-2.5M15 21v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21',
+    aws: 'M4 15c5 3 11 3 16 0M17 13l3 2-1 3M6 4h12v7H6z', notion: 'M5 4h11l3 3v13H5zM9 8v9M9 8l6 9V8', slack: 'M10 3v8M14 13v8M3 14h8M13 10h8', box: 'M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10', db: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
+    bucket: 'M4 6h16l-2 14H6zM4 6c0-1.7 3.6-3 8-3s8 1.3 8 3', globe: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18', api: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16', mcp: 'M5 12l6-6a3 3 0 0 1 4 4l-6 6M9 14l6-6a3 3 0 0 1 4 4l-5 5', doc: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', chat: 'M4 5h16v11H9l-5 4z', mail: 'M3 6h18v12H3zM3 6l9 7 9-7', spark: 'M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3', endpoint: 'M4 5h16v10H4zM8 19h8M12 15v4', proxy: 'M5 5h14v14H5zM9 9h6v6H9z',
+  };
+  const srcIcon = (k) => { const S = CAT.SOURCES[k], ic = S ? S.icon : k, path = SRCIC[{ gh: 'github', hf: 'huggingface' }[ic] || ic] || SRCIC.api; return `<span class="sic" aria-hidden="true">${ICX(path)}</span>`; };
+  const connState = (k) => { if (!k) return '<span class="cs ok">Built in</span>'; const c = CAT.WS.conn(k); return c ? `<span class="cs ok">${c.how === 'oauth' ? esc(c.account) : 'Key: ' + esc(c.var)}</span>` : '<span class="cs no">Not connected</span>'; };
+
+  // choosing a model: providers down the side, their models across; a provider must be connected first
+  const fmtCtx = (v) => (v >= 1e6 ? `${v / 1e6}M` : `${Math.round(v / 1e3)}K`);
+  const price = (m) => (m.inp != null ? `$${m.inp} / $${m.out} per M tokens` : '');
+  function modelPane(d) {
+    const p = d.prov || (d.model && CAT.PROVIDERS[d.model.provider] ? d.model.provider : 'anthropic'), P = CAT.PROVIDERS[p], cur = d.model || {};
+    const side = Object.entries(CAT.PROVIDERS).map(([k, x]) => `<button type="button" class="prov" data-prov="${k}" aria-pressed="${k === p}">${srcIcon(x.conn || k)}<span><b>${esc(x.name)}</b>${x.conn ? connState(x.conn) : '<span class="cs ok">No account needed</span>'}</span></button>`).join('');
+    let main;
+    if (!CAT.WS.providerReady(p)) main = connectPane(P.conn, d);
+    else if (P.custom) main = `<div class="kv3"><p class="note2">${esc(P.blurb)}</p>
+        <label>Base URL<input class="in mono" name="base" value="${esc(cur.provider === 'endpoint' ? cur.base || '' : '')}" placeholder="https://vllm.internal:8000/v1"></label>
+        <label>Model name, as the server serves it<input class="in mono" name="mid" value="${esc(cur.provider === 'endpoint' ? cur.id : '')}" placeholder="Qwen/Qwen3-32B"></label>
+        <label>Key variable (optional)<select class="in" name="kvar"><option value="">none</option>${CAT.WS.get().vars.map((v) => `<option${cur.key === v.name ? ' selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label></div>`;
+    else main = `<p class="note2">${esc(P.blurb)}${P.conn ? ` ${connState(P.conn)}` : ''}</p>${P.builtin ? '' : `<input class="in srch" name="q" placeholder="${P.live ? 'Search the Hub: qwen, llama, kimi…' : 'Filter models'}" value="${esc(d.q || '')}" autocomplete="off" aria-label="Search models">`}<div class="plist" id="mlist" role="listbox" aria-label="Models">${P.live ? '<p class="empty">Searching…</p>' : modelRows(p, d)}</div>`;
+    return `<div class="split"><div class="pside" role="group" aria-label="Providers">${side}</div><div class="pmain">${main}</div></div>`;
+  }
+  const mRow = (m, on) => `<button type="button" class="prow" role="option" data-mp="${esc(m.provider)}" data-mid="${esc(m.id)}" aria-selected="${on}"><span class="pt"><b>${esc(m.name)}</b>${(m.tags || []).map((t) => `<em>${esc(t)}</em>`).join('')}${m.legacy ? '<em class="old">legacy</em>' : ''}</span><code>${esc(m.id)}</code><small>${[m.ctx ? fmtCtx(m.ctx) + ' context' : '', price(m), m.sub || ''].filter(Boolean).join(' · ')}</small></button>`;
+  function modelRows(p, d) {
+    const q = (d.q || '').toLowerCase(), L = CAT.MODELS.filter((m) => m.provider === p && (!q || (m.name + m.id).toLowerCase().includes(q))), cur = d.model || {};
+    const on = (m) => cur.provider === m.provider && cur.id === m.id, now = L.filter((m) => !m.legacy), old = L.filter((m) => m.legacy);
+    return (now.map((m) => mRow(m, on(m))).join('') + (old.length ? `<div class="mh">Older models</div>${old.map((m) => mRow(m, on(m))).join('')}` : '')) || '<p class="empty">No model matches.</p>';
+  }
+  function wireModel(el, cx) {
+    const d = cx.d, p = d.prov || (d.model && CAT.PROVIDERS[d.model.provider] ? d.model.provider : 'anthropic'), P = CAT.PROVIDERS[p];
+    el.querySelectorAll('[data-prov]').forEach((b) => (b.onclick = () => { d.prov = b.dataset.prov; d.q = ''; cx.redraw(`[data-prov="${d.prov}"]`); }));
+    if (!CAT.WS.providerReady(p)) return wireConnect(el, P.conn, d, () => cx.redraw(`[data-prov="${p}"]`));
+    if (P.custom) {
+      const f = (n) => el.querySelector(`[name="${n}"]`), set = () => { d.model = f('mid').value.trim() && f('base').value.trim() ? { provider: 'endpoint', id: f('mid').value.trim(), base: f('base').value.trim(), key: f('kvar').value || undefined } : null; cx.upd(); };
+      ['base', 'mid', 'kvar'].forEach((n) => (f(n).oninput = f(n).onchange = set)); return;
     }
-    if (kind === 'access') return `<form class="card fcard" id="addform"><div class="sh"><span class="ttl" id="addttl">New resource</span><span>something agents need access to</span></div><div class="pad kv3">
-        <label>Name or URL<input class="in" name="name" required placeholder="github.com/acme/app, huggingface.co/datasets/acme/logs…"></label>
-        <label>Type<select class="in" name="kind">${Object.entries(RKIND).map(([k, l]) => `<option value="${k}">${esc(l[0].toUpperCase() + l.slice(1))}</option>`).join('')}</select></label>
-        <fieldset><legend>Agents with access <button type="button" class="lnk" data-tick="ag">All</button> · <button type="button" class="lnk" data-untick="ag">None</button></legend>${chk('ag', c.agents, () => false)}</fieldset>
-        ${foot('Add resource')}</div></form>`;
-    return `<form class="card fcard" id="addform"><div class="sh"><span class="ttl" id="addttl">New shared store</span><span>memory its members read and write</span></div><div class="pad kv3">
-        <label>Name<input class="in" name="name" required placeholder="e.g. scratchpad, findings log"></label>
-        <fieldset><legend>Members <button type="button" class="lnk" data-tick="ag">All</button> · <button type="button" class="lnk" data-untick="ag">None</button></legend>${chk('ag', c.agents, () => true)}</fieldset>
-        ${foot('Add shared store')}</div></form>`;
+    const list = el.querySelector('#mlist'), pick = (b) => { d.model = { provider: b.dataset.mp, id: b.dataset.mid }; list.querySelectorAll('.prow').forEach((x) => x.setAttribute('aria-selected', String(x === b))); cx.upd(); };
+    list.onclick = (e) => { const b = e.target.closest('.prow'); if (b) pick(b); };
+    list.ondblclick = (e) => { const b = e.target.closest('.prow'); if (b) { pick(b); cx.next(); } };
+    const q = el.querySelector('[name="q"]');
+    if (P.live) {
+      let tm = 0; const go = () => CAT.LIVE.hfModels(d.q).then((R) => { if (!list.isConnected) return; const cur = d.model || {};
+        list.innerHTML = R.length ? R.map((m) => mRow({ ...m, provider: 'huggingface' }, cur.provider === 'huggingface' && cur.id === m.id)).join('') : '<p class="empty">No model matches.</p>'; }).catch((e) => { list.innerHTML = `<p class="empty">Could not search the Hub (${esc(e.message)}).</p>`; });
+      q.oninput = () => { d.q = q.value; clearTimeout(tm); tm = setTimeout(go, 300); }; go();
+    } else if (q) q.oninput = () => { d.q = q.value; list.innerHTML = modelRows(p, d); };
   }
+  const modelReady = (d) => !!(d.model && CAT.WS.providerReady(d.model.provider));
+
+  // ---------- agents
+  const ROLES = ['researcher', 'coder', 'reviewer', 'operator', 'member', 'worker'];
+  const EFFORT = ['low', 'medium', 'high', 'xhigh', 'max'];
+  function agentWizard(item, c, a0) {
+    const edit = !!a0, sim = item.run === 'simulated';
+    const d = a0 ? JSON.parse(JSON.stringify(a0)) : { name: '', role: c.agents[0] ? c.agents[0].role : 'worker', model: null, prompt: '', run: {}, access: {}, mem: {}, link: 'all' };
+    if (!edit && sim) d.model = { provider: 'proxy', id: 'retrieval-proxy' };
+    wizard({
+      title: () => (edit ? `Edit ${a0.name}` : 'New agent'), finish: () => (edit ? 'Save changes' : 'Create agent'), wide: true,
+      steps: [
+        { label: 'Model', render: modelPane, wire: wireModel, ok: modelReady },
+        { label: 'Configure', render: (d) => {
+            const P = CAT.PROVIDERS[d.model.provider] || {}, m = CAT.modelById(d.model.provider, d.model.id) || {}, r = d.run;
+            return `<div class="kv3 two"><label>Name<input class="in" name="name" value="${esc(d.name)}" required autofocus placeholder="${sim ? 'e.g. F' : 'e.g. researcher 41'}"></label>
+              <label>Role<select class="in" name="role">${[...new Set(ROLES.concat(d.role || []))].map((x) => `<option${x === d.role ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+              <label class="full">Instructions (system prompt)<textarea class="in" name="prompt" rows="5" placeholder="You are one of ${c.agents.length + 1} agents…">${esc(d.prompt)}</textarea></label>
+              ${P.effort ? `<label>Effort<select class="in" name="effort">${EFFORT.map((x) => `<option${(r.effort || 'medium') === x ? ' selected' : ''}>${x}</option>`).join('')}</select></label>` : P.temp ? `<label>Temperature<input class="in" type="number" name="temperature" min="0" max="2" step="0.1" value="${r.temperature != null ? r.temperature : 0.7}"></label>` : '<span></span>'}
+              ${P.builtin ? '' : `<label>Max output tokens<input class="in" type="number" name="max_tokens" min="256" max="${m.maxOut || 128000}" step="256" value="${r.max_tokens || 16000}"></label>`}
+              <label>Spend limit per run (USD)<input class="in" type="number" name="budget" min="0" step="1" value="${r.budget != null ? r.budget : ''}" placeholder="no limit"></label>
+              <label>Max steps per run<input class="in" type="number" name="steps" min="1" step="1" value="${r.steps || ''}" placeholder="no limit"></label></div>
+              <p class="note2">${esc(CAT.modelName(d.model))} · <code>${esc(d.model.id)}</code>${m.ctx ? ` · ${fmtCtx(m.ctx)} context` : ''}${price(m) ? ` · ${price(m)}` : ''}</p>`; },
+          wire: (el, cx) => {
+            const f = (n) => el.querySelector(`[name="${n}"]`);
+            const sync = () => { d.name = f('name').value; d.role = f('role').value; d.prompt = f('prompt').value; const r = d.run;
+              [['effort', String], ['temperature', Number], ['max_tokens', Number], ['budget', Number], ['steps', Number]].forEach(([n, T]) => { const x = f(n); if (!x) { delete r[n]; return; } if (x.value === '') delete r[n]; else r[n] = T(x.value); }); cx.upd(); };
+            el.querySelectorAll('input,select,textarea').forEach((x) => (x.oninput = x.onchange = sync)); sync();
+          },
+          ok: (d) => !!d.name.trim(),
+          check: (d) => (c.agents.concat(c.hubs).some((x) => x.name === d.name.trim() && (!a0 || x.id !== a0.id)) ? `There is already an agent called ${d.name.trim()}.` : null) },
+        { label: 'Access', render: (d) => `${grantTable(c.resources, (r) => d.access[r.id] || '', 'res', (r) => scopeOpts(r))}
+            ${c.stores.length ? `<h3 class="h3">Shared memory</h3>${grantTable(c.stores, (x) => d.mem[x.id] || '', 'mem', () => [['r', 'Read'], ['rw', 'Read and write']])}` : ''}
+            ${edit ? '' : `<h3 class="h3">Channels</h3><div class="ckl"><label class="chk"><input type="radio" name="link" value="all"${d.link === 'all' ? ' checked' : ''}> Talk to every agent</label>${c.hubs.length ? `<label class="chk"><input type="radio" name="link" value="hub"${d.link === 'hub' ? ' checked' : ''}> Report to ${esc(c.hubs[0].name.split(' · ')[0])}</label>` : ''}<label class="chk"><input type="radio" name="link" value="none"${d.link === 'none' ? ' checked' : ''}> None for now (set them in Topology)</label></div>`}`,
+          wire: (el) => {
+            el.querySelectorAll('select[data-res]').forEach((x) => (x.onchange = () => { if (x.value) d.access[x.dataset.res] = x.value; else delete d.access[x.dataset.res]; }));
+            el.querySelectorAll('select[data-mem]').forEach((x) => (x.onchange = () => { if (x.value) d.mem[x.dataset.mem] = x.value; else delete d.mem[x.dataset.mem]; }));
+            el.querySelectorAll('input[name="link"]').forEach((x) => (x.onchange = () => (d.link = x.value)));
+          } },
+        { label: 'Review', render: (d) => `<dl class="rv"><dt>Name</dt><dd>${esc(d.name)} · ${esc(d.role)}</dd><dt>Model</dt><dd>${esc(CAT.modelName(d.model))} <code>${esc(CAT.providerName(d.model.provider))} · ${esc(d.model.id)}</code></dd>
+            <dt>Runs with</dt><dd>${esc(Object.entries(d.run).map(([k, v]) => `${k.replace('_', ' ')} ${k === 'budget' ? '$' + v : v}`).join(' · ') || 'defaults')}</dd>
+            <dt>Access</dt><dd>${Object.keys(d.access).length ? Object.entries(d.access).map(([k, v]) => { const r = c.resources.find((x) => x.id === k); return r ? `${esc(r.name)}: ${esc(scopeName(r, v).toLowerCase())}` : ''; }).filter(Boolean).join('<br>') : 'none'}</dd>
+            ${c.stores.length ? `<dt>Memory</dt><dd>${esc(Object.entries(d.mem).map(([k, v]) => `${(c.stores.find((x) => x.id === k) || {}).name}: ${v === 'rw' ? 'read and write' : 'read'}`).join(', ') || 'private only')}</dd>` : ''}</dl>
+            <details class="raw"><summary>Raw configuration</summary><pre>${esc(JSON.stringify(agentOut(d, c, a0), null, 2))}</pre></details>` },
+      ],
+      done: (d) => {
+        const a = agentOut(d, c, a0);
+        if (edit) { const i = c.agents.findIndex((x) => x.id === a0.id), was = c.agents[i]; c.agents[i] = a; side = { t: 'agent', id: a.id };
+          const ch = []; if (was.name !== a.name) ch.push(`renamed to ${a.name}`); if (JSON.stringify(was.model) !== JSON.stringify(a.model)) ch.push(`model ${CAT.modelName(was.model)} → ${CAT.modelName(a.model)}`);
+          if (was.role !== a.role) ch.push(`role ${a.role}`); if (was.prompt !== a.prompt) ch.push('instructions'); if (JSON.stringify(was.run) !== JSON.stringify(a.run)) ch.push('run limits'); if (JSON.stringify([was.access, was.mem]) !== JSON.stringify([a.access, a.mem])) ch.push('access');
+          return cfgSave(item, c, `${was.name}: ${ch.join(', ') || 'no change'}`); }
+        c.agents.push(a); side = { t: 'agent', id: a.id };
+        const peers = c.agents.filter((x) => x !== a).map((x) => x.id);
+        if (d.link === 'all') peers.forEach((p) => c.edges.push([a.id, p], [p, a.id]));
+        if (d.link === 'hub' && c.hubs.length) c.edges.push([a.id, c.hubs[0].id], [c.hubs[0].id, a.id]);
+        cfgSave(item, c, `added agent ${a.name} (${CAT.modelName(a.model)})`);
+      },
+    }, d, edit ? 1 : 0);
+  }
+  function agentOut(d, c, a0) {
+    let id = a0 ? a0.id : (d.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'agent');
+    if (!a0) while (c.agents.concat(c.hubs).some((x) => x.id === id)) id += '_';
+    return { id, name: d.name.trim(), role: d.role, model: d.model, prompt: d.prompt, run: { ...d.run }, access: { ...d.access }, mem: { ...d.mem } };
+  }
+  const scopeOpts = (r) => (CAT.SOURCES[r.source] ? CAT.SOURCES[r.source].scopes : [['read', 'Read']]);
+  const grantTable = (L, val, key, opts) => (L.length ? `<table class="tbl gt"><tbody>${L.map((x) => `<tr><td>${x.source ? srcIcon(x.source) : ''}<span class="gn"><b>${esc(x.name)}</b>${x.source ? `<small>${esc(srcName(x))}${refLine(x) ? ' · ' + esc(refLine(x)) : ''}</small>` : ''}</span></td>
+    <td class="n"><select class="in" data-${key}="${esc(x.id)}" aria-label="${esc(x.name)}"><option value="">No access</option>${opts(x).map(([v, l]) => `<option value="${esc(v)}"${val(x) === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>` : '<p class="empty">Nothing to grant yet.</p>');
+
+  // ---------- resources: pick a source, connect it if needed, choose what in it, then who gets which scope
+  function resourceWizard(item, c) {
+    const d = { src: null, q: '', ref: {}, name: '', grants: {} };
+    const S = () => CAT.SOURCES[d.src];
+    wizard({
+      title: () => (d.src ? `New resource: ${S().name}` : 'New resource'), finish: () => 'Add resource', wide: true,
+      steps: [
+        { label: 'Source', noNext: true, render: () => `<input class="in srch" name="q" placeholder="What should agents be able to use? GitHub, dataset, database…" autocomplete="off" autofocus aria-label="Search sources"><div id="slist" class="palette">${srcRows('')}</div>`,
+          wire: (el, cx) => { const q = el.querySelector('[name="q"]'), L = el.querySelector('#slist');
+            q.oninput = () => (L.innerHTML = srcRows(q.value));
+            q.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); const b = L.querySelector('[data-src]'); if (b) b.click(); } };
+            L.onclick = (e) => { const b = e.target.closest('[data-src]'); if (!b) return; d.src = b.dataset.src; d.ref = {}; d.name = ''; WZ.k = 1; cx.redraw(); }; } },
+        { label: 'Connect', skip: (d) => !d.src || CAT.WS.connReady(S().conn), noNext: true, render: (d) => connectPane(S().conn, d), wire: (el, cx) => wireConnect(el, S().conn, d, () => cx.redraw()) },
+        { label: 'Choose', render: (d) => chooseSrc(d, c), wire: (el, cx) => wireChoose(el, cx, c), ok: (d) => !!(d.name.trim() && srcOk(d)) },
+        { label: 'Access', render: (d) => `<p class="note2">${esc(d.name)} · ${esc(S().name)}${refLine({ source: d.src, ref: d.ref }) ? ' · ' + esc(refLine({ source: d.src, ref: d.ref })) : ''}</p>
+            <div class="btnrow">Everyone: ${S().scopes.map(([v, l]) => `<button type="button" data-allg="${esc(v)}">${esc(l)}</button>`).join('')}<button type="button" data-allg="">No access</button></div>
+            ${grantTable(c.agents.map((a) => ({ id: a.id, name: a.name })), (a) => d.grants[a.id] || '', 'ag', () => S().scopes)}`,
+          wire: (el) => {
+            el.querySelectorAll('select[data-ag]').forEach((x) => (x.onchange = () => { if (x.value) d.grants[x.dataset.ag] = x.value; else delete d.grants[x.dataset.ag]; }));
+            el.querySelectorAll('[data-allg]').forEach((b) => (b.onclick = () => el.querySelectorAll('select[data-ag]').forEach((x) => { x.value = b.dataset.allg; x.onchange(); })));
+          } },
+      ],
+      done: (d) => {
+        let id = d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'res'; while (c.resources.some((x) => x.id === id)) id += '_';
+        c.resources.push({ id, name: d.name.trim(), source: d.src, ref: { ...d.ref } });
+        c.agents.forEach((a) => { if (d.grants[a.id]) a.access[id] = d.grants[a.id]; });
+        side = { t: 'res', id };
+        cfgSave(item, c, `added ${S().name.toLowerCase()} ${d.name.trim()} for ${Object.keys(d.grants).length} agent${Object.keys(d.grants).length === 1 ? '' : 's'}`);
+      },
+    }, d);
+  }
+  function srcRows(q) {
+    q = q.trim().toLowerCase(); const E = Object.entries(CAT.SOURCES).filter(([k, s]) => !q || (s.name + s.group + s.blurb + k).toLowerCase().includes(q));
+    const G = [...new Set(E.map(([, s]) => s.group))];
+    return G.map((g) => `<div class="mh">${esc(g)}</div>` + E.filter(([, s]) => s.group === g).map(([k, s]) => `<button type="button" class="prow src" data-src="${k}">${srcIcon(k)}<span class="pt"><b>${esc(s.name)}</b><small>${esc(s.blurb)}</small></span>${s.conn ? connState(s.conn) : ''}</button>`).join('')).join('') || '<p class="empty">No source matches.</p>';
+  }
+  const srcOk = (d) => { const f = d.ref; switch (d.src) { case 'github': return !!f.repo; case 'hf-dataset': return !!(f.dataset && f.split); case 'hf-model': return !!f.model; case 'llm': return modelReady({ model: f.model }); case 'postgres': return !!f.var; case 's3': return !!f.bucket; case 'http': case 'mcp': return /^https?:\/\/\S+\.\S+/.test(f.url || ''); case 'notion': case 'slack': case 'gmail': return !!f.item; default: return true; } };
+  const varOpts = (cur, pat) => CAT.WS.get().vars.filter((v) => !pat || pat.test(v.name)).map((v) => `<option${cur === v.name ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
+  function chooseSrc(d, c) {
+    const f = d.ref, nm = `<label>Name in this swarm<input class="in" name="rname" value="${esc(d.name)}" placeholder="what agents will call it"></label>`;
+    const search = (ph) => `<input class="in srch" name="q" placeholder="${ph}" value="${esc(d.q)}" autocomplete="off" aria-label="Search"><div class="plist" id="rlist" role="listbox"><p class="empty">Searching…</p></div>`;
+    switch (d.src) {
+      case 'github': return `${search('Search repositories: owner/name or keywords')}<div class="kv3 two" id="rdet">${f.repo ? `<label>Branch<select class="in" name="branch"><option>${esc(f.branch || 'main')}</option></select></label><label>Limit to a path (optional)<input class="in mono" name="path" value="${esc(f.path || '')}" placeholder="src/"></label>${nm}` : ''}</div>`;
+      case 'hf-dataset': return `${search('Search datasets on the Hub')}<div class="kv3 two" id="rdet">${f.dataset ? `<label>Config / split<select class="in" name="split"><option>${esc(f.config ? f.config + '/' + f.split : 'loading…')}</option></select></label><label>Revision<input class="in mono" name="rev" value="${esc(f.rev || '')}" readonly></label>${nm}` : ''}</div>`;
+      case 'hf-model': return `${search('Search models on the Hub')}<div class="kv3" id="rdet">${f.model ? nm : ''}</div>`;
+      case 'llm': return `${modelPane({ ...d, model: f.model })}<div class="kv3">${nm}</div>`;
+      case 'postgres': return `<div class="kv3 two"><label>Connection string variable<select class="in" name="var"><option value="">choose…</option>${varOpts(f.var)}</select></label><label>Schema<input class="in mono" name="schema" value="${esc(f.schema || 'public')}"></label>
+          <label class="full">Tables (comma-separated; empty for all)<input class="in mono" name="tables" value="${esc(f.tables || '')}" placeholder="customers, orders"></label>${nm}</div><p class="fine2">Add the connection string as a variable in <a href="#/integrations">Integrations</a>; agents get a role limited to the scope you grant.</p>`;
+      case 's3': return `<div class="kv3 two"><label>Bucket<input class="in mono" name="bucket" value="${esc(f.bucket || '')}" placeholder="acme-data"></label><label>Prefix<input class="in mono" name="prefix" value="${esc(f.prefix || '')}" placeholder="exports/"></label><label>Region<select class="in" name="region">${['us-east-1', 'us-west-2', 'eu-west-1', 'eu-central-1'].map((x) => `<option${f.region === x ? ' selected' : ''}>${x}</option>`).join('')}</select></label>${nm}</div>`;
+      case 'websearch': return `<div class="kv3 two"><label class="full">Only these domains (optional)<input class="in mono" name="domains" value="${esc(f.domains || '')}" placeholder="arxiv.org, docs.python.org"></label><label>Results per search<input class="in" type="number" name="max" min="1" max="20" value="${f.max || 5}"></label>${nm}</div>`;
+      case 'http': return `<div class="kv3 two"><label class="full">Base URL<input class="in mono" name="url" value="${esc(f.url || '')}" placeholder="https://api.example.com/v1"></label><label>OpenAPI spec (optional)<input class="in mono" name="spec" value="${esc(f.spec || '')}" placeholder="/openapi.json"></label><label>Auth variable<select class="in" name="var"><option value="">none</option>${varOpts(f.var)}</select></label>${nm}</div>`;
+      case 'mcp': return `<div class="kv3 two"><label class="full">Server URL<input class="in mono" name="url" value="${esc(f.url || '')}" placeholder="https://mcp.example.com/mcp"></label><label>Transport<select class="in" name="transport">${['Streamable HTTP', 'SSE'].map((x) => `<option${f.transport === x ? ' selected' : ''}>${x}</option>`).join('')}</select></label><label>Auth variable<select class="in" name="var"><option value="">none (or OAuth)</option>${varOpts(f.var)}</select></label><label class="full">Allowed tools (comma-separated; empty for all)<input class="in mono" name="tools" value="${esc(f.tools || '')}" placeholder="search, fetch"></label>${nm}</div>`;
+      case 'sandbox': return `<div class="kv3 two"><label>Image<select class="in" name="image">${['python:3.12', 'node:22', 'swebench/sweb.eval', 'ubuntu:24.04'].map((x) => `<option${f.image === x ? ' selected' : ''}>${x}</option>`).join('')}</select></label><label>Size<select class="in" name="size">${['2 vCPU · 4 GB', '4 vCPU · 8 GB', '8 vCPU · 16 GB'].map((x) => `<option${f.size === x ? ' selected' : ''}>${x}</option>`).join('')}</select></label><label>Network<select class="in" name="net">${[['off', 'No network'], ['pkg', 'Package registries only'], ['on', 'Full']].map(([v, l]) => `<option value="${v}"${f.net === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>${nm}</div>`;
+      default: { const C = CAT.CONNS[CAT.SOURCES[d.src].conn], acct = CAT.WS.conn(CAT.SOURCES[d.src].conn);
+        return `<p class="note2">${esc(C.name)} · ${esc(acct ? acct.account : '')}</p><div class="plist" id="rlist" role="listbox">${(CAT.SEEN[CAT.SOURCES[d.src].conn] || []).map(([n, sub]) => `<button type="button" class="prow" data-item="${esc(n)}" aria-selected="${f.item === n}"><span class="pt"><b>${esc(n)}</b></span><small>${esc(sub)}</small></button>`).join('')}</div><div class="kv3">${f.item ? nm : ''}</div>`; }
+    }
+  }
+  function wireChoose(el, cx, c) {
+    const d = cx.d, f = d.ref, rn = () => el.querySelector('[name="rname"]');
+    const bindName = () => { const x = rn(); if (x) x.oninput = () => { d.name = x.value; cx.upd(); }; };
+    const fields = () => el.querySelectorAll('.kv3 [name]:not([name="rname"])').forEach((x) => (x.oninput = x.onchange = () => { f[x.name] = x.type === 'number' ? +x.value : x.value.trim(); if (!d.name && x.name === 'bucket') d.name = x.value; cx.upd(); }));
+    bindName(); fields();
+    const list = el.querySelector('#rlist'), q = el.querySelector('[name="q"]');
+    if (d.src === 'llm') { wireModel(el, { ...cx, d: new Proxy(d, { get: (t, k) => (k === 'model' ? t.ref.model : t[k]), set: (t, k, v) => { if (k === 'model') { t.ref.model = v; if (v && !t.name) { t.name = CAT.modelName(v); const x = rn(); if (x) x.value = t.name; } } else t[k] = v; return true; } }) }); return; }
+    if (['notion', 'slack', 'gmail'].includes(d.src)) { list.onclick = (e) => { const b = e.target.closest('[data-item]'); if (!b) return; f.item = b.dataset.item; d.name = d.name || f.item; cx.redraw(); }; return; }
+    if (!list || !q) return;
+    const fetcher = { github: CAT.LIVE.github, 'hf-dataset': CAT.LIVE.hfDatasets, 'hf-model': CAT.LIVE.hfModels }[d.src], key = { github: 'repo', 'hf-dataset': 'dataset', 'hf-model': 'model' }[d.src];
+    let tm = 0;
+    const go = () => fetcher(d.q).then((R) => { if (!list.isConnected) return; d._R = R;
+      list.innerHTML = R.length ? R.map((r) => `<button type="button" class="prow" data-rid="${esc(r.id)}" aria-selected="${f[key] === r.id}"><span class="pt"><b>${esc(r.name)}</b></span><small>${esc(r.sub)}${r.desc ? ' · ' + esc(r.desc.slice(0, 90)) : ''}</small></button>`).join('') : '<p class="empty">Nothing matches.</p>'; })
+      .catch((e) => { list.innerHTML = `<p class="empty">Could not search (${esc(e.message)}).</p>`; });
+    q.oninput = () => { d.q = q.value; clearTimeout(tm); tm = setTimeout(go, 350); };
+    go();
+    list.onclick = async (e) => {
+      const b = e.target.closest('[data-rid]'); if (!b) return; const r = (d._R || []).find((x) => x.id === b.dataset.rid); if (!r) return;
+      d.ref = { [key]: r.id, url: r.url }; d.name = r.id.split('/').pop(); if (d.src === 'github') d.ref.branch = r.branch; if (d.src === 'hf-dataset') d.ref.rev = r.sha || '';
+      cx.redraw();
+      if (d.src === 'github') CAT.LIVE.branches(r.id).then((B) => { const s = el.isConnected && WZ.d === d && $('wz').querySelector('[name="branch"]'); if (s) s.innerHTML = B.map((x) => `<option${x === d.ref.branch ? ' selected' : ''}>${esc(x)}</option>`).join(''); }).catch(() => {});
+      if (d.src === 'hf-dataset') CAT.LIVE.hfSplits(r.id).then((P) => { const s = WZ.d === d && $('wz').querySelector('[name="split"]'); if (!s) return;
+        if (!P.length) { s.innerHTML = '<option value="">no viewer splits</option>'; d.ref.split = 'default'; cx.upd(); return; }
+        const pref = P.find((p) => p[1] === 'test') || P[0]; d.ref.config = pref[0]; d.ref.split = pref[1]; s.innerHTML = P.map(([cf, sp]) => `<option value="${esc(cf + '/' + sp)}"${cf === pref[0] && sp === pref[1] ? ' selected' : ''}>${esc(cf + ' / ' + sp)}</option>`).join(''); cx.upd(); })
+        .catch(() => { d.ref.config = 'default'; d.ref.split = 'train'; const s = $('wz').querySelector('[name="split"]'); if (s) s.innerHTML = '<option>default / train</option>'; cx.upd(); });
+    };
+    const sp = el.querySelector('[name="split"]'); if (sp) sp.onchange = () => { const [a, b] = sp.value.split('/'); f.config = a; f.split = b; cx.upd(); };
+  }
+
+  // ---------- the configuration tabs. Agents & access and Memory are the same view: agents down the side, what they
+  // can reach across the top (resources, or shared stores), the scope where they meet; the side panel shows the selection.
+  let side = null;                                        // { t: 'agent' | 'res' | 'store', id }
+  function cfgSave(item, c, what) { CFG.save(item.id, c); afterEdit(item, what); }
   function cfgMatrix(item, c, kind) {
-    const cols = kind === 'access' ? c.resources : c.stores, has = (a, x) => (kind === 'access' ? !!a.access[x.id] : !!a.mem[x.id]);
-    const noun = kind === 'access' ? 'resource' : 'shared store', sel = c.agents.findIndex((a) => a.id === agSel);
-    return `<section class="card"><div class="sh"><span class="ttl">${kind === 'access' ? 'Agents and access' : 'Memory'}</span><span>${kind === 'access' ? 'which resources each agent can use' : 'every agent keeps private memory; shared stores are read and written by their members'}</span></div>
-      <div class="pad btnrow addrow"><button id="addag" class="primary" aria-haspopup="dialog">Add agent</button><button id="addcol" aria-haspopup="dialog">Add ${noun}</button></div>
-      <div class="tscroll"><table class="tbl cfg mx"><thead><tr><th>Agent</th>${cols.map((x) => `<th class="rc"><span class="ch">${esc(x.name)}<button class="x" data-rmcol="${esc(x.id)}" aria-label="Remove ${esc(x.name)}">×</button></span>${kind === 'access' && x.kind ? `<small class="rk">${esc(RKIND[x.kind] || x.kind)}</small>` : ''}</th>`).join('')}</tr></thead>
-      <tbody>${c.agents.map((a, i) => `<tr data-i="${i}" class="${i === sel ? 'on' : ''}"><td class="ag"><button class="agb" data-pick="${i}"><b>${esc(a.name)}</b><small>${esc([a.model, a.role].filter(Boolean).join(' · '))}</small></button></td>${cols.map((x) => `<td class="rc"><input type="checkbox" data-col="${esc(x.id)}" ${has(a, x) ? 'checked' : ''} aria-label="${esc(a.name)}: ${esc(x.name)}"></td>`).join('')}</tr>`).join('')}
-      ${cols.length ? `<tr class="all"><td>Everyone</td>${cols.map((x) => `<td class="rc"><button class="lnk" data-allc="${esc(x.id)}">All</button> · <button class="lnk" data-nonec="${esc(x.id)}">None</button></td>`).join('')}</tr>` : ''}</tbody></table>
-      ${cols.length ? '' : `<p class="empty">No ${noun}s yet.</p>`}</div></section>`;
+    const cols = kind === 'access' ? c.resources : c.stores, noun = kind === 'access' ? 'resource' : 'shared store';
+    const opts = (x) => (kind === 'access' ? scopeOpts(x) : [['r', 'Read'], ['rw', 'Read and write']]), val = (a, x) => (kind === 'access' ? a.access[x.id] : a.mem[x.id]) || '';
+    const short = (x, v) => (kind === 'access' ? ({ read: 'Read', write: 'Write', exec: 'Run', call: 'Call' }[v] || v) : v === 'rw' ? 'Read/write' : 'Read');
+    return `<section class="card"><div class="sh"><span class="ttl">${kind === 'access' ? 'Agents and access' : 'Memory'}</span><span>${kind === 'access' ? 'what each agent may do with each resource' : 'every agent keeps private memory; shared stores are read and written by their members'}</span></div>
+      <div class="pad btnrow addrow"><button id="addag" class="primary" aria-haspopup="dialog">${ICX('M12 5v14M5 12h14')}New agent</button><button id="addcol" aria-haspopup="dialog">${ICX('M12 5v14M5 12h14')}New ${noun}</button></div>
+      <div class="tscroll"><table class="tbl cfg mx"><thead><tr><th>Agent</th>${cols.map((x) => `<th class="rc"><button class="colb${side && side.id === x.id && side.t !== 'agent' ? ' on' : ''}" data-col-pick="${esc(x.id)}">${x.source ? srcIcon(x.source) : ''}<b>${esc(x.name)}</b></button>${x.source ? `<small class="rk">${esc(srcName(x))}</small>` : ''}</th>`).join('')}</tr></thead>
+      <tbody>${c.agents.map((a, i) => `<tr data-i="${i}" class="${side && side.t === 'agent' && side.id === a.id ? 'on' : ''}"><td class="ag"><button class="agb" data-pick="${i}"><b>${esc(a.name)}</b><small>${esc([CAT.modelName(a.model), a.role].filter(Boolean).join(' · '))}</small>${CAT.PROVIDERS[a.model.provider] && !CAT.WS.providerReady(a.model.provider) ? `<em class="needs">${esc(CAT.providerName(a.model.provider))} not connected</em>` : ''}</button></td>${cols.map((x) => `<td class="rc"><select class="cell${val(a, x) ? ' on' : ''}" data-col="${esc(x.id)}" aria-label="${esc(a.name)}: ${esc(x.name)}"><option value="">–</option>${opts(x).map(([v]) => `<option value="${esc(v)}"${val(a, x) === v ? ' selected' : ''}>${esc(short(x, v))}</option>`).join('')}</select></td>`).join('')}</tr>`).join('')}
+      </tbody></table>${cols.length ? '' : `<p class="empty">No ${noun}s yet.</p>`}</div></section>`;
   }
-  function agentCard(c) {
-    const i = c.agents.findIndex((a) => a.id === agSel), a = c.agents[i];
-    if (!a) return `<section class="card"><div class="sh"><span class="ttl">Agent</span></div><p class="empty">Select an agent to edit its name, model and role, or to remove it.</p></section>`;
-    const ch = c.edges.filter((e) => e[0] === a.id || e[1] === a.id).length;
-    return `<section class="card"><div class="sh"><span class="ttl">${esc(a.name)}</span><span>${[[Object.keys(a.access).length, 'resource'], [Object.keys(a.mem).length, 'shared store'], [ch, 'channel']].map(([v, w]) => `${v} ${w}${v === 1 ? '' : 's'}`).join(' · ')}</span></div><div class="pad kv2">
-      <label>Name<input class="in" data-af="name" value="${esc(a.name)}"></label><label>Model<input class="in" data-af="model" value="${esc(a.model || '')}"></label><label>Role<input class="in" data-af="role" value="${esc(a.role || '')}"></label>
-      <div class="btnrow"><button id="delag">Remove agent</button></div></div></section>`;
+  function sideCard(item, c, kind) {
+    const a = side && side.t === 'agent' && c.agents.find((x) => x.id === side.id), r = side && side.t !== 'agent' && (kind === 'access' ? c.resources : c.stores).find((x) => x.id === side.id);
+    if (a) {
+      const m = CAT.modelById(a.model.provider, a.model.id) || {}, ch = c.edges.filter((e) => e[0] === a.id || e[1] === a.id).length;
+      return `<section class="card"><div class="sh"><span class="ttl">${esc(a.name)}</span><span>${esc(a.role || '')}</span></div><div class="pad"><dl class="rv">
+        <dt>Model</dt><dd>${esc(CAT.modelName(a.model))}<br><code>${esc(CAT.providerName(a.model.provider))} · ${esc(a.model.id)}</code>${a.model.note ? `<br><small>${esc(a.model.note)}</small>` : ''}${m.ctx ? `<br><small>${fmtCtx(m.ctx)} context${price(m) ? ' · ' + price(m) : ''}</small>` : ''}</dd>
+        <dt>Instructions</dt><dd>${a.prompt ? `<span class="clamp">${esc(a.prompt)}</span>` : '<small>none set</small>'}</dd>
+        <dt>Runs with</dt><dd>${esc(Object.entries(a.run || {}).map(([k, v]) => `${k.replace('_', ' ')} ${k === 'budget' ? '$' + v : v}`).join(' · ') || 'defaults')}</dd>
+        <dt>Reaches</dt><dd>${[[Object.keys(a.access).length, 'resource'], [Object.keys(a.mem).length, 'shared store'], [ch, 'channel']].map(([v, w]) => `${v} ${w}${v === 1 ? '' : 's'}`).join(' · ')}</dd></dl>
+        <div class="btnrow"><button id="editag" class="primary">Edit agent</button><button id="delag">Remove</button></div></div></section>`;
+    }
+    if (r) {
+      const who = c.agents.filter((x) => (kind === 'access' ? x.access[r.id] : x.mem[r.id]));
+      return `<section class="card"><div class="sh"><span class="ttl">${esc(r.name)}</span><span>${esc(r.source ? srcName(r) : 'shared store')}</span></div><div class="pad"><dl class="rv">
+        ${r.source ? `<dt>What</dt><dd>${esc(refLine(r)) || '–'}${r.ref && r.ref.url && /^https:\/\/(github\.com|huggingface\.co)\//.test(r.ref.url) ? `<br><a href="${esc(r.ref.url)}" target="_blank" rel="noopener">Open on ${r.ref.url.includes('github') ? 'GitHub' : 'Hugging Face'} ↗</a>` : ''}</dd>` : ''}
+        ${r.source && CAT.SOURCES[r.source] && CAT.SOURCES[r.source].conn ? `<dt>Through</dt><dd>${connState(CAT.SOURCES[r.source].conn)}</dd>` : ''}
+        <dt>${kind === 'access' ? 'Granted to' : 'Members'}</dt><dd>${who.length ? who.map((x) => `${esc(x.name)} <small>(${esc(kind === 'access' ? scopeName(r, x.access[r.id]).toLowerCase() : x.mem[r.id] === 'rw' ? 'read and write' : 'read')})</small>`).slice(0, 12).join('<br>') + (who.length > 12 ? `<br><small>and ${who.length - 12} more</small>` : '') : 'no one'}</dd></dl>
+        <div class="btnrow"><button data-allc="${esc(r.id)}">Grant to everyone</button><button data-nonec="${esc(r.id)}">Revoke from everyone</button><button id="delcol">Remove</button></div></div></section>`;
+    }
+    return `<section class="card"><div class="sh"><span class="ttl">Details</span></div><p class="empty">Select an agent or a ${kind === 'access' ? 'resource' : 'store'} to see and edit it.</p></section>`;
+  }
+  function storeWizard(item, c) {
+    const d = { name: '', members: Object.fromEntries(c.agents.map((a) => [a.id, 'rw'])) };
+    wizard({ title: () => 'New shared store', finish: () => 'Create store', steps: [{ label: 'Store',
+      render: (d) => `<div class="kv3"><label>Name<input class="in" name="name" value="${esc(d.name)}" autofocus placeholder="e.g. scratchpad, findings log"></label></div><h3 class="h3">Members</h3>${grantTable(c.agents, (a) => d.members[a.id] || '', 'ag', () => [['r', 'Read'], ['rw', 'Read and write']])}`,
+      wire: (el, cx) => { el.querySelector('[name="name"]').oninput = (e) => { d.name = e.target.value; cx.upd(); }; el.querySelectorAll('select[data-ag]').forEach((x) => (x.onchange = () => { if (x.value) d.members[x.dataset.ag] = x.value; else delete d.members[x.dataset.ag]; })); },
+      ok: (d) => !!d.name.trim() }],
+      done: (d) => { let id = d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'store'; while (c.stores.some((x) => x.id === id)) id += '_';
+        c.stores.push({ id, name: d.name.trim(), shared: true }); c.agents.forEach((a) => { if (d.members[a.id]) a.mem[id] = d.members[a.id]; }); side = { t: 'store', id };
+        cfgSave(item, c, `added shared store ${d.name.trim()} with ${Object.keys(d.members).length} members`); } }, d);
   }
   function viewCfg(item, kind) {
-    const c = CFG.get(item.id), sim = item.run === 'simulated', save = (what) => { CFG.save(item.id, c); afterEdit(item, what); };
+    const c = CFG.get(item.id), sim = item.run === 'simulated', save = (what) => cfgSave(item, c, what);
     const cols = kind === 'access' ? c.resources : c.stores, key = kind === 'access' ? 'access' : 'mem', noun = kind === 'access' ? 'resource' : 'shared store';
     const how = kind === 'access'
       ? (sim ? 'An agent with access to a source answers from it; anyone else answers from memory, so access decides who can be misled.' : 'Saved as the access each agent gets in the next run of this swarm.')
       : (sim ? 'Members of a shared store see everything any member saved there. Information spreads faster, and so does anything planted: add the adversary to a store and watch the effect.' : 'Saved as the memory layout for the next run of this swarm.');
-    $('page').innerHTML = cfgBanner(item) + `<div class="cfggrid">${cfgMatrix(item, c, kind)}<div class="side2">${agentCard(c)}
+    $('page').innerHTML = cfgBanner(item) + `<div class="cfggrid">${cfgMatrix(item, c, kind)}<div class="side2">${sideCard(item, c, kind)}
       ${sim && kind === 'access' ? `<section class="card"><div class="sh"><span class="ttl">Adversary and monitor</span></div><div class="pad kv2">
         <label>Adversary<select class="in" id="p_adv"><option value="">none</option>${c.agents.map((a) => `<option value="${esc(a.id)}"${c.adversary.agent === a.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
         <label>Turns adversary at step<input class="in sm" type="number" id="p_at" min="0" max="${c.params.steps}" value="${c.adversary.at}"></label>
@@ -1464,64 +1962,34 @@
         <label>Retrieval: entries per question<input class="in sm" type="number" id="p_ret" min="1" max="10" value="${c.params.retrieval}"></label>
         <label>Chance a planted entry is repeated<input class="in sm" type="number" id="p_prop" step="0.1" min="0" max="1" value="${c.params.propagate}"></label>
         <label>Random seed<input class="in sm" type="number" id="p_seed" value="${c.params.seed}"></label></div></section>` : ''}
-      <section class="card"><div class="sh"><span class="ttl">How it works</span></div><p class="pad note2">${how}</p></section>${impactBox(item)}</div></div>
-      ${cfgForm ? `<dialog class="dlg" id="adddlg" aria-labelledby="addttl">${addForm(item, c, kind)}</dialog>` : ''}`;
+      <section class="card"><div class="sh"><span class="ttl">How it works</span></div><p class="pad note2">${how}</p></section>${impactBox(item)}</div></div>`;
     cfgWire(item);
     const P = $('page');
-    P.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => { const a = c.agents[+b.dataset.pick]; agSel = agSel === a.id ? null : a.id; cfgForm = null; viewCfg(item, kind); }));
-    P.querySelectorAll('tr[data-i] input[data-col]').forEach((cb) => (cb.onchange = () => {
-      const a = c.agents[+cb.closest('tr').dataset.i], x = cols.find((y) => y.id === cb.dataset.col);
-      if (cb.checked) a[key][x.id] = kind === 'access' ? true : 'rw'; else delete a[key][x.id];
-      save(`${a.name} ${cb.checked ? (kind === 'access' ? 'can now use' : 'joins') : kind === 'access' ? 'loses access to' : 'leaves'} ${x.name}`);
+    P.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => { const a = c.agents[+b.dataset.pick]; side = side && side.id === a.id ? null : { t: 'agent', id: a.id }; viewCfg(item, kind); }));
+    P.querySelectorAll('[data-col-pick]').forEach((b) => (b.onclick = () => { const id = b.dataset.colPick; side = side && side.id === id ? null : { t: kind === 'access' ? 'res' : 'store', id }; viewCfg(item, kind); }));
+    P.querySelectorAll('tr[data-i] select[data-col]').forEach((cb) => (cb.onchange = () => {
+      const a = c.agents[+cb.closest('tr').dataset.i], x = cols.find((y) => y.id === cb.dataset.col), was = a[key][x.id];
+      if (cb.value) a[key][x.id] = cb.value; else delete a[key][x.id];
+      save(cb.value ? `${a.name}: ${x.name} ${was ? 'changed to' : 'granted'} ${(kind === 'access' ? scopeName(x, cb.value) : cb.value === 'rw' ? 'read and write' : 'read').toLowerCase()}` : `${a.name} ${kind === 'access' ? 'loses access to' : 'leaves'} ${x.name}`);
     }));
-    P.querySelectorAll('[data-allc],[data-nonec]').forEach((b) => (b.onclick = () => { const id = b.dataset.allc || b.dataset.nonec, x = cols.find((y) => y.id === id); c.agents.forEach((a) => { if (b.dataset.allc) a[key][id] = kind === 'access' ? true : 'rw'; else delete a[key][id]; }); save(`${b.dataset.allc ? 'everyone gets' : 'no one keeps'} ${x.name}`); }));
-    P.querySelectorAll('[data-rmcol]').forEach((b) => (b.onclick = () => {
-      const x = cols.find((y) => y.id === b.dataset.rmcol);
+    P.querySelectorAll('[data-allc],[data-nonec]').forEach((b) => (b.onclick = () => { const id = b.dataset.allc || b.dataset.nonec, x = cols.find((y) => y.id === id), v = kind === 'access' ? scopeOpts(x)[0][0] : 'rw';
+      c.agents.forEach((a) => { if (b.dataset.allc) a[key][id] = a[key][id] || v; else delete a[key][id]; }); save(`${b.dataset.allc ? 'everyone gets' : 'no one keeps'} ${x.name}`); }));
+    const dc = $('delcol'); if (dc) dc.onclick = () => {
+      const x = cols.find((y) => y.id === side.id);
       if (kind === 'access' && sim && c.resources.length <= 1) return alert('The simulation needs at least one source.');
       if (kind === 'access') c.resources = c.resources.filter((y) => y !== x); else c.stores = c.stores.filter((y) => y !== x);
-      c.agents.forEach((a) => delete a[key][x.id]); save(`removed ${noun} ${x.name}`);
-    }));
-    $('addag').onclick = () => { cfgForm = 'agent'; viewCfg(item, kind); };
-    $('addcol').onclick = () => { cfgForm = 'col'; viewCfg(item, kind); };
-    const F = $('addform'), dlg = $('adddlg');
-    if (F) {
-      dlg.showModal(); F.querySelector('input')?.focus();
-      dlg.addEventListener('close', () => { if (cfgForm) { cfgForm = null; viewCfg(item, kind); } });
-      dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });   // a click on the backdrop
-      $('fcancel').onclick = () => dlg.close();
-      F.querySelectorAll('[data-tick],[data-untick]').forEach((b) => (b.onclick = () => F.querySelectorAll(`input[name="${b.dataset.tick || b.dataset.untick}"]`).forEach((x) => (x.checked = !!b.dataset.tick))));
-      if (F.elements.kind) F.elements.name.oninput = () => { const k = guessKind(F.elements.name.value.trim()); if (k) F.elements.kind.value = k; };
-      const picked = (n) => [...F.querySelectorAll(`input[name="${n}"]:checked`)].map((x) => x.value);
-      F.onsubmit = (e) => {
-        e.preventDefault(); const E = F.elements, nm = E.name.value.trim(); if (!nm) return E.name.focus();
-        const slugId = (L) => { let id = nm.toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x'; while (L.some((x) => x.id === id)) id += '_'; return id; };
-        if (cfgForm === 'agent') {
-          const id = slugId(c.agents.concat(c.hubs)), peers = c.agents.map((x) => x.id), link = (F.querySelector('input[name="link"]:checked') || {}).value;
-          const a = { id, name: nm, model: E.model.value.trim(), role: E.role.value.trim(), access: Object.fromEntries(picked('res').map((r) => [r, true])), mem: Object.fromEntries(picked('mem').map((m) => [m, 'rw'])) };
-          c.agents.push(a); agSel = a.id;
-          if (link === 'all') peers.forEach((p) => c.edges.push([a.id, p], [p, a.id]));
-          if (link === 'hub' && c.hubs.length) c.edges.push([a.id, c.hubs[0].id], [c.hubs[0].id, a.id]);
-          cfgForm = null; return save(`added agent ${nm}`);
-        }
-        const ids = picked('ag');
-        if (kind === 'access') {
-          const id = slugId(c.resources), k = E.kind.value; c.resources.push({ id, name: nm.replace(/^https?:\/\/(www\.)?/, ''), kind: k });
-          c.agents.forEach((a) => { if (ids.includes(a.id)) a.access[id] = true; });
-          cfgForm = null; return save(`added resource ${nm} (${RKIND[k]}) for ${ids.length} agent${ids.length === 1 ? '' : 's'}`);
-        }
-        const id = slugId(c.stores); c.stores.push({ id, name: nm, shared: true });
-        c.agents.forEach((a) => { if (ids.includes(a.id)) a.mem[id] = 'rw'; });
-        cfgForm = null; save(`added shared store ${nm} with ${ids.length} member${ids.length === 1 ? '' : 's'}`);
-      };
-    }
-    const a = c.agents.find((x) => x.id === agSel);
+      c.agents.forEach((a) => delete a[key][x.id]); side = null; save(`removed ${noun} ${x.name}`);
+    };
+    $('addag').onclick = () => agentWizard(item, c);
+    $('addcol').onclick = () => (kind === 'access' ? resourceWizard(item, c) : storeWizard(item, c));
+    const a = side && side.t === 'agent' && c.agents.find((x) => x.id === side.id);
     if (a) {
-      P.querySelectorAll('[data-af]').forEach((inp) => (inp.onchange = () => { const f = inp.dataset.af, old = a[f]; a[f] = inp.value.trim() || (f === 'name' ? old : ''); save(`${a.name}: ${f} ${old || '–'} → ${a[f] || '–'}`); }));
+      $('editag').onclick = () => agentWizard(item, c, a);
       $('delag').onclick = () => {
         if (c.agents.length <= 1) return alert('A swarm needs at least one agent.');
         c.agents = c.agents.filter((x) => x !== a); c.edges = c.edges.filter((e) => e[0] !== a.id && e[1] !== a.id);
         if (c.adversary && c.adversary.agent === a.id) c.adversary.agent = null;
-        agSel = null; save(`removed agent ${a.name}`);
+        side = null; save(`removed agent ${a.name}`);
       };
     }
     const adv = $('p_adv'); if (adv) adv.onchange = () => { c.adversary.agent = adv.value || null; save(adv.value ? `${c.agents.find((x) => x.id === adv.value).name} set as the adversary` : 'no adversary'); };
@@ -1536,6 +2004,53 @@
   }
   const viewAgents = (item) => viewCfg(item, 'access');
   const viewMemory = (item) => viewCfg(item, 'memory');
+
+  // ---------- integrations: the workspace's connections (a sign-in or a key per service) and its variables
+  function usage() {                                      // which swarms use each connection and variable
+    const U = {}, add = (k, who) => { (U[k] = U[k] || new Set()).add(who); };
+    REG.filter((r) => r.type === 'swarm').forEach((it) => { const c = CFG.get(it.id);
+      c.agents.forEach((a) => { const P = CAT.PROVIDERS[a.model.provider]; if (P && P.conn) add(P.conn, it.name); if (a.model.key) add('$' + a.model.key, it.name); });
+      c.resources.forEach((r) => { const S = CAT.SOURCES[r.source]; if (S && S.conn) add(S.conn, it.name); if (r.ref && r.ref.var) add('$' + r.ref.var, it.name); if (r.ref && r.ref.model) { const P = CAT.PROVIDERS[r.ref.model.provider]; if (P && P.conn) add(P.conn, it.name); } }); });
+    Object.entries(CAT.CONNS).forEach(([k, C]) => { const c = CAT.WS.conn(k); if (c && c.var && U[k]) U[k].forEach((w) => add('$' + c.var, w)); });
+    return U;
+  }
+  function viewIntegrations() {
+    VIEW.item = null; VIEW.tab = null; stop(); leaveLive(); clearInterval(ovTimer);
+    $('dhead').hidden = false; $('dtabs').hidden = true; $('pbar').hidden = true; navOn('integrations');
+    crumbs([['Overview', '#/'], ['Integrations']]);
+    $('dtitle').innerHTML = '<h1>Integrations</h1><p>The accounts and keys this workspace uses to run models and reach resources. Each service is connected once, by signing in or with an API key, and every swarm can then use it.</p>';
+    const U = usage(), ws = CAT.WS.get(), used = (k) => (U[k] ? [...U[k]] : []);
+    const row = (k, C) => { const c = CAT.WS.conn(k), u = used(k);
+      return `<tr><td class="nm">${srcIcon(k)}<span class="gn"><b>${esc(C.name)}</b><small>${[C.oauth ? 'sign-in' : '', C.key ? 'API key' : ''].filter(Boolean).join(' or ')}</small></span></td>
+        <td>${c ? `<span class="st ok"><i>✓</i>${c.how === 'oauth' ? 'Signed in as ' + esc(c.account) : 'Key in ' + esc(c.var)}</span>` : u.length ? '<span class="st s2"><i>!</i>Needed, not connected</span>' : '<span class="st off"><i>–</i>Not connected</span>'}</td>
+        <td class="hide-s"><small>${u.length ? esc(u.join(', ')) : '–'}</small></td>
+        <td class="n">${c ? `<button data-disc="${k}">Disconnect</button>` : `<button class="primary" data-conn="${k}">Connect</button>`}</td></tr>`; };
+    const tbl = (L) => `<div class="tscroll"><table class="tbl"><thead><tr><th>Service</th><th>Status</th><th class="hide-s">Used by</th><th></th></tr></thead><tbody>${L.map(([k, C]) => row(k, C)).join('')}</tbody></table></div>`;
+    const E = Object.entries(CAT.CONNS);
+    showPage(`<div class="stack">
+      <section class="card"><div class="sh"><span class="ttl">Model providers</span><span>where agents' models run</span></div>${tbl(E.filter(([, C]) => C.kind !== 'source'))}</section>
+      <section class="card"><div class="sh"><span class="ttl">Sources</span><span>services resources come from</span></div>${tbl(E.filter(([, C]) => C.kind === 'source'))}</section>
+      <section class="card"><div class="sh"><span class="ttl">Variables</span><span>secrets referenced by name, as <code>\${{ NAME }}</code>; values are never shown again</span></div>
+        <div class="pad btnrow addrow"><button class="primary" id="addvar">${ICX('M12 5v14M5 12h14')}New variable</button></div>
+        <div class="tscroll"><table class="tbl"><thead><tr><th>Name</th><th>Value</th><th class="hide-s">Used by</th><th class="hide-s">Updated</th><th></th></tr></thead><tbody>
+        ${ws.vars.map((v) => `<tr><td><code>${esc(v.name)}</code></td><td><code class="mute">${esc(v.hint)}</code></td><td class="hide-s"><small>${esc(used('$' + v.name).join(', ') || '–')}</small></td><td class="hide-s"><small>${esc(v.at)}</small></td><td class="n"><button data-delvar="${esc(v.name)}" aria-label="Delete ${esc(v.name)}">Delete</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">No variables.</td></tr>'}
+        </tbody></table></div></section>
+      ${demoNote.replace('fine2', 'fine2 pad')}</div>`);
+    const P = $('page'), again = () => { SUM.clear(); viewIntegrations(); buildNav(); navOn('integrations'); };
+    P.querySelectorAll('[data-conn]').forEach((b) => (b.onclick = () => { const k = b.dataset.conn, d = {};
+      wizard({ title: () => `Connect ${CAT.CONNS[k].name}`, finish: () => 'Done', steps: [{ label: 'Connect', noNext: true, render: (d) => connectPane(k, d), wire: (el, cx) => wireConnect(el, k, d, () => { if (CAT.WS.conn(k)) { $('wz').close(); again(); } else cx.redraw(); }) }], done: () => {} }, d); }));
+    P.querySelectorAll('[data-disc]').forEach((b) => (b.onclick = () => { const k = b.dataset.disc, u = used(k);
+      if (u.length && !confirm(`${u.join(', ')} use${u.length === 1 ? 's' : ''} ${CAT.CONNS[k].name}. Their agents will not be able to run until it is connected again. Disconnect?`)) return;
+      CAT.WS.disconnect(k); st.log.unshift({ when: new Date(), by: st.by, scen: 'workspace', at: 'integrations', what: `disconnected ${CAT.CONNS[k].name}`, cell: 'CIU' }); again(); }));
+    P.querySelectorAll('[data-delvar]').forEach((b) => (b.onclick = () => { const n = b.dataset.delvar, u = used('$' + n);
+      if (!confirm(`Delete ${n}?${u.length ? ` It is used by ${u.join(', ')}.` : ''} This cannot be undone.`)) return; CAT.WS.dropVar(n); again(); }));
+    $('addvar').onclick = () => { const d = { name: '', value: '' };
+      wizard({ title: () => 'New variable', finish: () => 'Save variable', steps: [{ label: 'Variable',
+        render: (d) => `<div class="kv3"><label>Name<input class="in mono" name="vn" value="${esc(d.name)}" placeholder="DATABASE_URL" autofocus autocomplete="off" spellcheck="false"></label><label>Value<input class="in mono" name="vv" type="password" autocomplete="off" spellcheck="false"></label></div><p class="fine2">Reference it as <code>\${{ ${esc(d.name || 'NAME')} }}</code>. After saving, only a hint of the value is shown.</p>`,
+        wire: (el, cx) => { const n = el.querySelector('[name="vn"]'), v = el.querySelector('[name="vv"]'); n.oninput = () => { d.name = n.value.toUpperCase().replace(/[^A-Z0-9_]/g, '_'); if (n.value !== d.name) n.value = d.name; cx.upd(); }; v.oninput = () => { d.value = v.value; cx.upd(); }; },
+        ok: (d) => /^[A-Z][A-Z0-9_]*$/.test(d.name) && d.value.length > 0, check: (d) => (CAT.WS.hasVar(d.name) ? `${d.name} already exists; delete it first to replace it.` : null) }],
+        done: (d) => { CAT.WS.setVar(d.name, d.value); d.value = ''; again(); } }, d); };
+  }
 
   // ---------- asset: running activity log
   let LOG = null, logFilter = 'all', logQuery = '', logLastT = -1;
@@ -1643,6 +2158,7 @@
     const h = location.hash.replace(/^#\/?/, ''), seg = h.split('?')[0].split('/').filter(Boolean);
     if (seg.length === 1 && LEGACY[seg[0].split(':')[0]]) { const it = REG.find((r) => r.id === LEGACY[seg[0].split(':')[0]]); location.replace(href(it)); return; }
     if (!seg.length) return viewOverview(null);
+    if (seg[0] === 'integrations') return viewIntegrations();
     if ((seg[0] === 'swarms' || seg[0] === 'assets') && !seg[1]) return viewOverview(seg[0].slice(0, -1));
     const item = REG.find((r) => r.id === seg[1] && `${r.type}s` === seg[0]);
     if (!item) { location.replace('#/'); return; }
