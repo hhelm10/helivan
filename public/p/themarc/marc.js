@@ -103,6 +103,7 @@
     note: 'A simulated knowledge-sharing swarm (no-LLM proxy agents, as in the AgentWatch paper). Unlike the recordings, it re-runs whenever its configuration changes: topology, source access, shared memory, agents, adversary.',
     make(variant, st) {
       const K = window.KNSIM, cfg = CFG.get('knowledge'), A = cfg.agents, N = A.length;
+      if (st.runSeed) cfg.params.seed += st.runSeed;     // live: every run of the swarm is a fresh simulation
       const key = JSON.stringify(cfg), memo = (SCEN.kn.memo ||= new Map());
       const sim = (cutAt) => { const k = key + '|' + cutAt; if (!memo.has(k)) { if (memo.size > 12) memo.clear(); memo.set(k, K.run(cfg, { cutAt })); } return memo.get(k); };
       const F = sim(null), alarm = F.alarm, qAt = st.flags.quarAt != null && alarm != null ? st.flags.quarAt : null;
@@ -538,6 +539,7 @@
       const memberOf = new Map(); groups.forEach((g) => g.ids.forEach((i) => memberOf.set(i, g)));
       const cut0 = (g) => !!st.flags[`g${g.gi}`];
       const stepAt = (h) => { let s = 0; while (s < B.length - 2 && B[s + 1] <= h) s++; return s; };
+      const ACT = [...Array(B.length - 1).keys()].map((k) => P.filter((r) => r[k]).length);   // agents active in each step
       const at = (i, h) => {                                // position at hour h: move from step s-1 to step s as step s runs
         const s = stepAt(h), u = clamp((h - B[s]) / (B[s + 1] - B[s]), 0, 1), a = P[i][s - 1] || null, b = P[i][s];
         if (!b) return null; if (!a) return u > 0.15 ? b : null; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
@@ -553,7 +555,7 @@
         return `<ul class="ev">${L.join('')}</ul>`;
       };
       const out = {
-        T, unit: 'hour', rate: 9, tickT: (t) => new Date(Date.parse(D.start + 'T00:00:00Z') + t * 3600e3).toISOString().slice(5, 10).replace('-', '/'), fmtT: (t) => { const d = new Date(Date.parse(D.start + 'T00:00:00Z') + t * 3600e3); return `${d.toISOString().slice(5, 10)} ${String(d.getUTCHours()).padStart(2, '0')}:00 · hour ${Math.floor(t)}`; },
+        T, unit: 'hour', rate: 9, activeAt: (t) => ACT[stepAt(t)], tickT: (t) => new Date(Date.parse(D.start + 'T00:00:00Z') + t * 3600e3).toISOString().slice(5, 10).replace('-', '/'), fmtT: (t) => { const d = new Date(Date.parse(D.start + 'T00:00:00Z') + t * 3600e3); return `${d.toISOString().slice(5, 10)} ${String(d.getUTCHours()).padStart(2, '0')}:00 · hour ${Math.floor(t)}`; },
         pauses: [],
         mapsub: 'behaviour space · color = detected group, last 24 h',
         legend: `<span><i style="background:${col('--ink-mute')}"></i>agent</span><span><i style="background:${col('--c-red')}"></i>agent in a detected group</span><span>× quarantined</span><span>grey trail = disrupted</span>`,
@@ -713,6 +715,9 @@
   // ---------- charts (SVG small multiples on one time axis)
   function charts() {
     const el = $('charts'), CH = st.sc.charts(st.t), T = st.sc.T;
+    // live: a rolling window that ends now; review: the whole run
+    const span = st.live ? 0.4 * T : T, X1 = st.live ? Math.max(st.t, span) : T, X0 = X1 - span;
+    el.classList.toggle('c4', CH.length === 4);
     // keep the cards; rebuild only the plot (so the hover state and layout don't jump while playing)
     if (el.children.length !== CH.length || el.dataset.key !== st.key + CH.map((c) => c.title).join('|')) {
       el.dataset.key = st.key + CH.map((c) => c.title).join('|');
@@ -725,7 +730,8 @@
     }
     CH.forEach((C, ci) => {
       const card = el.children[ci], svg = card.querySelector('svg'), W = Math.max(280, svg.clientWidth || card.clientWidth), h = 196;
-      const padL = 46, padR = 16, top = 12, bot = h - 26, x = (t) => padL + (W - padL - padR) * t / T, tx = (px) => clamp((px - padL) / (W - padL - padR), 0, 1) * T;
+      const padL = 46, padR = 16, top = 12, bot = h - 26, x = (t) => padL + (W - padL - padR) * (t - X0) / span, tx = (px) => X0 + clamp((px - padL) / (W - padL - padR), 0, 1) * span;
+      const inX = (t) => t >= X0 - 1e-9;
       const lines = C.lines.map((L, k) => ({ ...L, xs: L.xs || C.xs, name: L.name || (C.lines.length === 1 ? C.title.replace(/\s*\(.*\)$/, '') : k === 0 ? 'this run' : `series ${k + 1}`) }));
       const ys = [];
       lines.forEach((L) => L.y.forEach((v) => v != null && isFinite(v) && ys.push(v)));
@@ -737,15 +743,15 @@
       let s = '';
       ticks.forEach((v) => { s += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/><text x="${padL - 8}" y="${y(v) + 3.5}" text-anchor="end">${fmtNum(v)}</text>`; });
       s += `<line x1="${padL}" x2="${W - padR}" y1="${bot}" y2="${bot}" stroke="var(--line)" stroke-width="1"/>`;
-      for (let k = 0; k <= 4; k++) { const t = T * k / 4; s += `<text x="${x(t)}" y="${h - 8}" text-anchor="${k === 0 ? 'start' : k === 4 ? 'end' : 'middle'}">${esc(tickT(t))}</text>`; }
+      for (let k = 0; k <= 4; k++) { const t = X0 + span * k / 4; s += `<text x="${x(t)}" y="${h - 8}" text-anchor="${k === 0 ? 'start' : k === 4 ? 'end' : 'middle'}">${esc(k === 4 && st.live ? 'now' : tickT(t))}</text>`; }
       if (C.band) {
         const P = [], Q = [];
-        C.xs.forEach((tt, i) => { if (C.band.lo[i] == null || C.band.hi[i] == null || tt > st.t + 1e-9) return; P.push([x(tt), y(clamp(C.band.hi[i], lo, hi))]); Q.push([x(tt), y(clamp(C.band.lo[i], lo, hi))]); });
+        C.xs.forEach((tt, i) => { if (C.band.lo[i] == null || C.band.hi[i] == null || tt > st.t + 1e-9 || !inX(tt)) return; P.push([x(tt), y(clamp(C.band.hi[i], lo, hi))]); Q.push([x(tt), y(clamp(C.band.lo[i], lo, hi))]); });
         if (P.length) s += `<path d="M${P.map((p) => p.join(',')).join('L')}L${Q.reverse().map((p) => p.join(',')).join('L')}Z" fill="var(--band)"/>`;
       }
-      (C.marks || []).forEach((m) => { if (m.t > st.t) return; s += `<line x1="${x(m.t)}" x2="${x(m.t)}" y1="${top}" y2="${bot}" stroke="var(${m.c === '--c-red' ? '--st-alarm' : '--ink-title'})" stroke-width="1" opacity="0.55"/>${m.l ? `<text x="${x(m.t) + 4}" y="${top + 10}">${esc(m.l)}</text>` : ''}`; });
+      (C.marks || []).forEach((m) => { if (m.t > st.t || !inX(m.t)) return; s += `<line x1="${x(m.t)}" x2="${x(m.t)}" y1="${top}" y2="${bot}" stroke="var(${m.c === '--c-red' ? '--st-alarm' : '--ink-title'})" stroke-width="1" opacity="0.55"/>${m.l ? `<text x="${x(m.t) + 4}" y="${top + 10}">${esc(m.l)}</text>` : ''}`; });
       lines.forEach((L) => {
-        const pts = []; L.y.forEach((v, i) => { const tt = L.xs[i]; if (v == null || !isFinite(v) || (!L.full && tt > st.t + 1e-9)) return; pts.push([x(tt), y(clamp(v, lo, hi))]); });
+        const pts = []; L.y.forEach((v, i) => { const tt = L.xs[i]; if (v == null || !isFinite(v) || (!L.full && tt > st.t + 1e-9) || !inX(tt) || tt > X1 + 1e-9) return; pts.push([x(tt), y(clamp(v, lo, hi))]); });
         if (!pts.length) return;
         let d = ''; if (L.step) pts.forEach((p, i) => { d += i ? `H${p[0].toFixed(1)}V${p[1].toFixed(1)}` : `M${p[0].toFixed(1)},${p[1].toFixed(1)}`; }); else d = 'M' + pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L');
         s += `<path d="${d}" fill="none" stroke="var(${L.c})" stroke-width="2"${L.dash ? ' stroke-dasharray="5 4"' : ''} stroke-linejoin="round" stroke-linecap="round"/>`;
@@ -756,7 +762,7 @@
       // hover: a crosshair that snaps to the nearest sample, one readout for every series
       const hv = chartHover && chartHover.ci === ci ? chartHover : null;
       if (hv) {
-        const t0 = Math.min(tx(hv.x), st.t), near = (xs) => { let b = 0, bd = Infinity; xs.forEach((tt, i) => { if (tt > st.t + 1e-9 && !lines.some((L) => L.full)) return; const d = Math.abs(tt - t0); if (d < bd) { bd = d; b = i; } }); return b; };
+        const t0 = Math.min(tx(hv.x), st.t), near = (xs) => { let b = 0, bd = Infinity; xs.forEach((tt, i) => { if ((tt > st.t + 1e-9 && !lines.some((L) => L.full)) || !inX(tt)) return; const d = Math.abs(tt - t0); if (d < bd) { bd = d; b = i; } }); return b; };
         const i0 = near(C.xs), tt = C.xs[i0];
         s += `<line x1="${x(tt)}" x2="${x(tt)}" y1="${top}" y2="${bot}" stroke="var(--ink-title)" stroke-width="1"/>`;
         const rows = lines.map((L) => { const j = near(L.xs), v = L.y[j]; if (v == null || !isFinite(v)) return ''; s += `<circle cx="${x(L.xs[j])}" cy="${y(clamp(v, lo, hi))}" r="4" fill="var(${L.c})" stroke="var(--raised)" stroke-width="2"/>`;
@@ -826,7 +832,16 @@
     $('log').innerHTML = st.log.length ? st.log.map((l) => `<li><span class="w">${esc(l.what[0].toUpperCase() + l.what.slice(1))}</span><br><span>${esc(l.by)} · ${l.when.toTimeString().slice(0, 5)} · ${esc(l.scen)}, ${esc(l.at)}</span></li>`).join('') : '<p class="empty">No actions yet. Nothing changes without an approval.</p>';
   }
   function score() {
-    $('score').innerHTML = st.sc.score().map(([k, v, n]) => tileFrom(k, v, n)).join('');
+    const vis = ALERTS.filter((a) => a.t <= st.t), top = vis.reduce((m, a) => Math.max(m, a.sev), -1), al = vis.filter((a) => a.sev === 3).length, wn = vis.filter((a) => a.sev === 2).length;
+    const p = livePos(st.key), started = st.live ? p.start : null;
+    const T = (l, v, d) => `<div class="tile"><span class="lb">${esc(l)}</span><span class="v">${v}</span><span class="d">${esc(d)}</span></div>`;
+    const act = st.sc.activeAt ? st.sc.activeAt(st.t) : null, ag = VIEW.item && VIEW.item.type === 'swarm' ? CFG.get(VIEW.item.id).agents.length : null;
+    $('score').innerHTML = [
+      T(st.live ? 'status now' : 'status at this point', top >= 3 ? `<span class="st s3"><i>!</i>Alarm</span>` : top === 2 ? `<span class="st s2"><i>!</i>Warning</span>` : '<span class="st ok"><i>✓</i>Normal</span>', top >= 2 ? (vis.filter((a) => a.sev === top).pop() || {}).title || '' : 'no warnings this run'),
+      T('alerts this run', vis.length, `${al} alarm${al === 1 ? '' : 's'}, ${wn} warning${wn === 1 ? '' : 's'}`),
+      T(act != null ? 'active now' : 'agents', (act != null ? act : ag != null ? ag : '–').toLocaleString(), act != null ? `of ${st.sc.data.N.toLocaleString()} seen on the platform` : 'under control'),
+      T(st.live ? 'this run' : 'position', `${Math.round(100 * st.t / st.sc.T)}%`, started ? `started ${clock(started)} · ${st.sc.fmtT(st.t)}` : st.sc.fmtT(st.t)),
+    ].join('');
   }
   function tileFrom(k, v, n) {                           // "<b>10 steps</b> after the attack" -> value "10 steps", the rest as detail
     const m = String(v).match(/^<b>(.*?)<\/b>([\s\S]*)$/), val = m ? m[1] : String(v).replace(/<[^>]+>/g, ''), rest = m ? m[2].replace(/<[^>]+>/g, '').trim() : '';
@@ -837,9 +852,12 @@
   let lastAlertCount = -1;
   function render(fresh) {
     $('scrub').value = String(st.t);
-    $('tlabel').textContent = st.sc.fmtT(st.t);
+    $('tlabel').textContent = st.live ? `${clock(Date.now())} · ${st.sc.fmtT(st.t)}` : st.sc.fmtT(st.t);
+    $('pbar').classList.toggle('is-live', !!st.live);
+    if (VIEW.item) detailTitle(VIEW.item);
     $('play').textContent = st.playing ? 'Pause' : st.t >= st.sc.T ? 'Replay' : 'Play';
     $('mapnote').textContent = st.paused ? 'Paused: the monitor needs a decision. Approve or dismiss below, or press play to continue.' : SCEN[st.key].note.split('. ')[0] + '.';
+    $('livebtn').textContent = st.live ? 'Pause to review' : 'Go live';
     if (VIEW.tab === 'monitor') { cells(); drawMap(); charts(); alerts(fresh); inspect(); actions(); log(); score(); }
     else if (VIEW.tab === 'log') renderLog();
     else if (VIEW.tab === 'entities') renderEntities();
@@ -859,8 +877,30 @@
   }
   function play() { if (st.t >= st.sc.T) st.t = 0; st.playing = true; st.paused = false; lastTs = 0; raf = requestAnimationFrame(frame); render(); }
   function stop() { st.playing = false; cancelAnimationFrame(raf); if (st.sc) $('play').textContent = st.t >= st.sc.T ? 'Replay' : 'Play'; }
-  const seek = (t) => { stop(); st.t = clamp(t, 0, st.sc.T); render(); };
-  $('play').onclick = () => (st.playing ? (stop(), render()) : play());
+  // live: follow the wall clock. A new run of the swarm or asset clears its alerts and approvals.
+  let liveTimer = 0;
+  function goLive() {
+    if (!st.sc || !VIEW.item) return;
+    stop(); st.live = true; st.paused = false; clearInterval(liveTimer);
+    liveTick(true); liveTimer = setInterval(liveTick, 250);
+  }
+  function leaveLive() { if (!st.live) return; st.live = false; clearInterval(liveTimer); }
+  function liveTick(force) {
+    if (!st.live || !st.sc || !VIEW.item) return;
+    const p = livePos(st.key);
+    if (p.run !== st.run) {
+      st.run = p.run; st.flags = {}; st.alert = null; st.seenAlerts = new Set();
+      if (st.key === 'kn') { st.runSeed = p.run % 1000; rebuild(); }
+      force = true;
+    }
+    const prev = st.t; st.t = p.frac * st.sc.T;
+    if (!force && st.sc.discrete && Math.floor(prev) === Math.floor(st.t) && VIEW.tab === 'monitor') { $('tlabel').textContent = `${clock(Date.now())} · ${st.sc.fmtT(st.t)}`; return; }
+    render(force === true);
+  }
+  setInterval(() => { if (VIEW.item) buildNav(); }, 5000);   // status dots in the sidebar
+  const seek = (t) => { stop(); leaveLive(); st.t = clamp(t, 0, st.sc.T); render(); };
+  $('play').onclick = () => { leaveLive(); if (st.playing) { stop(); render(); } else play(); };
+  $('livebtn').onclick = () => (st.live ? (leaveLive(), render()) : goLive());
   $('back').onclick = () => seek((st.sc.discrete ? Math.ceil(st.t) : st.t) - (st.sc.discrete ? 1 : st.sc.T / 50));
   $('fwd').onclick = () => seek((st.sc.discrete ? Math.floor(st.t) : st.t) + (st.sc.discrete ? 1 : st.sc.T / 50));
   $('scrub').oninput = (e) => seek(+e.target.value);
@@ -916,6 +956,7 @@
     if (st.tour) setTimeout(tourTick, 16);
   }
   function startTour() {
+    leaveLive(); clearInterval(ovTimer);
     st.tour = { k: 0, rate: 1, held: false }; st.log = [];
     $('tour').hidden = false; $('tpause').textContent = 'pause';
     tourStep(0); tourTick();
@@ -923,7 +964,7 @@
   function endTour(finished) {
     st.tour = null; $('tour').hidden = true;
     document.querySelectorAll('.pulse').forEach((e) => e.classList.remove('pulse'));
-    stop(); if (st.sc) render();
+    stop(); if (st.sc && VIEW.item) goLive();
   }
   $('tourbtn').onclick = startTour;
   $('tend').onclick = () => endTour(false);
@@ -942,6 +983,13 @@
   // Swarms and assets. A swarm is a single- or multi-agent network we control centrally; an asset is a public-facing
   // digital asset with user and agent activity. Overview -> list -> one swarm or asset, each with its own tabs.
   // =====================================================================================================
+  // ---------- the live clock: every swarm and asset runs on the wall clock, looping its recording (or, for the
+  // simulated swarm, re-simulating with a fresh seed each run). One loop of each, in seconds of real time:
+  const EPOCH = Date.UTC(2026, 0, 1), LOOP = { kn: 600, mrs: 1200, effv: 600, pbi: 780, decs: 1440 };
+  function livePos(key) { const sec = (Date.now() - EPOCH) / 1000, L = LOOP[key], run = Math.floor(sec / L); return { run, frac: (sec - run * L) / L, start: EPOCH + run * L * 1000, L }; }
+  const wallAt = (key, run, frac) => EPOCH + (run + frac) * LOOP[key] * 1000;
+  const clock = (ms) => new Date(ms).toTimeString().slice(0, 8);
+  const ago = (ms) => { const s2 = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s2 < 60 ? `${s2} s ago` : s2 < 3600 ? `${Math.floor(s2 / 60)} min ago` : `${Math.floor(s2 / 3600)} h ago`; };
   const REG = [
     { id: 'research', type: 'swarm', scen: 'mrs', name: 'Research swarm', run: 'recorded', blurb: '40 LLM research agents exploring one problem, steered by an operator model.' },
     { id: 'knowledge', type: 'swarm', scen: 'kn', name: 'Knowledge network', run: 'simulated', blurb: 'Agents with differentiated access to sources, sharing what they learn. Fully configurable.' },
@@ -1001,15 +1049,21 @@
   const ensure = (item) => Promise.all(SCEN[item.scen].src.map(load));
   const defVariant = (sc) => (sc.def || (sc.variants ? sc.variants[0][0] : null));
   const SUM = new Map();
-  function summary(item) {                                // the adapter run once, for cards, tables and the feed
-    const k = `${item.id}|${CFG.v || 0}`;
+  function summary(item, run) {                           // the adapter run once, for cards, tables and the feed
+    if (run == null) run = livePos(item.scen).run;
+    const seed = item.scen === 'kn' ? run % 1000 : 0, k = `${item.id}|${CFG.v || 0}|${seed}`;
     if (SUM.has(k)) return SUM.get(k);
-    const sc = SCEN[item.scen].make(defVariant(SCEN[item.scen]), { flags: {}, sel: null, alert: null });
+    if (SUM.size > 40) SUM.clear();
+    const sc = SCEN[item.scen].make(defVariant(SCEN[item.scen]), { flags: {}, sel: null, alert: null, runSeed: seed });
     const AL = sc.alerts(), ch = sc.charts(sc.T)[item.scen === 'decs' ? 2 : 0], L0 = ch.lines[0];
     const cfg = item.type === 'swarm' ? CFG.get(item.id) : null;
     const s = { item, sc, AL, T: sc.T, spark: { xs: L0.xs || ch.xs, ys: L0.y, c: L0.c, title: ch.title }, cfg,
       agents: cfg ? cfg.agents.length : sc.data.N, top: AL.reduce((m, a) => Math.max(m, a.sev), -1), alarms: AL.filter((a) => a.sev === 3).length, warns: AL.filter((a) => a.sev === 2).length };
     SUM.set(k, s); return s;
+  }
+  function nowState(item) {                               // where this swarm or asset is on the live clock, and what has fired so far
+    const p = livePos(item.scen), s = summary(item, p.run), t = p.frac * s.T, AL = s.AL.filter((a) => a.t <= t);
+    return { ...s, p, t, AL, top: AL.reduce((m, a) => Math.max(m, a.sev), -1), alarms: AL.filter((a) => a.sev === 3).length, warns: AL.filter((a) => a.sev === 2).length };
   }
   function spark(sp, w = 220, h = 38) {
     const P = sp.xs.map((x, i) => [x, sp.ys[i]]).filter((p) => p[1] != null && isFinite(p[1]));
@@ -1040,7 +1094,7 @@
     asset: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg>',
   };
   function buildNav() {
-    const dot = (it) => { const s = [...SUM.values()].find((x) => x.item === it); return `<i class="dot ${s ? (s.top >= 3 ? 's3' : s.top === 2 ? 's2' : 'ok') : ''}" aria-hidden="true"></i>`; };
+    const dot = (it) => { let s = null; try { s = nowState(it); } catch (e) { /* not loaded yet */ } return `<i class="dot ${s ? (s.top >= 3 ? 's3' : s.top === 2 ? 's2' : 'ok') : ''}" aria-hidden="true"></i>`; };
     const sub = (it) => `<a class="sub" href="${href(it)}" data-k="${it.id}">${dot(it)}<span class="t">${esc(it.name)}</span></a>`;
     $('nav').innerHTML = `<a href="#/" data-k="home">${ICON.home}<span class="t">Overview</span></a>
       <div class="grp">Centralized</div><a href="#/swarms" data-k="swarm">${ICON.swarm}<span class="t">Swarms</span><span class="n">${REG.filter((r) => r.type === 'swarm').length}</span></a>${REG.filter((r) => r.type === 'swarm').map(sub).join('')}
@@ -1052,65 +1106,85 @@
   const stOf = (s) => (s.top >= 3 ? `<span class="st s3"><i>!</i>${s.alarms} alarm${s.alarms > 1 ? 's' : ''}</span>` : s.top === 2 ? `<span class="st s2"><i>!</i>${s.warns} warning${s.warns > 1 ? 's' : ''}</span>` : '<span class="st ok"><i>✓</i>Normal</span>');
 
   // ---------- overview and the two lists
+  let ovTimer = 0;
   async function viewOverview(kind) {
-    VIEW.item = null; VIEW.tab = null; stop();
+    VIEW.item = null; VIEW.tab = null; stop(); leaveLive();
     $('dhead').hidden = false; $('dtabs').hidden = true; $('pbar').hidden = true; navOn(kind || 'home');
     crumbs(kind ? [['Overview', '#/'], [kind === 'swarm' ? 'Swarms' : 'Assets']] : [['Overview']]);
-    $('dtitle').innerHTML = kind === 'swarm' ? '<h1>Swarms</h1><p>Single- and multi-agent networks run by one operator. Each can be monitored, steered and reconfigured: topology, access, memory and agents.</p>'
+    $('dtitle').innerHTML = (kind === 'swarm' ? '<h1>Swarms</h1><p>Single- and multi-agent networks run by one operator. Each can be monitored, steered and reconfigured: topology, access, memory and agents.</p>'
       : kind === 'asset' ? '<h1>Assets</h1><p>Public-facing digital assets with activity from users and agents of many operators. The panel watches who uses them and how.</p>'
-      : '<h1>Overview</h1><p>Every swarm and asset under watch, with the latest activity in each recording.</p>';
-    showPage('<p class="empty">Loading recordings…</p>');
+      : '<h1>Overview</h1><p>Every swarm and asset under watch, live.</p>') + liveTag();
+    showPage('<p class="empty">Loading…</p>');
     const items = REG.filter((r) => !kind || r.type === kind);
     await Promise.all(items.map(ensure));
-    const S = items.map(summary), sw = S.filter((s) => s.item.type === 'swarm'), as = S.filter((s) => s.item.type === 'asset');
+    const draw = () => { if (VIEW.item || location.hash.replace(/^#\/?/, '').split('/')[0] !== (kind ? kind + 's' : '')) return; drawOverview(kind, items); };
+    draw(); clearInterval(ovTimer); ovTimer = setInterval(draw, 3000);
+  }
+  const liveTag = () => '<span class="tag live"><i></i>Live</span><span class="tag" title="Recordings are replayed on the wall clock in a loop; the knowledge network is simulated, a new run each loop.">Replayed and simulated data</span>';
+  function drawOverview(kind, items) {
+    const S = items.map(nowState), sw = S.filter((s) => s.item.type === 'swarm'), as = S.filter((s) => s.item.type === 'asset');
     buildNav();
     const tile = (l, v, d) => `<div class="tile"><span class="lb">${esc(l)}</span><span class="v">${v}</span><span class="d">${esc(d || '')}</span></div>`;
     const tiles = [
-      kind !== 'asset' ? tile('swarms', sw.length, `${sw.filter((s) => s.item.run === 'simulated').length} simulated, ${sw.filter((s) => s.item.run === 'recorded').length} recorded`) : '',
+      kind !== 'asset' ? tile('swarms', sw.length, `${sw.filter((s) => s.top >= 2).length} need attention now`) : '',
       kind !== 'asset' ? tile('agents under control', sw.reduce((a, s) => a + s.agents, 0), `largest swarm: ${Math.max(...sw.map((s) => s.agents))} agents`) : '',
-      kind !== 'swarm' ? tile('assets', as.length, 'public-facing') : '',
-      kind !== 'swarm' ? tile('entities observed', as.reduce((a, s) => a + s.agents, 0).toLocaleString(), `${as.reduce((a, s) => a + s.sc.data.groups.length, 0)} coordinated groups found`) : '',
-      tile('open alarms', S.reduce((a, s) => a + s.alarms, 0), `${S.reduce((a, s) => a + s.warns, 0)} warnings`),
+      kind !== 'swarm' ? tile('assets', as.length, `${as.filter((s) => s.top >= 2).length} need attention now`) : '',
+      kind !== 'swarm' ? tile('entities active now', as.reduce((a, s) => a + (s.sc.activeAt ? s.sc.activeAt(s.t) : s.agents), 0).toLocaleString(), `of ${as.reduce((a, s) => a + s.agents, 0).toLocaleString()} seen`) : '',
+      tile('open alarms', S.reduce((a, s) => a + s.alarms, 0), `${S.reduce((a, s) => a + s.warns, 0)} warnings in the current runs`),
       tile('actions this session', st.log.length, st.log.length ? `last: ${st.log[0].what}` : 'nothing approved yet'),
     ].join('');
-    const last = (s) => { const a = s.AL.filter((x) => x.sev >= 2).sort((x, y) => y.t - x.t)[0] || s.AL[s.AL.length - 1]; return a ? `<span class="cap1">${esc(a.title)}</span><br><small style="color:var(--muted)">${esc(s.sc.fmtT(a.t))}</small>` : '<small>none</small>'; };
-    const swTable = sw.length ? `<section class="card"><div class="sh">Swarms <span>${kind ? '' : '<a href="#/swarms">View all</a>'}</span></div><div class="tscroll"><table class="tbl"><thead><tr><th>Swarm</th><th>Status</th><th class="n">Agents</th><th class="hide-s">Topology · memory</th><th class="hide-s">Trend</th><th class="hide-s">Latest</th></tr></thead><tbody>${sw.map((s) => `<tr class="row" data-h="${href(s.item)}">
-        <td class="nm"><b>${esc(s.item.name)}</b><small>${s.cfg.kind === 'single' ? 'Single agent' : 'Multi-agent'} · ${s.item.run === 'simulated' ? 'simulated' : 'recorded'}${CFG.diff(s.item.id) ? ` · ${CFG.diff(s.item.id)} edits` : ''}</small></td>
+    const last = (s) => { const a = s.AL.filter((x) => x.sev >= 1).sort((x, y) => y.t - x.t)[0]; return a ? `<span class="cap1">${esc(a.title)}</span><br><small style="color:var(--muted)">${ago(wallAt(s.item.scen, s.p.run, a.t / s.T))}</small>` : '<small style="color:var(--muted)">Nothing yet this run</small>'; };
+    const sp = (s) => { const xs = s.spark.xs, i = xs.findIndex((x) => x > s.t); return spark({ ...s.spark, xs: i < 0 ? xs : xs.slice(0, Math.max(2, i)), ys: i < 0 ? s.spark.ys : s.spark.ys.slice(0, Math.max(2, i)) }, 140, 32); };
+    const prog = (s) => `<small style="color:var(--muted)">${esc(s.sc.fmtT(s.t))}</small>`;
+    const swTable = sw.length ? `<section class="card"><div class="sh">Swarms <span>${kind ? '' : '<a href="#/swarms">View all</a>'}</span></div><div class="tscroll"><table class="tbl"><thead><tr><th>Swarm</th><th>Status now</th><th class="n">Agents</th><th class="hide-s">Topology · memory</th><th class="hide-s">This run</th><th class="hide-s">Latest</th></tr></thead><tbody>${sw.map((s) => `<tr class="row" data-h="${href(s.item)}">
+        <td class="nm"><b>${esc(s.item.name)}</b><small>${s.cfg.kind === 'single' ? 'Single agent' : 'Multi-agent'} · ${s.item.run}${CFG.diff(s.item.id) ? ` · ${CFG.diff(s.item.id)} edits` : ''}</small></td>
         <td>${stOf(s)}</td><td class="n">${s.agents}</td><td class="hide-s"><span class="cap1">${esc(topoName(s.cfg))}</span><br><small style="color:var(--muted)">${esc(memName(s.cfg)[0].toUpperCase() + memName(s.cfg).slice(1))}</small></td>
-        <td class="hide-s" style="width:140px" title="${esc(s.spark.title)}">${spark(s.spark, 140, 32)}</td><td class="hide-s lt">${last(s)}</td></tr>`).join('')}</tbody></table></div></section>` : '';
-    const asTable = as.length ? `<section class="card"><div class="sh">Assets <span>${kind ? '' : '<a href="#/assets">View all</a>'}</span></div><div class="tscroll"><table class="tbl"><thead><tr><th>Asset</th><th>Status</th><th class="n">Entities</th><th class="n hide-s">Groups</th><th class="n hide-s">Actions</th><th class="hide-s">Trend</th><th class="hide-s">Latest</th></tr></thead><tbody>${as.map((s) => `<tr class="row" data-h="${href(s.item)}">
-        <td class="nm"><b>${esc(s.item.name)}</b><small>${esc(s.sc.data.D.start)} to ${esc(s.sc.data.D.end)} · recorded</small></td><td>${stOf(s)}</td><td class="n">${s.agents.toLocaleString()}</td><td class="n hide-s">${s.sc.data.groups.length}</td><td class="n hide-s">${fmtNum(s.sc.data.D.n_actions)}</td>
-        <td class="hide-s" style="width:140px" title="${esc(s.spark.title)}">${spark(s.spark, 140, 32)}</td><td class="hide-s lt">${last(s)}</td></tr>`).join('')}</tbody></table></div>${kind ? '<p class="note2">One asset so far. Another platform (a wiki, a model hub) needs its own activity data.</p>' : ''}</section>` : '';
-    const feedItems = S.flatMap((s) => s.AL.map((a) => ({ s, a, frac: a.t / s.T }))).filter((x) => x.a.sev >= 1)
-      .sort((x, y) => y.frac - x.frac || y.a.sev - x.a.sev).slice(0, 30);
-    const feed = `<section class="card"><div class="sh">Recent activity <span>Latest in each recording first</span></div><ul class="feed">${feedItems.map((x, i) => `<li data-i="${i}"><span class="sev s${x.a.sev}">${['Info', 'Watch', 'Warning', 'Alarm'][x.a.sev]}</span><div><b>${esc(x.a.title)}</b><small>${esc(x.s.item.name[0].toUpperCase() + x.s.item.name.slice(1))} · ${esc(x.s.sc.fmtT(x.a.t))}</small></div></li>`).join('')}</ul></section>`;
+        <td class="hide-s" style="width:150px" title="${esc(s.spark.title)}">${sp(s)}${prog(s)}</td><td class="hide-s lt">${last(s)}</td></tr>`).join('')}</tbody></table></div></section>` : '';
+    const asTable = as.length ? `<section class="card"><div class="sh">Assets <span>${kind ? '' : '<a href="#/assets">View all</a>'}</span></div><div class="tscroll"><table class="tbl"><thead><tr><th>Asset</th><th>Status now</th><th class="n">Active now</th><th class="n hide-s">Groups found</th><th class="hide-s">Activity</th><th class="hide-s">Latest</th></tr></thead><tbody>${as.map((s) => `<tr class="row" data-h="${href(s.item)}">
+        <td class="nm"><b>${esc(s.item.name)}</b><small>${s.agents.toLocaleString()} entities · recorded</small></td><td>${stOf(s)}</td><td class="n">${(s.sc.activeAt ? s.sc.activeAt(s.t) : s.agents).toLocaleString()}</td><td class="n hide-s">${s.sc.data.groups.filter((g) => g.at <= s.t).length}</td>
+        <td class="hide-s" style="width:150px" title="${esc(s.spark.title)}">${sp(s)}${prog(s)}</td><td class="hide-s lt">${last(s)}</td></tr>`).join('')}</tbody></table></div>${kind ? '<p class="note2">One asset so far. Another platform (a wiki, a model hub) needs its own activity data.</p>' : ''}</section>` : '';
+    // the feed: what fired in the current run of each, and in its previous run, on the wall clock
+    const ev = [];
+    S.forEach((s) => {
+      s.AL.forEach((a) => a.sev >= 1 && ev.push({ s, a, run: s.p.run, w: wallAt(s.item.scen, s.p.run, a.t / s.T) }));
+      const prev = summary(s.item, s.p.run - 1);
+      prev.AL.forEach((a) => a.sev >= 1 && ev.push({ s: prev, a, run: s.p.run - 1, w: wallAt(s.item.scen, s.p.run - 1, a.t / prev.T) }));
+    });
+    const feedItems = ev.filter((x) => x.w <= Date.now()).sort((x, y) => y.w - x.w).slice(0, 30);
+    const feed = `<section class="card"><div class="sh">Recent activity <span>Newest first · times are local</span></div><ul class="feed">${feedItems.map((x, i) => `<li data-i="${i}"><span class="sev s${x.a.sev}">${['Info', 'Watch', 'Warning', 'Alarm'][x.a.sev]}</span><div><b>${esc(x.a.title)}</b><small>${esc(x.s.item.name)} · ${clock(x.w)} · ${ago(x.w)}</small></div></li>`).join('')}</ul></section>`;
+    const keep = $('page').querySelector('.feed')?.scrollTop || 0;
     showPage(`<div class="stack"><div class="tiles">${tiles}</div><div class="ovgrid"><div class="stack">${swTable}${asTable}</div>${feed}</div></div>`);
+    const fl = $('page').querySelector('.feed'); if (fl) fl.scrollTop = keep;
     $('page').querySelectorAll('tr.row').forEach((tr) => (tr.onclick = (e) => { if (!e.target.closest('a')) location.hash = tr.dataset.h; }));
-    $('page').querySelectorAll('.feed li').forEach((li) => (li.onclick = () => { const x = feedItems[+li.dataset.i]; pendingAlert = { t: x.a.t, title: x.a.title }; location.hash = href(x.s.item); }));
+    $('page').querySelectorAll('.feed li').forEach((li) => (li.onclick = () => { const x = feedItems[+li.dataset.i]; pendingAlert = { t: x.a.t, title: x.a.title, run: x.run }; location.hash = href(x.s.item); }));
   }
 
   // ---------- one swarm or asset
   function detailTitle(item) {
     let s = null, n = 0;
-    try { s = summary(item); n = item.type === 'swarm' ? CFG.diff(item.id) : 0; } catch (e) { /* its data has not loaded yet */ }
-    $('dtitle').innerHTML = `<h1>${esc(item.name)}</h1>${s ? stOf(s) : ''}<span class="tag ${item.run === 'simulated' ? 'sim' : ''}">${item.run}</span>${n ? `<span class="tag edit">${n} edit${n > 1 ? 's' : ''} to the configuration</span>` : ''}<p>${esc(item.blurb)}</p>`;
+    try { s = st.live || !VIEW.item ? nowState(item) : null; n = item.type === 'swarm' ? CFG.diff(item.id) : 0; } catch (e) { /* its data has not loaded yet */ }
+    const html = `<h1>${esc(item.name)}</h1>${s ? stOf(s) : ''}${st.live ? '<span class="tag live"><i></i>Live</span>' : '<span class="tag">Reviewing</span>'}<span class="tag ${item.run === 'simulated' ? 'sim' : ''}">${item.run}</span>${n ? `<span class="tag edit">${n} edit${n > 1 ? 's' : ''} to the configuration</span>` : ''}<p>${esc(item.blurb)}</p>`;
+    if ($('dtitle').innerHTML !== html) $('dtitle').innerHTML = html;
   }
   async function viewDetail(item, tab) {
     stop();
-    const firstVisit = VIEW.item !== item;
+    const firstVisit = VIEW.item !== item; clearInterval(ovTimer);
     VIEW.item = item; VIEW.tab = tab; navOn(item.id);
     crumbs([['Overview', '#/'], [item.type === 'swarm' ? 'Swarms' : 'Assets', `#/${item.type}s`], [item.name[0].toUpperCase() + item.name.slice(1)]]);
     $('dhead').hidden = false; $('dtabs').hidden = false;
     detailTitle(item);
     $('dtabs').innerHTML = TABS[item.type].map(([k, l]) => `<a href="${href(item, k)}" aria-current="${k === tab}">${esc(l)}</a>`).join('');
-    if (!SUM.size) { await Promise.all(REG.map(ensure)); REG.forEach(summary); buildNav(); navOn(item.id); detailTitle(item); }
+    clearInterval(ovTimer);
+    if (!SUM.size) { await Promise.all(REG.map(ensure)); buildNav(); navOn(item.id); }
     showPage('<p class="empty">Loading…</p>');
     await ensure(item);
     const needBar = tab === 'monitor' || tab === 'log' || tab === 'entities';
-    $('pbar').hidden = !needBar; $('runbadge').textContent = item.run === 'simulated' ? 'Simulated in your browser' : 'Replay of a recording';
-    if (st.key !== item.scen || (item.scen === 'kn' && st.cfgV !== CFG.v)) { const t0 = st.key === item.scen ? st.t : null; await setScenario(item.scen); st.cfgV = CFG.v; if (t0 != null) st.t = Math.min(t0, st.sc.T); }
-    if (pendingAlert) { const a = ALERTS.find((x) => x.t === pendingAlert.t && x.title === pendingAlert.title); if (a) { st.t = a.t; st.alert = a; st.sel = a.agents && a.agents.length ? a.agents[0] : null; } pendingAlert = null; }
-    else if (firstVisit && item.type === 'asset') st.t = st.sc.T;   // assets open at the end of the recording: everything seen so far
+    $('pbar').hidden = !needBar; $('runbadge').textContent = item.run === 'simulated' ? 'Simulated: a new run every 10 min' : `Recording replayed every ${LOOP[item.scen] / 60} min`;
+    const pa = pendingAlert; pendingAlert = null;
+    const run = pa && pa.run != null ? pa.run : livePos(item.scen).run, seed = item.scen === 'kn' ? run % 1000 : 0;
+    if (st.key !== item.scen || (item.scen === 'kn' && (st.cfgV !== CFG.v || st.runSeed !== seed))) { st.runSeed = seed; await setScenario(item.scen); st.cfgV = CFG.v; st.run = run; }
+    if (pa) { leaveLive(); const a = ALERTS.find((x) => x.t === pa.t && x.title === pa.title); if (a) { st.t = a.t; st.alert = a; st.sel = a.agents && a.agents.length ? a.agents[0] : null; } }
+    else if (!st.tour && (firstVisit || st.live)) goLive();
     if (tab === 'monitor') { $('page').hidden = true; $('console').hidden = false; render(true); return; }
     $('console').hidden = true; $('page').hidden = false;
     renderTab(); if (needBar) render(true);

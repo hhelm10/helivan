@@ -67,8 +67,7 @@ select, .in { background: var(--surface0); border: 1px solid var(--line); border
 .shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
 .sidebar { background: var(--night); color: #ffffff; padding: 18px 14px; display: flex; flex-direction: column; gap: 18px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
 .lockup { display: flex; align-items: center; gap: 10px; color: var(--mint); text-decoration: none; padding: 2px 6px; }
-.lockup svg { display: block; flex: none; }
-.lname { display: grid; font: 700 16px/1.0 var(--font-display); color: #ffffff; }
+.lockup img { display: block; height: 40px; width: auto; }
 .prod { font-size: 12px; color: #9fb3b0; padding: 0 6px; margin-top: -10px; }
 #nav { display: grid; gap: 2px; }
 #nav .grp { font-size: 11px; font-weight: 700; color: #9fb3b0; padding: 12px 8px 4px; letter-spacing: 0.02em; }
@@ -133,6 +132,13 @@ select, .in { background: var(--surface0); border: 1px solid var(--line); border
 #scrub { flex: 1; min-width: 140px; accent-color: var(--teal); }
 #tlabel { font-size: 12.5px; min-width: 150px; text-align: right; font-variant-numeric: tabular-nums; }
 .toolbar .tag { background: var(--surface0); }
+.toolbar.is-live .rev { display: none; }
+.toolbar.is-live .livebtn { background: var(--surface0); }
+.toolbar:not(.is-live) .livebtn { background: var(--teal); border-color: var(--teal); color: var(--on-teal); font-weight: 700; }
+.tag.live { background: var(--teal); color: var(--on-teal); font-weight: 700; }
+.tag.live i { width: 7px; height: 7px; border-radius: 50%; background: var(--on-teal); animation: blink 2s steps(2, start) infinite; }
+@keyframes blink { to { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .tag.live i { animation: none; } }
 #vsel { max-width: 300px; }
 
 /* ---------- cards */
@@ -215,6 +221,7 @@ section > .note2 { padding: 0 14px 12px; }
 .mapnote { padding: 0 14px 12px; font-size: 12.5px; color: var(--muted); }
 /* charts: one card per chart */
 #charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+#charts.c4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .chart svg { display: block; width: 100%; }
 .chart svg text { font: 11px var(--font); fill: var(--muted); font-variant-numeric: tabular-nums; }
 .chart .lg { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 0 14px 2px; font-size: 12px; color: var(--muted); min-height: 18px; }
@@ -313,7 +320,7 @@ button.lnk:hover:not(:disabled) { background: none; }
   .llist li { grid-template-columns: 80px minmax(0, 1fr); } .llist .lx { grid-column: 1 / -1; }
   .mapwrap { height: 340px; }
   .cells { grid-template-columns: 78px repeat(4, minmax(0, 1fr)); font-size: 10.5px; }
-  #charts { grid-template-columns: minmax(0, 1fr); }
+  #charts, #charts.c4 { grid-template-columns: minmax(0, 1fr); }
   .tbl .hide-s { display: none; }
 }
 </style>
@@ -321,7 +328,7 @@ button.lnk:hover:not(:disabled) { background: none; }
 <body>
 <div class="shell">
   <aside class="sidebar" aria-label="The MARC">
-    <a class="lockup" href="#/" aria-label="The MARC control panel, overview"><svg viewBox="0 0 200 200" width="34" height="34" aria-hidden="true"><defs><mask id="mm" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><rect width="200" height="200" fill="white"/><circle cx="100" cy="178" r="19" fill="black"/></mask></defs><g mask="url(#mm)" fill="none" stroke="currentColor"><circle cx="100" cy="104.5" r="86" stroke-width="3"/><circle cx="100" cy="130.75" r="58" stroke-width="6.5"/><circle cx="100" cy="156.5" r="30" stroke-width="11"/></g><circle cx="100" cy="178" r="14" fill="currentColor"/></svg><span class="lname"><span>The</span><span>MARC</span></span></a>
+    <a class="lockup" href="#/" aria-label="The MARC control panel, overview"><img src="/p/themarc/brand/marc-lockup-mint.svg" alt="The MARC" width="100" height="40"></a>
     <div class="prod">Control panel</div>
     <nav id="nav" aria-label="Sections"></nav>
     <div class="sfoot">
@@ -340,9 +347,9 @@ button.lnk:hover:not(:disabled) { background: none; }
     </div>
 
     <div class="toolbar" id="pbar" hidden>
-      <div class="grp"><span id="variant"></span><span class="tag" id="runbadge">Replay</span></div>
+      <div class="grp"><button id="livebtn" class="livebtn">Go live</button><span id="variant"></span><span class="tag" id="runbadge">Replay</span></div>
       <span class="sep"></span>
-      <div class="grp">
+      <div class="grp rev">
         <button id="back" class="step" aria-label="Step back"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
         <button id="play" class="primary" style="min-width:76px">Play</button>
         <button id="fwd" class="step" aria-label="Step forward"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
