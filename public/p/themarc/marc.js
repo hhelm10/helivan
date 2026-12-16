@@ -985,7 +985,7 @@
   // =====================================================================================================
   // ---------- the live clock: every swarm and asset runs on the wall clock, looping its recording (or, for the
   // simulated swarm, re-simulating with a fresh seed each run). One loop of each, in seconds of real time:
-  const EPOCH = Date.UTC(2026, 0, 1), LOOP = { kn: 1440, mrs: 1440, effv: 1440, pbi: 1440, decs: 1440 };
+  const EPOCH = Date.UTC(2026, 0, 1), LOOP = { kn: 360, mrs: 360, effv: 360, pbi: 360, decs: 360 };
   function livePos(key) { const sec = (Date.now() - EPOCH) / 1000, L = LOOP[key], run = Math.floor(sec / L); return { run, frac: (sec - run * L) / L, start: EPOCH + run * L * 1000, L }; }
   const wallAt = (key, run, frac) => EPOCH + (run + frac) * LOOP[key] * 1000;
   const clock = (ms) => new Date(ms).toTimeString().slice(0, 8);
