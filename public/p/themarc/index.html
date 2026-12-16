@@ -232,6 +232,13 @@ a.more:hover { text-decoration: underline; }
 .mon { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; }
 .mapwrap { position: relative; height: 470px; margin: 0 8px; }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: pan-y; }
+.mapsh { flex-wrap: wrap; justify-content: flex-start; align-items: center; }
+.mapsh .mapsub { flex: 1 1 100%; text-align: left; order: 3; }
+.mapsh #mapmode { margin-left: auto; }
+.legend i.st-watch { box-shadow: inset 0 0 0 2px var(--ink0); }
+.legend i.st-stopped { opacity: 0.6; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.legend i.st-context { opacity: 0.4; }
+.legend i.st-sel { background: transparent; box-shadow: inset 0 0 0 2px var(--ink0); }
 .legend { padding: 8px 14px 12px; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
 .legend i.d { width: 14px; height: 0; border-radius: 0; border-top: 2px dashed; vertical-align: 3px; }
@@ -257,10 +264,31 @@ a.more:hover { text-decoration: underline; }
 .q { font-style: italic; color: var(--muted); }
 .mapnote { padding: 0 14px 12px; font-size: 12.5px; color: var(--muted); }
 /* charts: one card per chart */
-#charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
-#charts.c4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.chart svg { display: block; width: 100%; }
-.chart svg text { font: 11px var(--font); fill: var(--muted); font-variant-numeric: tabular-nums; }
+#charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.chart.wide { grid-column: 1 / -1; }
+.chart .sh { align-items: center; }
+.chart .cx { display: flex; align-items: center; gap: 2px; }
+.chart .fw { margin-right: 6px; }
+.ib { width: 26px; height: 26px; min-height: 0; padding: 0; display: inline-grid; place-items: center; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity 0.12s; }
+.ib svg, .addbtn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.chart:hover .ib, .chart:focus-within .ib { opacity: 1; }
+@media (hover: none) { .ib { opacity: 1; } }
+.ib:hover { background: var(--raised2); color: var(--ink0); }
+.ib:disabled { opacity: 0 !important; pointer-events: none; }
+.ib:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.addchart { position: relative; display: grid; place-items: center; min-height: 120px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
+.addbtn { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--teal); font-weight: 700; font-size: 13.5px; padding: 10px 14px; cursor: pointer; border-radius: var(--r); }
+.addbtn:hover { background: var(--raised); }
+.chartmenu { position: absolute; z-index: 20; top: calc(50% + 24px); left: 50%; transform: translateX(-50%); width: min(380px, 92vw); max-height: 420px; overflow: auto; background: var(--surface0); border: 1px solid var(--line); border-radius: var(--r); padding: 6px; box-shadow: 0 8px 28px rgba(15, 35, 33, 0.18); display: grid; gap: 2px; }
+.chartmenu[hidden] { display: none; }
+.chartmenu .mh { font-size: 11.5px; font-weight: 700; color: var(--muted); padding: 8px 8px 4px; }
+.chartmenu button[data-act="pick"] { display: grid; gap: 1px; text-align: left; border: 0; background: transparent; padding: 7px 8px; border-radius: var(--r-sm); cursor: pointer; color: var(--ink0); min-height: 0; }
+.chartmenu button[data-act="pick"]:hover, .chartmenu button[data-act="pick"]:focus-visible { background: var(--raised); }
+.chartmenu button b { font-weight: 400; font-size: 13px; } .chartmenu button b::first-letter { text-transform: uppercase; }
+.chartmenu button small { font-size: 11.5px; color: var(--muted); } .chartmenu button small::first-letter { text-transform: uppercase; }
+.chartmenu .lnk { border: 0; background: transparent; color: var(--teal); text-align: left; padding: 8px; font-size: 12.5px; cursor: pointer; border-top: 1px solid var(--grid); margin-top: 4px; min-height: 0; border-radius: 0; }
+.chart svg.plot { display: block; width: 100%; }
+.chart svg.plot text { font: 11px var(--font); fill: var(--muted); font-variant-numeric: tabular-nums; }
 .chart .lg { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 0 14px 2px; font-size: 12px; color: var(--muted); min-height: 18px; }
 .chart .lg i { display: inline-block; width: 14px; height: 0; border-top: 2px solid; margin-right: 6px; vertical-align: 3px; }
 .chart .lg i.d { border-top-style: dashed; }
@@ -307,6 +335,15 @@ a.more:hover { text-decoration: underline; }
 #topo { padding: 0 8px; } #topo svg { display: block; } #topo .nd { cursor: pointer; } #topo text { font-family: var(--font); pointer-events: none; }
 .elist { list-style: none; margin: 0 0 10px; padding: 0; font-size: 12.5px; max-height: 220px; overflow: auto; }
 .elist li { display: flex; justify-content: space-between; padding: 4px 0; border-top: 1px solid var(--grid); }
+.mx td.ag { padding: 0; }
+.agb { display: grid; gap: 1px; width: 100%; text-align: left; border: 0; background: transparent; padding: 6px 10px; min-height: 0; border-radius: 0; cursor: pointer; color: var(--ink0); }
+.agb b { font-size: 13px; } .agb small { font-size: 11.5px; color: var(--muted); }
+.agb:hover { background: var(--raised2); }
+.mx tr.on td { background: var(--raised2); } .mx tr.on td.ag { box-shadow: inset 2px 0 0 var(--teal); }
+.mx .ch { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.mx tr.all td { font-size: 12px; color: var(--muted); }
+.btnrow .sp { flex: 1 1 auto; }
+.kv2 select.in { width: auto; }
 .kv2 { display: grid; gap: 10px; } .kv2 label { display: flex; justify-content: space-between; gap: 10px; align-items: center; font-size: 13px; }
 button.x { border: 0; background: none; color: var(--muted); padding: 0 6px; min-height: 0; font-size: 13px; }
 button.x:hover:not(:disabled) { color: var(--st-alarm); background: none; }
@@ -336,14 +373,6 @@ button.lnk:hover:not(:disabled) { background: none; }
 .estats { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 0 14px 10px; font-size: 12.5px; color: var(--muted); } .estats b { color: var(--ink0); }
 .atlas { max-height: 640px; overflow: auto; padding: 0 14px; } .atlas canvas { display: block; cursor: pointer; }
 
-/* ---------- tour */
-#tour { position: fixed; right: 20px; bottom: 20px; z-index: 20; width: min(440px, calc(100vw - 32px)); background: var(--night); color: #ffffff; border-radius: var(--r); padding: 14px 16px; display: grid; gap: 10px; }
-#tour .tt { font-size: 12px; font-weight: 700; color: var(--mint); display: flex; justify-content: space-between; }
-#tour p { margin: 0; font-size: 14px; line-height: 1.5; }
-#tour .tb { display: flex; gap: 6px; justify-content: flex-end; }
-#tour .tb button { background: transparent; color: #ffffff; border-color: #2f4743; }
-#tour .prog { height: 3px; background: #2f4743; border-radius: 2px; overflow: hidden; } #tour .prog i { display: block; height: 100%; background: var(--mint); width: 0; }
-.pulse { outline: 2px solid var(--teal); outline-offset: 3px; }
 
 @media (max-width: 1240px) { .tiles.t6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .feedcard { min-height: 0; max-height: 620px; } .mon, .ovgrid, .cfggrid { grid-template-columns: minmax(0, 1fr); } .alertcard { max-height: none; } }
 @media (max-width: 860px) {
@@ -357,7 +386,7 @@ button.lnk:hover:not(:disabled) { background: none; }
   .llist li { grid-template-columns: 80px minmax(0, 1fr); } .llist .lx { grid-column: 1 / -1; }
   .mapwrap { height: 340px; }
   .cells { grid-template-columns: 78px repeat(4, minmax(0, 1fr)); font-size: 10.5px; }
-  #charts, #charts.c4 { grid-template-columns: minmax(0, 1fr); }
+  #charts { grid-template-columns: minmax(0, 1fr); } .chart .fw { display: none; }
   .tbl .hide-s { display: none; }
   .tiles.t6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sh { flex-wrap: wrap; }
 }
@@ -370,7 +399,6 @@ button.lnk:hover:not(:disabled) { background: none; }
     <div class="prod">Control panel</div>
     <nav id="nav" aria-label="Sections"></nav>
     <div class="sfoot">
-      <button id="tourbtn" class="primary">Guided tour · 3 min</button>
       <div id="who" hidden></div>
     </div>
   </aside>
@@ -403,7 +431,7 @@ button.lnk:hover:not(:disabled) { background: none; }
       <div class="tiles" id="score"></div>
       <div class="mon">
         <section class="card" aria-label="Map">
-          <div class="sh">Map <span id="mapsub" class="cap1"></span></div>
+          <div class="sh mapsh"><span class="ttl">Map</span><span class="seg sm" id="mapmode" role="group" aria-label="Map view"></span><span id="mapsub" class="mapsub cap1"></span></div>
           <div class="mapwrap"><canvas id="map" tabindex="0" aria-label="Map: every agent as a point; click one to inspect it"></canvas></div>
           <div class="legend" id="maplegend"></div>
           <div class="mapnote" id="mapnote"></div>
@@ -425,12 +453,6 @@ button.lnk:hover:not(:disabled) { background: none; }
   </main>
 </div>
 
-<div id="tour" hidden role="dialog" aria-label="Guided tour">
-  <div class="tt"><span id="tstep"></span><span id="tclock"></span></div>
-  <div class="prog"><i id="tprog"></i></div>
-  <p id="ttext"></p>
-  <div class="tb"><button id="tprev">Back</button><button id="tpause">Pause</button><button id="tnext">Next</button><button id="tend">End tour</button></div>
-</div>
 <div class="tip" id="tip" hidden></div>
 <script src="/p/themarc/kn_sim.js"></script>
 <script src="/p/themarc/marc.js"></script>

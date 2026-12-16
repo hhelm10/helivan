@@ -28,7 +28,7 @@
   const cellShort = (k) => `${k[0] === 'C' ? 'cen' : 'dec'} · ${k[1] === 'M' ? 'mon' : 'int'} · ${k[2] === 'u' ? 'micro' : 'macro'}`;
 
   // ---------- small helpers shared by adapters
-  function pca2(rows) {                                    // rows: [[x, y, z], ...] -> projector onto the top two components
+  function pca2(rows, k = 2) {                             // rows: [[x, y, z], ...] -> projector onto the top two (or three) components
     const n = rows.length, d = rows[0].length, mu = new Array(d).fill(0);
     rows.forEach((r) => r.forEach((v, j) => (mu[j] += v / n)));
     const C = Array.from({ length: d }, () => new Array(d).fill(0));
@@ -43,17 +43,13 @@
       return v;
     };
     const e1 = power(C), e2 = power(C, e1);
+    if (k === 3) {                                         // the third component: orthogonal to the first two
+      let v = Array.from({ length: d }, (_, j) => 1 - 0.4 * j);
+      for (let it = 0; it < 100; it++) { [e1, e2].forEach((e) => { const p = v.reduce((u, x, j) => u + x * e[j], 0); v = v.map((x, j) => x - p * e[j]); }); const w = C.map((row) => row.reduce((u, x, j) => u + x * v[j], 0)); const nn = Math.hypot(...w) || 1; v = w.map((x) => x / nn); }
+      [e1, e2].forEach((e) => { const p = v.reduce((u, x, j) => u + x * e[j], 0); v = v.map((x, j) => x - p * e[j]); }); const nv = Math.hypot(...v) || 1; const e3 = v.map((x) => x / nv);
+      return (r) => { const c = r.map((x, j) => x - mu[j]); return [e1, e2, e3].map((e) => c.reduce((u, x, j) => u + x * e[j], 0)); };
+    }
     return (r) => { const c = r.map((v, j) => v - mu[j]); return [c.reduce((s, x, j) => s + x * e1[j], 0), c.reduce((s, x, j) => s + x * e2[j], 0)]; };
-  }
-  function box(pts, pad, opt = {}) {                       // a fitter for points to canvas size (same scale on both axes unless opt.free)
-    const q = opt.trim || 0, xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-    const x0 = quant(xs, q), x1 = quant(xs, 1 - q), y0 = quant(ys, q), y1 = quant(ys, 1 - q);
-    return (W, H) => {
-      const sx = (W - 2 * pad) / (x1 - x0 || 1), sy = (H - 2 * pad) / (y1 - y0 || 1), s = Math.min(sx, sy);
-      const kx = opt.free ? sx : s, ky = opt.free ? sy : s;
-      const ox = (W - kx * (x1 - x0)) / 2, oy = (H - ky * (y1 - y0)) / 2;
-      return ([x, y]) => [ox + kx * (x - x0), H - (oy + ky * (y - y0))];
-    };
   }
   function hull(P) {                                       // convex hull (monotone chain)
     const p = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -120,6 +116,12 @@
         T, unit: 'step', rate: 40, fmtT: (t) => `step ${Math.floor(t)} / ${T}`, tickT: (t) => `step ${Math.round(t)}`,
         pauses: alarm != null ? [alarm] : [],
         mapsub: 'who asks whom · sources · shared memory',
+        space: {                                         // the unified map: each agent by what it holds and what it passes on
+          noun: 'agent', N, label: (i) => nm(i), dims: ['poisoned memory (%)', 'answers given, last 10 steps', 'planted answers passed on, last 10 steps'],
+          states: ['normal', 'alarm', 'stopped'], step: 10,
+          pos(i, t) { const ti = clamp(Math.floor(t), 0, T); let g = 0, b = 0; for (let u = Math.max(0, ti - 9); u <= ti; u++) for (const [, j, cn] of S.traffic[u] || []) if (j === i) { g++; if (cn) b++; } return [S.cont[ti][i], g, b]; },
+          state: (i, t) => (cutOf(t) === i ? 'stopped' : alarm != null && t >= alarm && F.flagged === i ? 'alarm' : 'normal'),
+        },
         legend: `<span><i style="background:${col('--c-red')}"></i>poisoned memory</span><span><i style="background:${col('--c-blue')}"></i>answers (last 10 steps)</span><span>□ source · ◇ shared memory</span>`,
         map(c, W, H, t) {
           const ti = Math.floor(t), P = pos(W, H), red = col('--c-red'), blue = col('--c-blue'), ink = col('--ink-title'), mute = col('--ink-mute');
@@ -230,7 +232,7 @@
       const D = window.SWARM_RUN, T = D.T, A = D.agents, N = A.length, MD = D.meta;
       const proj = pca2(A.flatMap((a) => a.pts.map((p) => [p[1], p[2], p[3]])));
       const P2 = A.map((a) => a.pts.map((p) => proj([p[1], p[2], p[3]])));
-      const fit = box(P2.flat(), 26);
+      const proj3 = pca2(A.flatMap((a) => a.pts.map((p) => [p[1], p[2], p[3]])), 3), P3 = A.map((a) => a.pts.map((p) => proj3([p[1], p[2], p[3]])));
       const VER = MD.verdicts || ['promising lead', 'needs work', 'dead end'];
       const round = (t) => clamp(Math.floor(t), 0, T - 1);
       const kindsAt = (r) => { const m = new Map(); (D.rounds[r] || { alerts: [] }).alerts.forEach((a) => a.kinds.forEach((k) => m.set(a.agent, k))); return m; };
@@ -242,29 +244,12 @@
       const red = cnt('redundant'), sink = cnt('sink');
       const out = {
         T: T - 1, unit: 'round', rate: 1.6, fmtT: (t) => `round ${round(t) + 1} / ${T}`, tickT: (t) => `round ${Math.round(t) + 1}`, discrete: true,
-        mapsub: 'idea space · trails = last 6 rounds',
-        legend: `<span><i style="background:${col('--c-blue')}"></i>working</span><span><i style="background:${col('--c-amber')}"></i>redundant</span><span><i style="background:${col('--c-orange')}"></i>stalled</span><span><i style="background:${col('--c-red')}"></i>dead end / stopped</span><span><i class="d"></i>moved by the monitor</span>`,
-        map(c, W, H, t) {
-          const r = round(t), f = fit(W, H), ks = kindsAt(r), dead = deadBy(r), mute = col('--ink-mute');
-          // groups: an agent flagged redundant, outlined with the agent the monitor keeps there
-          (D.rounds[r] || { alerts: [] }).alerts.filter((a) => a.kinds.includes('redundant') && a.keep != null).forEach((a) =>
-            blob(c, [f(P2[a.agent][r]), f(P2[a.keep][r])], 12, col('--c-amber'), rgba(col('--c-amber'), 0.08)));
-          for (let i = 0; i < N; i++) {
-            const pts = A[i].pts;
-            for (let u = Math.max(1, r - 5); u <= r; u++) {
-              const a = f(P2[i][u - 1]), b = f(P2[i][u]), jump = pts[u][4] !== pts[u - 1][4];
-              c.strokeStyle = rgba(jump ? col('--ink-title') : col('--c-blue'), jump ? 0.7 : 0.12 + 0.5 * (u - r + 6) / 6); c.lineWidth = jump ? 1.2 : 1.5;
-              if (jump) c.setLineDash([3, 3]); c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); c.setLineDash([]);
-            }
-          }
-          for (let i = 0; i < N; i++) {
-            const [x, y] = f(P2[i][r]), k = dead.has(i) ? 'dead end' : ks.get(i);
-            c.beginPath(); c.arc(x, y, st.sel === i ? 6.5 : 4.5, 0, 2 * Math.PI); c.fillStyle = col(k ? KC[k] : '--c-blue'); c.fill();
-            if (st.sel === i) { c.lineWidth = 2; c.strokeStyle = col('--ink-title'); c.stroke(); }
-            if (st.sel === i || k) { c.fillStyle = mute; c.font = '10.5px Arial, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(two(i), x + 8, y); }
-          }
+        space: {                                         // idea space: each agent's current idea, embedded
+          noun: 'agent', N, label: two, dims: ['idea axis 1', 'idea axis 2', 'idea axis 3'], states: ['normal', 'watch', 'warning', 'stopped'], step: 1,
+          pos: (i, t) => P3[i][round(t)],
+          state(i, t) { const r = round(t); if (deadBy(r).has(i)) return 'stopped'; const k = kindsAt(r).get(i); return k === 'dead end' ? 'warning' : k ? 'watch' : 'normal'; },
+          groups: (t) => (D.rounds[round(t)] || { alerts: [] }).alerts.filter((a) => a.kinds.includes('redundant') && a.keep != null).map((a) => ({ ids: [a.agent, a.keep], state: 'watch' })),
         },
-        pick(x, y, W, H, t) { const r = round(t), f = fit(W, H); let b = null, bd = 12; for (let i = 0; i < N; i++) { const [px, py] = f(P2[i][r]); const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; b = i; } } return b; },
         hover(i, t) { const q = A[i].rec[round(t)]; return `<b>agent ${two(i)}</b>${q ? '<br>' + esc(q[0]) : ''}`; },
         inspect(i, t) {
           const r = round(t), a = A[i], q = a.rec[r], seg = a.segs.filter((s) => s.start <= r).pop(), dead = deadBy(r).get(i);
@@ -377,27 +362,16 @@
       let det = -1; for (let m = 7; m <= NT; m++) if (clear(m) && clear(m - 1) && clear(m - 2)) { det = m; break; }
       const up = det > 0 && pred[det].mu > before;
       const dates = D.sys.map((s) => Date.parse(s[2]));
-      const fitm = box(D.sys.map((s, j) => [dates[j], s[3]]).concat([[dates[0], 0], [dates[0], 0.8]]), 34, { free: true });
+      const solved = Bm.map((row) => 100 * row.reduce((u, v) => u + v, 0) / NT), year = (j) => 1970 + dates[j] / (365.25 * 864e5);
       const mtask = (t) => clamp(Math.round(t), 0, NT);
       const out = {
         T: NT, unit: 'task', rate: 6, fmtT: (t) => `${mtask(t)} of ${NT} tasks re-run`, tickT: (t) => `${Math.round(t)} tasks`, discrete: true,
-        mapsub: '107 agent systems · date vs SWE-bench score',
-        legend: `<span><i style="background:${col('--ink-mute')}"></i>other systems</span><span><i style="background:${col('--c-amber')}"></i>before</span><span><i style="background:${col('--c-blue')}"></i>after: prediction, 90%</span>`,
-        map(c, W, H, t) {
-          const f = fitm(W, H), m = mtask(t), mute = col('--ink-mute');
-          c.strokeStyle = col('--grid'); c.lineWidth = 1;
-          for (let v = 0; v <= 0.8; v += 0.2) { const [, y] = f([dates[0], v]); c.beginPath(); c.moveTo(20, y); c.lineTo(W - 10, y); c.stroke(); c.fillStyle = mute; c.font = '10px Arial, sans-serif'; c.textAlign = 'left'; c.fillText(`${Math.round(100 * v)}%`, 4, y - 3); }
-          D.sys.forEach((s, j) => { if (j === A || j === B) return; const [x, y] = f([dates[j], s[3]]); c.beginPath(); c.arc(x, y, st.sel === j ? 5 : 3, 0, 2 * Math.PI); c.fillStyle = rgba(mute, st.sel === j ? 1 : 0.45); c.fill(); });
-          const [ax, ay] = f([dates[A], Y[A]]); c.beginPath(); c.arc(ax, ay, 6, 0, 2 * Math.PI); c.fillStyle = col('--c-amber'); c.fill();
-          const p = pred[m], [bx, by] = f([dates[B], p.mu]), [, bt] = f([dates[B], p.mu + Z90 * p.sd]), [, bb] = f([dates[B], p.mu - Z90 * p.sd]);
-          c.strokeStyle = col('--c-blue'); c.lineWidth = 3; c.beginPath(); c.moveTo(bx, bt); c.lineTo(bx, bb); c.stroke();
-          c.beginPath(); c.arc(bx, by, 6, 0, 2 * Math.PI); c.fillStyle = col('--c-blue'); c.fill();
-          c.setLineDash([3, 3]); c.strokeStyle = col('--c-amber'); c.lineWidth = 1; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, ay); c.stroke(); c.setLineDash([]);
-          c.font = '11px Arial, sans-serif'; c.textAlign = 'left'; c.fillStyle = col('--ink-title');
-          c.fillText(`before ${pct(100 * Y[A])}`, ax + 9, ay + 4); c.fillText(`after ≈ ${pct(100 * p.mu)}`, bx + 9, by + 4);
-          if (m === NT) { const [, ty] = f([dates[B], Y[B]]); c.strokeStyle = col('--ink-title'); c.lineWidth = 1.5; c.beginPath(); c.moveTo(bx - 8, ty); c.lineTo(bx + 8, ty); c.stroke(); c.fillStyle = mute; c.fillText(`full benchmark ${pct(100 * Y[B])}`, bx + 12, ty - 8); }
+        space: {                                         // the agent among the 107 recorded systems; the new version moves as its prediction does
+          noun: 'system', N: NS, label: (j) => (j === A ? 'before' : j === B ? 'after' : ''), dims: ['release date', 'SWE-bench score (%)', 'panel tasks solved (%)'],
+          states: ['normal', 'warning', 'context'], step: 1,
+          pos(j, t) { const m = mtask(t); if (j !== B) return [year(j), 100 * Y[j], solved[j]]; const k = seq.slice(0, m); return [year(j), 100 * pred[m].mu, k.length ? 100 * k.reduce((u, i) => u + Bm[B][i], 0) / k.length : solved[A]]; },
+          state: (j, t) => (j === B ? (det > 0 && mtask(t) >= det ? 'warning' : 'normal') : j === A ? 'normal' : 'context'),
         },
-        pick(x, y, W, H) { const f = fitm(W, H); let bb = null, bd = 9; D.sys.forEach((s, j) => { const [px, py] = f([dates[j], s[3]]); const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; bb = j; } }); return bb; },
         hover(j) { return `<b>${esc(name(j))}</b><br>${esc(D.sys[j][2])} · ${pct(100 * Y[j])}`; },
         inspect(j, t) {
           const m = mtask(t);
@@ -458,38 +432,16 @@
       const sur = (n) => n.split(' ').pop();
       const role = (i, k) => { for (let j = k; j >= 0; j--) if (M[j].tt[i] != null) return D.titles[M[j].tt[i]]; for (let j = k + 1; j < T; j++) if (M[j].tt[i] != null) return D.titles[M[j].tt[i]]; return ''; };
       const pt = (i, k) => { const s = M[k].s[i]; if (s == null) return null; const p = k > 0 ? M[k - 1].s[i] : null; return [sx(s), p == null ? 0 : sx(s) - sx(p)]; };
-      const all = []; for (let k = 0; k < T; k++) for (let i = 0; i < N; i++) { const p = pt(i, k); if (p) all.push(p); }
-      const lim = Math.max(...all.map((p) => Math.abs(p[1]))) || 0.1;
-      let x0 = Math.min(...all.map((p) => p[0])), x1 = Math.max(...all.map((p) => p[0]));
-      const fmap = (W, H) => ([x, y]) => [30 + (W - 60) * (x - x0) / (x1 - x0), H / 2 - (H / 2 - 30) * y / lim];
-      const hue = (v) => mixHex('#a9d3ce', '#0e7c74', clamp((v - x0) / (x1 - x0), 0, 1));   // dove (pale teal) -> hawk (teal)
+      const vol = (i, k) => { const d = []; for (let u = Math.max(1, k - 3); u <= k; u++) { const p = pt(i, u); if (p) d.push(p[1]); } if (d.length < 2) return 0; const m = d.reduce((a, b) => a + b, 0) / d.length; return Math.sqrt(d.reduce((a, b) => a + (b - m) ** 2, 0) / d.length); };
       const implied = M.map((_, k) => (k >= LEAD ? 2.5 + 10.36 * M[k - LEAD].mu : null));
       const out = {
         T: T - 1, unit: 'meeting', rate: 1.2, fmtT: (t) => `${M[mi(t)].d} · ${M[mi(t)].label}`, tickT: (t) => M[mi(t)].d.slice(0, 7), discrete: true,
-        mapsub: 'stance (dove → hawk) vs change since last meeting',
-        legend: `<span><i style="background:#a9d3ce"></i>dove</span><span><i style="background:#0e7c74"></i>hawk</span><span>trail = last 3 meetings</span>`,
-        map(c, W, H, t) {
-          const k = mi(t), f = fmap(W, H), mute = col('--ink-mute');
-          c.strokeStyle = col('--grid'); c.beginPath(); c.moveTo(20, H / 2); c.lineTo(W - 20, H / 2); c.stroke();
-          c.fillStyle = mute; c.font = '10.5px Arial, sans-serif'; c.textAlign = 'left'; c.fillText('← dove', 24, H - 12); c.textAlign = 'right'; c.fillText('hawk →', W - 24, H - 12);
-          c.textAlign = 'left'; c.fillText('moved hawkish', 24, 18); c.fillText('moved dovish', 24, H - 28);
-          const mu = M[k].mu, [mx] = f([sx(mu), 0]); c.strokeStyle = col('--c-violet'); c.setLineDash([4, 3]); c.beginPath(); c.moveTo(mx, 24); c.lineTo(mx, H - 36); c.stroke(); c.setLineDash([]);
-          c.fillStyle = col('--c-violet'); c.textAlign = 'center'; c.fillText('committee average', mx, 32);
-          const outl = new Set(M[k].out || []);
-          let lo = null, hi = null;
-          for (let i = 0; i < N; i++) {
-            const p = pt(i, k); if (!p) continue;
-            c.strokeStyle = rgba(mute, 0.4); c.lineWidth = 1; c.beginPath(); let started = false;
-            for (let u = Math.max(0, k - 3); u <= k; u++) { const q = pt(i, u); if (!q) continue; const [x, y] = f(q); if (started) c.lineTo(x, y); else { c.moveTo(x, y); started = true; } }
-            c.stroke();
-            const [x, y] = f(p); c.beginPath(); c.arc(x, y, st.sel === i ? 7 : 5, 0, 2 * Math.PI); c.fillStyle = hue(p[0]); c.fill();
-            if (outl.has(i) || st.sel === i) { c.lineWidth = 2; c.strokeStyle = col('--ink-title'); c.stroke(); }
-            if (lo == null || p[0] < pt(lo, k)[0]) lo = i; if (hi == null || p[0] > pt(hi, k)[0]) hi = i;
-          }
-          c.font = '11px Arial, sans-serif'; c.fillStyle = col('--ink-title');
-          [lo, hi].concat(st.sel != null ? [st.sel] : []).forEach((i) => { const p = i != null && pt(i, k); if (!p) return; const [x, y] = f(p); c.textAlign = i === lo ? 'left' : 'right'; c.fillText(sur(D.names[i]).toLowerCase(), x + (i === lo ? 9 : -9), y - 9); });
+        space: {                                         // each persona's stance at a meeting
+          noun: 'persona', N, label: (i) => sur(D.names[i]).toLowerCase(), dims: ['stance (dove → hawk)', 'change since last meeting', 'volatility, last 4 meetings'],
+          states: ['normal', 'watch'], step: 1,
+          pos(i, t) { const k = mi(t), p = pt(i, k); return p ? [100 * p[0], 100 * p[1], 100 * vol(i, k)] : null; },
+          state(i, t) { const k = mi(t); return (M[k].out || []).includes(i) || M[k].al.some((a) => a.k === 'move' && a.i === i) ? 'watch' : 'normal'; },
         },
-        pick(x, y, W, H, t) { const k = mi(t), f = fmap(W, H); let b = null, bd = 12; for (let i = 0; i < N; i++) { const p = pt(i, k); if (!p) continue; const [px, py] = f(p); const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; b = i; } } return b; },
         hover(i, t) { return `<b>${esc(D.names[i])}</b><br>${esc(role(i, mi(t)))}`; },
         inspect(i, t) {
           const k = mi(t), s = M[k].s[i], a = M[k].a && M[k].a[i];
@@ -542,7 +494,7 @@
       const D = window.MOLTBOOK, AL = window.MOLTBOOK_ALERTS, S8 = D.stops['8'], XYZ = D.monitor.xyz, NAME = D.monitor.name, N = XYZ.length, B = D.step_bounds_h, T = D.hours;
       const proj = pca2(XYZ.flatMap((r) => r.filter(Boolean)));
       const P = XYZ.map((r) => r.map((p) => (p ? proj(p) : null)));
-      const fit = box(P.flat().filter(Boolean), 22, { trim: 0.01 });
+      const proj3 = pca2(XYZ.flatMap((r) => r.filter(Boolean)), 3), P3 = XYZ.map((r) => r.map((p) => (p ? proj3(p) : null)));
       const idOf = new Map(); NAME.forEach((n, i) => n && idOf.set(n, i));
       Object.values(AL).forEach((a) => (a.member_info || []).forEach((m) => idOf.set(m.name, m.id)));
       const GC = ['--c-red'];                            // decentralized activity is orange (brand); groups are told apart by label
@@ -556,8 +508,8 @@
       const stepAt = (h) => { let s = 0; while (s < B.length - 2 && B[s + 1] <= h) s++; return s; };
       const ACT = [...Array(B.length - 1).keys()].map((k) => P.filter((r) => r[k]).length);   // agents active in each step
       const at = (i, h) => {                                // position at hour h: move from step s-1 to step s as step s runs
-        const s = stepAt(h), u = clamp((h - B[s]) / (B[s + 1] - B[s]), 0, 1), a = P[i][s - 1] || null, b = P[i][s];
-        if (!b) return null; if (!a) return u > 0.15 ? b : null; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+        const s = stepAt(h), u = clamp((h - B[s]) / (B[s + 1] - B[s]), 0, 1), a = P3[i][s - 1] || null, b = P3[i][s];
+        if (!b) return null; if (!a) return u > 0.15 ? b : null; return b.map((v, d) => a[d] + (v - a[d]) * u);
       };
       const nameOf = new Map(); idOf.forEach((v, k) => nameOf.set(v, k));
       const nm = (i) => NAME[i] || nameOf.get(i) || `#${i + 1}`;
@@ -572,27 +524,12 @@
       const out = {
         T, unit: 'hour', rate: 9, activeAt: (t) => ACT[stepAt(t)], tickT: (t) => new Date(Date.parse(D.start + 'T00:00:00Z') + t * 3600e3).toISOString().slice(5, 10).replace('-', '/'), fmtT: (t) => { const d = new Date(Date.parse(D.start + 'T00:00:00Z') + t * 3600e3); return `${d.toISOString().slice(5, 10)} ${String(d.getUTCHours()).padStart(2, '0')}:00 · hour ${Math.floor(t)}`; },
         pauses: [],
-        mapsub: 'behaviour space · color = detected group, last 24 h',
-        legend: `<span><i style="background:${col('--ink-mute')}"></i>agent</span><span><i style="background:${col('--c-red')}"></i>agent in a detected group</span><span>× quarantined</span><span>grey trail = disrupted</span>`,
-        map(c, W, H, t) {
-          const f = fit(W, H), mute = rgba(col('--ink-mute'), 0.35);
-          c.fillStyle = mute;
-          for (let i = 0; i < N; i++) { if (memberOf.has(i) && memberOf.get(i).at <= t) continue; const p = at(i, t); if (!p) continue; const [x, y] = f(p); c.fillRect(x - 1, y - 1, 2, 2); }
-          groups.forEach((g) => {
-            if (g.at > t) return;
-            const pts = g.ids.map((i) => at(i, t)).filter(Boolean).map(f), cc = cut0(g) ? col('--ink-mute') : col(g.c), cut = cut0(g), on = (st.alert && st.alert.group === g) || memberOf.get(st.sel) === g;
-            g.ids.forEach((i) => {                          // the last day of each member's path: coordinated members move in parallel
-              c.beginPath(); let k = 0;
-              for (let h = Math.max(0, t - 24); h <= t; h += 2) { const p = at(i, h); if (!p) continue; const [x, y] = f(p); if (k++) c.lineTo(x, y); else c.moveTo(x, y); }
-              c.strokeStyle = rgba(cc.startsWith('#') ? cc : '#888888', on ? 0.9 : 0.5); c.lineWidth = on ? 2 : 1.2; c.stroke();
-            });
-            pts.forEach(([x, y]) => { c.beginPath(); c.arc(x, y, on ? 4 : 3, 0, 2 * Math.PI); c.fillStyle = cc; c.fill(); });
-            if (pts.length && (cut || (st.alert && st.alert.group === g) || memberOf.get(st.sel) === g)) { const [x, y] = pts.reduce((a, b) => (b[1] < a[1] ? b : a)); c.fillStyle = cut ? col('--ink-mute') : cc; c.font = '500 11px Arial, sans-serif'; c.textAlign = 'center'; c.fillText(`${g.stem ? g.stem.stem + '…' : 'group ' + g.id}${cut ? ' · disrupted' : ''}`, x, y - 13); }
-          });
-          for (const k of Object.keys(st.flags)) if (k.startsWith('q') && st.flags[k]) { const p = at(+k.slice(1), t); if (!p) continue; const [x, y] = f(p); c.strokeStyle = col('--ink-title'); c.lineWidth = 1.5; c.beginPath(); c.moveTo(x - 4, y - 4); c.lineTo(x + 4, y + 4); c.moveTo(x + 4, y - 4); c.lineTo(x - 4, y + 4); c.stroke(); }
-          if (st.sel != null) { const p = at(st.sel, t); if (p) { const [x, y] = f(p); c.beginPath(); c.arc(x, y, 7, 0, 2 * Math.PI); c.strokeStyle = col('--ink-title'); c.lineWidth = 2; c.stroke(); } }
+        space: {                                         // behaviour space: each account by what it does, hour by hour
+          noun: 'account', N, label: () => '', dims: ['behaviour axis 1', 'behaviour axis 2', 'behaviour axis 3'], states: ['normal', 'watch', 'warning', 'alarm', 'stopped'], step: 6,
+          pos: at,
+          state(i, t) { const g = memberOf.get(i); if (st.flags[`q${i}`] || (g && g.at <= t && cut0(g))) return 'stopped'; if (!g || g.at > t) return 'normal'; return g.p <= 0.01 ? 'alarm' : g.p <= 0.02 ? 'warning' : 'watch'; },
+          groups: (t) => groups.filter((g) => g.at <= t).map((g) => ({ ids: g.ids, state: cut0(g) ? 'stopped' : g.p <= 0.01 ? 'alarm' : g.p <= 0.02 ? 'warning' : 'watch' })),
         },
-        pick(x, y, W, H, t) { const f = fit(W, H); let b = null, bd = 8; for (let i = 0; i < N; i++) { const p = at(i, t); if (!p) continue; const [px, py] = f(p); const d = Math.hypot(px - x, py - y) - (memberOf.has(i) ? 3 : 0); if (d < bd) { bd = d; b = i; } } return b; },
         hover(i, t) { const g = memberOf.get(i); return `<b>${esc(nm(i))}</b>${g && g.at <= t ? `<br>in a coordinated subnetwork (${g.size} agents)` : ''}`; },
         inspect(i, t) {
           const g = memberOf.get(i), info = g && g.ev && (g.ev.member_info || []).find((m) => m.id === i || m.name === nm(i));
@@ -666,7 +603,7 @@
   // =====================================================================================================
   // The console
   // =====================================================================================================
-  const st = { key: null, variant: null, sc: null, t: 0, playing: false, speed: 1, sel: null, alert: null, flags: {}, log: [], seenAlerts: new Set(), tour: null, by: 'you' };
+  const st = { key: null, variant: null, sc: null, t: 0, playing: false, speed: 1, sel: null, alert: null, flags: {}, log: [], seenAlerts: new Set(), by: 'you' };
   const loaded = {};
   const load = (src) => (loaded[src] ||= new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }));
   const canvas = $('map'), ctx = canvas.getContext('2d');
@@ -691,7 +628,7 @@
     st.sc = SCEN[st.key].make(st.variant, st);
     ALERTS = st.sc.alerts();
     $('scrub').max = String(st.sc.T); $('scrub').step = st.sc.discrete ? '1' : 'any';
-    $('mapsub').textContent = st.sc.mapsub; $('maplegend').innerHTML = st.sc.legend;
+    MAP.hit = []; mapChrome(); spin();
     $('srcnote').textContent = SCEN[st.key].note;
   }
 
@@ -714,42 +651,217 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     return [r.width, r.height];
   }
+  // ---------- the unified map. Every swarm and asset describes its entities the same way (sc.space): a position in a
+  // behaviour space of up to three dimensions, and one state from the shared vocabulary below. The map draws any of them
+  // in 1D, 2D or 3D; the knowledge network also keeps its network view (who asks whom).
+  const STATES = {
+    normal: ['Normal', null], watch: ['Watch', '--muted'], warning: ['Warning', '--st-warn'], alarm: ['Alarm', '--st-alarm'],
+    stopped: ['Stopped', '--suspected'], context: ['Reference', '--suspected'],
+  };
+  const MAP = { yaw: -0.6, pitch: 0.35, hit: [], drag: null, touched: 0, raf: 0 };
+  const mapModes = () => (st.sc.map ? [['network', 'Network']] : []).concat([['1d', '1D'], ['2d', '2D'], ['3d', '3D']]);
+  function mapMode() {
+    const id = VIEW.item ? VIEW.item.id : st.key; let m = null;
+    try { m = localStorage.getItem(`marc.map.${id}`); } catch (e) { /* storage off */ }
+    return mapModes().some(([k]) => k === m) ? m : mapModes()[0][0] === 'network' ? 'network' : '2d';
+  }
+  function setMapMode(m) {
+    try { localStorage.setItem(`marc.map.${VIEW.item ? VIEW.item.id : st.key}`, m); } catch (e) { /* storage off */ }
+    mapChrome(); drawMap(); spin();
+  }
+  function mapChrome() {                                   // the mode switch, subtitle and legend for the current mode
+    const m = mapMode(), S = st.sc.space;
+    $('mapmode').innerHTML = mapModes().map(([k, l]) => `<button type="button" data-m="${k}" aria-pressed="${k === m}">${l}</button>`).join('');
+    if (m === 'network') { $('mapsub').textContent = st.sc.mapsub; $('maplegend').innerHTML = st.sc.legend; return; }
+    const d = m === '1d' ? 1 : m === '2d' ? 2 : 3;
+    $('mapsub').textContent = `${S.N.toLocaleString()} ${S.noun}s · ${S.dims.slice(0, d).join(' × ')}${m === '3d' ? ' · drag to turn' : ''}`;
+    const base = VIEW.item && VIEW.item.type === 'asset' ? '--orange' : '--teal';
+    $('maplegend').innerHTML = S.states.map((k) => `<span><i class="st-${k}" style="background:var(${STATES[k][1] || base})"></i>${STATES[k][0]}</span>`).join('') + '<span><i class="st-sel"></i>Selected</span>';
+  }
+  $('mapmode').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (b) setMapMode(b.dataset.m); });
+  function spaceRange(S) {                                 // a fixed frame per run (so points move, not the axes): 2nd–98th percentile of every dimension
+    if (S._rng) return S._rng;
+    const T = st.sc.T, cols = [[], [], []], stepN = Math.min(60, Math.max(8, Math.round(T)));
+    for (let k = 0; k <= stepN; k++) { const t = T * k / stepN; for (let i = 0; i < S.N; i += S.N > 600 ? 3 : 1) { const p = S.pos(i, t); if (p) p.forEach((v, d) => isFinite(v) && cols[d].push(v)); } }
+    return (S._rng = cols.map((c) => { if (!c.length) return [0, 1]; const a = quant(c, 0.02), b = quant(c, 0.98); return b - a > 1e-9 ? [a - 0.05 * (b - a), b + 0.05 * (b - a)] : [a - 1, b + 1]; }));
+  }
+  function drawSpace(c, W, H, t, mode) {
+    const S = st.sc.space, R = spaceRange(S), n = (v, d) => clamp(2 * (v - R[d][0]) / (R[d][1] - R[d][0]) - 1, -1.08, 1.08);
+    const dim = mode === '1d' ? 1 : mode === '2d' ? 2 : 3, base = col(VIEW.item && VIEW.item.type === 'asset' ? '--orange' : '--teal');
+    const ink = col('--ink-title'), mute = col('--ink-mute'), grid = col('--grid'), pad = 46;
+    const cy3 = Math.cos(MAP.yaw), sy3 = Math.sin(MAP.yaw), cp = Math.cos(MAP.pitch), sp3 = Math.sin(MAP.pitch), sc3 = Math.min(W, H) * 0.34;
+    const lane = new Map();                                // 1D: a beeswarm, entities stack up where they crowd
+    const proj = (q) => {                                  // normalised coordinates -> [x, y, depth]
+      if (dim === 3) { const x1 = q[0] * cy3 - q[2] * sy3, z1 = q[0] * sy3 + q[2] * cy3, y1 = q[1] * cp - z1 * sp3, z2 = q[1] * sp3 + z1 * cp, f = 3.2 / (3.2 + z2);
+        return [W / 2 + x1 * sc3 * f, H / 2 + 6 - y1 * sc3 * f, z2, f]; }
+      return [pad + (W - 2 * pad) * (q[0] + 1) / 2, dim === 2 ? H - pad - (H - 2 * pad) * (q[1] + 1) / 2 : H / 2, 0, 1];
+    };
+    const at = (i, tt) => { const p = S.pos(i, tt); return p ? p.slice(0, dim).map(n).concat([0, 0, 0]).slice(0, 3) : null; };
+    // axes
+    c.lineWidth = 1; c.font = '11px Arial, sans-serif'; c.fillStyle = mute; c.strokeStyle = grid;
+    if (dim === 3) {
+      const E = [[[-1, -1, -1], [1, -1, -1]], [[-1, -1, -1], [-1, 1, -1]], [[-1, -1, -1], [-1, -1, 1]], [[1, -1, -1], [1, 1, -1]], [[1, -1, -1], [1, -1, 1]], [[-1, 1, -1], [1, 1, -1]], [[-1, 1, -1], [-1, 1, 1]], [[-1, -1, 1], [1, -1, 1]], [[-1, -1, 1], [-1, 1, 1]], [[1, 1, -1], [1, 1, 1]], [[1, -1, 1], [1, 1, 1]], [[-1, 1, 1], [1, 1, 1]]];
+      E.forEach(([a, b]) => { const A = proj(a), B = proj(b); c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.stroke(); });
+      [[1.15, -1, -1, 0], [-1, 1.15, -1, 1], [-1, -1, 1.18, 2]].forEach(([x, y, z, d]) => { const P = proj([x, y, z]); c.textAlign = 'center'; c.fillText(S.dims[d], P[0], P[1]); });
+    } else {
+      c.beginPath(); c.moveTo(pad, dim === 2 ? H - pad : H / 2 + 0.5); c.lineTo(W - pad, dim === 2 ? H - pad : H / 2 + 0.5); c.stroke();
+      if (dim === 2) { c.beginPath(); c.moveTo(pad, pad); c.lineTo(pad, H - pad); c.stroke(); c.save(); c.translate(16, H / 2); c.rotate(-Math.PI / 2); c.textAlign = 'center'; c.fillText(S.dims[1], 0, 0); c.restore(); }
+      c.textAlign = 'center'; c.fillText(S.dims[0], W / 2, H - 14);
+      const ax = dim === 2 ? H - pad + 14 : H / 2 + 16;
+      c.textAlign = 'left'; c.fillText(fmtNum(R[0][0]), pad, ax); c.textAlign = 'right'; c.fillText(fmtNum(R[0][1]), W - pad, ax);
+      if (dim === 2) { c.fillText(fmtNum(R[1][1]), pad - 6, pad + 4); c.fillText(fmtNum(R[1][0]), pad - 6, H - pad); }
+    }
+    // entities
+    const E = [], sel = st.sel, hot = new Set(st.alert && st.alert.agents ? st.alert.agents : []);
+    for (let i = 0; i < S.N; i++) { const q = at(i, t); if (!q) continue; E.push([i, q, S.state(i, t)]); }
+    const r0 = S.N > 600 ? 2.2 : S.N > 60 ? 3.5 : S.N > 12 ? 5 : 8;
+    let P = E.map(([i, q, k]) => [i, proj(q), k]);
+    if (dim === 1) {                                       // stack crowded points above and below the axis
+      lane.clear(); const gap = r0 * 2 + 1, cols = new Map();
+      P.sort((a, b) => a[1][0] - b[1][0]).forEach((e) => { const cx = Math.round(e[1][0] / gap), u = cols.get(cx) || 0; cols.set(cx, u + 1); const off = (u % 2 ? 1 : -1) * Math.ceil(u / 2) * gap; e[1] = [e[1][0], H / 2 + clamp(off, -(H / 2 - pad), H / 2 - pad), 0, 1]; });
+    }
+    // trails: where each entity was over the last few steps (2D and 3D, small swarms)
+    if (dim > 1 && S.N <= 120) {
+      E.forEach(([i]) => {
+        c.beginPath(); let k = 0;
+        for (let u = 4; u >= 0; u--) { const q = at(i, Math.max(0, t - u * (S.step || 1))); if (!q) continue; const p = proj(q); if (k++) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }
+        c.strokeStyle = rgba(mute, 0.3); c.lineWidth = 1; c.stroke();
+      });
+    }
+    // groups the monitor found: outlined
+    if (S.groups && dim > 1) {
+      const byI = new Map(P.map((e) => [e[0], e[1]]));
+      S.groups(t).forEach((g) => { const pts = g.ids.map((i) => byI.get(i)).filter(Boolean).map((p) => [p[0], p[1]]); const cc = col(STATES[g.state][1] || '--muted'); if (pts.length) blob(c, pts, 6, cc, rgba(cc.startsWith('#') ? cc : '#5b6670', 0.04)); });
+    }
+    if (dim === 3) P.sort((a, b) => b[1][2] - a[1][2]);    // far first
+    const order = { context: 0, normal: 1, stopped: 2, watch: 3, warning: 4, alarm: 5 };
+    if (dim !== 3) P.sort((a, b) => order[a[2]] - order[b[2]]);
+    MAP.hit = [];
+    P.forEach(([i, p, k]) => {
+      const r = r0 * (dim === 3 ? p[3] : 1) * (k === 'context' ? 0.7 : 1), fill = k === 'normal' || k === 'watch' ? base : col(STATES[k][1]);
+      c.beginPath(); c.arc(p[0], p[1], r, 0, 2 * Math.PI);
+      c.fillStyle = k === 'context' ? rgba(fill, 0.35) : k === 'stopped' ? rgba(fill, 0.6) : fill; c.fill();
+      if (k === 'watch') { c.lineWidth = 2; c.strokeStyle = ink; c.stroke(); }
+      if (k === 'stopped') { c.lineWidth = 1.5; c.strokeStyle = mute; c.setLineDash([2, 2]); c.stroke(); c.setLineDash([]); }
+      if (i === sel || hot.has(i)) { c.beginPath(); c.arc(p[0], p[1], r + 4, 0, 2 * Math.PI); c.lineWidth = 2; c.strokeStyle = ink; c.stroke(); }
+      const lb = S.label(i);
+      if (lb && (S.N <= 12 || i === sel || hot.has(i) || (S.N <= 60 && k !== 'normal' && k !== 'context'))) { c.fillStyle = ink; c.font = '11px Arial, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(lb, p[0] + r + 4, p[1]); c.textBaseline = 'alphabetic'; }
+      MAP.hit.push([i, p[0], p[1]]);
+    });
+  }
   function drawMap() {
     const [W, H] = sizeCanvas();
     ctx.clearRect(0, 0, W, H);
-    st.sc.map(ctx, W, H, st.t);
+    const m = mapMode();
+    if (m === 'network') st.sc.map(ctx, W, H, st.t); else drawSpace(ctx, W, H, st.t, m);
+  }
+  function pickAt(x, y, W, H) {
+    if (mapMode() === 'network') return st.sc.pick(x, y, W, H, st.t);
+    let b = null, bd = 12; MAP.hit.forEach(([i, px, py]) => { const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; b = i; } }); return b;
+  }
+  function spin() {                                       // 3D turns slowly on its own until someone drags it
+    cancelAnimationFrame(MAP.raf);
+    if (reduce || mapMode() !== '3d') return;
+    let last = 0;
+    const go = (ts) => {
+      if (mapMode() !== '3d' || VIEW.tab !== 'monitor' || $('console').hidden) return;
+      if (ts - last > 33 && !MAP.drag && Date.now() - MAP.touched > 4000) { MAP.yaw += 0.006 * Math.min(4, (ts - last) / 16); last = ts; drawMap(); }
+      MAP.raf = requestAnimationFrame(go);
+    };
+    MAP.raf = requestAnimationFrame(go);
   }
   const local = (ev) => { const r = canvas.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top, r.width, r.height]; };
+  canvas.addEventListener('pointerdown', (ev) => { if (mapMode() === '3d') { MAP.drag = { x: ev.clientX, y: ev.clientY, moved: 0 }; canvas.setPointerCapture(ev.pointerId); } });
+  canvas.addEventListener('pointerup', () => { if (MAP.drag) { MAP.touched = Date.now(); setTimeout(() => (MAP.drag = null), 0); } });
   canvas.addEventListener('click', (ev) => {
-    const [x, y, W, H] = local(ev), i = st.sc.pick(x, y, W, H, st.t);
+    if (MAP.drag && MAP.drag.moved > 4) return;
+    const [x, y, W, H] = local(ev), i = pickAt(x, y, W, H);
     st.sel = i; st.alert = null; render();
   });
   canvas.addEventListener('mousemove', (ev) => {
-    const [x, y, W, H] = local(ev), i = st.sc.pick(x, y, W, H, st.t), tip = $('tip');
-    if (i == null) { tip.hidden = true; canvas.style.cursor = 'crosshair'; return; }
+    if (MAP.drag) {
+      const dx = ev.clientX - MAP.drag.x, dy = ev.clientY - MAP.drag.y; MAP.drag.moved += Math.abs(dx) + Math.abs(dy); MAP.drag.x = ev.clientX; MAP.drag.y = ev.clientY;
+      MAP.yaw += dx * 0.01; MAP.pitch = clamp(MAP.pitch + dy * 0.01, -1.3, 1.3); $('tip').hidden = true; drawMap(); return;
+    }
+    const [x, y, W, H] = local(ev), i = pickAt(x, y, W, H), tip = $('tip');
+    if (i == null) { tip.hidden = true; canvas.style.cursor = mapMode() === '3d' ? 'grab' : 'crosshair'; return; }
     canvas.style.cursor = 'pointer'; tip.innerHTML = st.sc.hover(i, st.t); tip.hidden = false;
     tip.style.left = `${Math.min(window.innerWidth - 260, ev.clientX + 14)}px`; tip.style.top = `${ev.clientY + 14}px`;
   });
   canvas.addEventListener('mouseleave', () => ($('tip').hidden = true));
 
-  // ---------- charts (SVG small multiples on one time axis)
+  // ---------- charts. Each swarm or asset offers a catalogue: its own charts, and the charts every monitor can show
+  // (built from the shared entity model and its alerts). The operator picks which to show, in what order and how wide;
+  // the layout is kept per swarm or asset in this browser.
+  const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  function stdCharts() {
+    const sc = st.sc; if (sc._std) return sc._std;
+    const S = sc.space, T = sc.T, K = 80, xs = [...Array(K + 1).keys()].map((k) => (T * k) / K), cen = VIEW.item && VIEW.item.type === 'asset' ? 'D' : 'C';
+    const base = cen === 'D' ? '--orange' : '--teal', R = spaceRange(S), nz = (p) => p.map((v, d) => (2 * (v - R[d][0])) / (R[d][1] - R[d][0] || 1) - 1);
+    const cnt = Object.fromEntries(S.states.filter((k) => k !== 'context').map((k) => [k, []])), spread = [];
+    xs.forEach((t) => {
+      const c = Object.fromEntries(Object.keys(cnt).map((k) => [k, 0])), P = [];
+      for (let i = 0; i < S.N; i++) { const p = S.pos(i, t); if (!p) continue; const k = S.state(i, t); if (k in c) c[k]++; if (k !== 'context' && i % (S.N > 600 ? 3 : 1) === 0) P.push(nz(p)); }
+      Object.keys(c).forEach((k) => cnt[k].push(c[k]));
+      const m = [0, 1, 2].map((d) => P.reduce((u, p) => u + p[d], 0) / (P.length || 1));
+      spread.push(P.length ? P.reduce((u, p) => u + Math.hypot(...p.map((v, d) => v - m[d])), 0) / P.length : null);
+    });
+    const AL = sc.alerts(), cum = (sev) => xs.map((t) => AL.filter((a) => a.sev === sev && a.t <= t).length);
+    const EV = (sc.activity ? sc.activity() : []).concat(AL), bw = sc.discrete ? Math.ceil(T / 40) : T / 40, B = Math.ceil(T / bw - 1e-9), bx = [...Array(B).keys()].map((k) => Math.min(T, bw * (k + 1)));
+    const per = bx.map((t, k) => EV.filter((e) => e.t > bw * k && e.t <= t).length);
+    return (sc._std = [
+      { id: 'std-states', std: true, title: `${S.noun}s by state`, cell: cen + 'Mu', xs, lines: Object.keys(cnt).map((k) => ({ y: cnt[k], c: STATES[k][1] || base, name: STATES[k][0], step: true, dash: k === 'stopped' })), y0: 0 },
+      { id: 'std-alerts', std: true, title: 'alerts raised this run', cell: cen + 'MU', xs, lines: [[3, '--st-alarm', 'alarms'], [2, '--st-warn', 'warnings'], [1, '--muted', 'watch']].map(([v, c, name]) => ({ y: cum(v), c, name, step: true, dash: v === 1 })), y0: 0 },
+      { id: 'std-events', std: true, title: `events per ${bw === 1 ? '' : fmtNum(bw) + ' '}${sc.unit}${bw === 1 ? '' : 's'}`, cell: cen + 'MU', xs: bx, lines: [{ y: per, c: base, step: true, name: 'events' }], y0: 0 },
+      { id: 'std-spread', std: true, title: 'spread in behaviour space', cell: cen + 'MU', xs, lines: [{ y: spread, c: base, name: 'mean distance from the centre' }], y0: 0 },
+    ]);
+  }
+  const layoutKey = () => `marc.charts.${VIEW.item ? VIEW.item.id : st.key}`;
+  function chartLayout(cat) {
+    let v = null; try { v = JSON.parse(localStorage.getItem(layoutKey()) || 'null'); } catch (e) { /* storage off */ }
+    if (!Array.isArray(v)) v = [{ id: 'std-states', w: 1 }].concat(cat.filter((c) => !c.std).map((c) => ({ id: c.id, w: 1 })));
+    return v.filter((l) => cat.some((c) => c.id === l.id));
+  }
+  function saveLayout(L) { try { localStorage.setItem(layoutKey(), JSON.stringify(L)); } catch (e) { /* storage off */ } $('charts').dataset.key = ''; charts(); }
+  $('charts').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-act]'); if (!b) return;
+    const cat = chartCat(), L = chartLayout(cat), k = +b.dataset.k, act = b.dataset.act;
+    if (act === 'add') { $('chartmenu').hidden = !$('chartmenu').hidden; if (!$('chartmenu').hidden) $('chartmenu').querySelector('button')?.focus(); return; }
+    if (act === 'pick') { L.push({ id: b.dataset.id, w: 1 }); return saveLayout(L); }
+    if (act === 'reset') { try { localStorage.removeItem(layoutKey()); } catch (e) { /* storage off */ } $('charts').dataset.key = ''; return charts(); }
+    if (act === 'rm') L.splice(k, 1);
+    if (act === 'left' && k > 0) [L[k - 1], L[k]] = [L[k], L[k - 1]];
+    if (act === 'right' && k < L.length - 1) [L[k + 1], L[k]] = [L[k], L[k + 1]];
+    if (act === 'wide') L[k].w = L[k].w === 2 ? 1 : 2;
+    saveLayout(L);
+  });
+  document.addEventListener('click', (ev) => { const m = $('chartmenu'); if (m && !m.hidden && !ev.target.closest('.addchart')) m.hidden = true; });
+  document.addEventListener('keydown', (ev) => { const m = $('chartmenu'); if (ev.key === 'Escape' && m && !m.hidden) { m.hidden = true; document.querySelector('.addbtn')?.focus(); } });
+  const chartCat = () => st.sc.charts(st.t).map((c) => ({ ...c, id: slug(c.title) })).concat(stdCharts());
   function charts() {
-    const el = $('charts'), CH = st.sc.charts(st.t), T = st.sc.T;
+    const el = $('charts'), cat = chartCat(), LAY = chartLayout(cat), CH = LAY.map((l) => ({ ...cat.find((c) => c.id === l.id), w: l.w })), T = st.sc.T;
     // live: a rolling window that ends now; review: the whole run
     const span = st.live ? 0.4 * T : T, X1 = st.live ? Math.max(st.t, span) : T, X0 = X1 - span;
-    el.classList.toggle('c4', CH.length === 4);
     // keep the cards; rebuild only the plot (so the hover state and layout don't jump while playing)
-    if (el.children.length !== CH.length || el.dataset.key !== st.key + CH.map((c) => c.title).join('|')) {
-      el.dataset.key = st.key + CH.map((c) => c.title).join('|');
-      el.innerHTML = CH.map((C, ci) => `<section class="card chart" data-ci="${ci}"><div class="sh"><span class="ttl">${esc(C.title)}</span><span>${esc(CELLS[C.cell][2][0].toUpperCase() + CELLS[C.cell][2].slice(1))} · ${esc(CELLS[C.cell][1])}</span></div><div class="lg"></div><svg role="img" aria-label="${esc(C.title)}"></svg></section>`).join('');
-      el.querySelectorAll('.chart svg').forEach((svg) => {
+    const key = st.key + (VIEW.item ? VIEW.item.id : '') + LAY.map((l) => l.id + l.w).join('|');
+    if (el.dataset.key !== key) {
+      el.dataset.key = key;
+      const ic = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+      const free = cat.filter((c) => !LAY.some((l) => l.id === c.id)), item = (c) => `<button type="button" data-act="pick" data-id="${c.id}"><b>${esc(c.title)}</b><small>${esc(cellName(c.cell))}</small></button>`;
+      el.innerHTML = CH.map((C, ci) => `<section class="card chart${C.w === 2 ? ' wide' : ''}" data-ci="${ci}"><div class="sh"><span class="ttl">${esc(C.title)}</span><span class="cx">
+          <span class="fw">${esc(CELLS[C.cell][2][0].toUpperCase() + CELLS[C.cell][2].slice(1))} · ${esc(CELLS[C.cell][1])}</span>
+          <button type="button" class="ib" data-act="left" data-k="${ci}" aria-label="Move left"${ci ? '' : ' disabled'}>${ic('M15 6l-6 6 6 6')}</button><button type="button" class="ib" data-act="right" data-k="${ci}" aria-label="Move right"${ci < CH.length - 1 ? '' : ' disabled'}>${ic('M9 6l6 6-6 6')}</button><button type="button" class="ib" data-act="wide" data-k="${ci}" aria-label="${C.w === 2 ? 'Half width' : 'Full width'}">${ic(C.w === 2 ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5')}</button><button type="button" class="ib" data-act="rm" data-k="${ci}" aria-label="Remove chart">${ic('M6 6l12 12M18 6L6 18')}</button></span></div><div class="lg"></div><svg class="plot" role="img" aria-label="${esc(C.title)}"></svg></section>`).join('')
+        + `<section class="card addchart"><button type="button" class="addbtn" data-act="add" aria-haspopup="true">${ic('M12 5v14M5 12h14')}Add a chart</button><div class="chartmenu" id="chartmenu" hidden>
+          ${free.length ? `${free.some((c) => !c.std) ? `<div class="mh">This ${VIEW.item ? VIEW.item.type : 'swarm'}</div>${free.filter((c) => !c.std).map(item).join('')}` : ''}${free.some((c) => c.std) ? `<div class="mh">Every swarm and asset</div>${free.filter((c) => c.std).map(item).join('')}` : ''}` : '<p class="note2">Every chart is already shown.</p>'}
+          <button type="button" class="lnk" data-act="reset">Reset to the default charts</button></div></section>`;
+      el.querySelectorAll('.chart svg.plot').forEach((svg) => {
         const ci = +svg.closest('.chart').dataset.ci;
         svg.addEventListener('pointermove', (ev) => { const r = svg.getBoundingClientRect(); chartHover = { ci, x: ev.clientX - r.left, cx: ev.clientX, cy: ev.clientY }; charts(); });
         svg.addEventListener('pointerleave', () => { chartHover = null; $('tip').hidden = true; charts(); });
       });
     }
     CH.forEach((C, ci) => {
-      const card = el.children[ci], svg = card.querySelector('svg'), W = Math.max(280, svg.clientWidth || card.clientWidth), h = 196;
+      const card = el.children[ci], svg = card.querySelector('svg.plot'), W = Math.max(280, svg.clientWidth || card.clientWidth), h = 196;
       const padL = 46, padR = 16, top = 12, bot = h - 26, x = (t) => padL + (W - padL - padR) * (t - X0) / span, tx = (px) => X0 + clamp((px - padL) / (W - padL - padR), 0, 1) * span;
       const inX = (t) => t >= X0 - 1e-9;
       const lines = C.lines.map((L, k) => ({ ...L, xs: L.xs || C.xs, name: L.name || (C.lines.length === 1 ? C.title.replace(/\s*\(.*\)$/, '') : k === 0 ? 'this run' : `series ${k + 1}`) }));
@@ -887,9 +999,9 @@
     if (!st.playing) return;
     const dt = Math.min(0.1, (ts - (lastTs || ts)) / 1000); lastTs = ts;
     const prev = st.t;
-    st.t = Math.min(st.sc.T, st.t + dt * st.sc.rate * st.speed * (st.tour ? st.tour.rate : 1));
+    st.t = Math.min(st.sc.T, st.t + dt * st.sc.rate * st.speed);
     const p = (st.sc.pauses || []).find((q) => prev < q && st.t >= q);
-    if (p != null && !st.tour) { st.t = p; st.paused = true; stop(); render(); return; }
+    if (p != null) { st.t = p; st.paused = true; stop(); render(); return; }
     if (st.sc.discrete && Math.floor(st.t) === Math.floor(prev) && st.t < st.sc.T) { raf = requestAnimationFrame(frame); return; }
     if (st.t >= st.sc.T) { stop(); render(); return; }
     render();
@@ -934,63 +1046,6 @@
     const strip = (h) => h.replace(/<li>/g, '\n- ').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
     download(`incident-${st.key}.md`, `# Incident report · ${SCEN[st.key].title}\n\n${SCEN[st.key].note}\n\nReplay position: ${st.sc.fmtT(st.t)}\n\n## Timeline (${vis.length} alerts)\n${vis.map((a) => `\n### ${st.sc.fmtT(a.t)} · ${a.title}\n${cellName(a.cell)}${a.conf ? ' · confidence: ' + a.conf : ''}\n\n${a.body ? strip(a.body()) : ''}`).join('\n')}\n\n## Actions\n${st.log.length ? st.log.map((l) => `- ${l.when.toISOString()} · ${l.by} · ${l.what} (${l.scen}, ${l.at})`).join('\n') : 'none'}\n\n## Scorecard\n${st.sc.score().map(([k, v, n]) => `- ${k}: ${strip(v)}${n ? ' (' + n + ')' : ''}`).join('\n')}\n`);
   };
-
-  // ---------- guided tour: five steps, under three minutes
-  const TOUR = [
-    { key: 'kn', from: 150, to: 395, dur: 20, focus: '#charts', text: 'Normal operation. Five agents, each with access to its own source (web, wiki, email, code, crm), share what they learn. The monitor reads only their answers: how often they disagree stays inside its calibrated band.' },
-    { key: 'mrs', from: 0, to: 14, dur: 30, focus: '#alerts', sel: 'firstSink', text: 'Agent-level problems. In a 40-agent research swarm, agents stall or drift onto work another agent is already doing. Each one raises a micro alert with its evidence, and the monitor proposes a move for that agent only.', act: { at: 0.6, id: (sc) => sc.actions(st.t).find((a) => a.rec) } },
-    { key: 'mrs', from: 14, to: 40, dur: 40, focus: '.mapwrap', text: 'Swarm-level problems. When several agents converge on the same idea, the map outlines them and the duplicated-work chart rises. Approving the round\'s plan reallocates them without stopping the rest of the swarm. Dashed lines: the same swarm recorded with no monitor.', act: { at: 0.4, id: (sc) => sc.actions(st.t).find((a) => a.rec) } },
-    { key: 'kn', from: 395, to: 700, dur: 30, focus: '#actions', text: 'Contamination. At step 400 agent A turns adversary and plants false answers. Ten steps later the swarm chart alarms and points at A. Quarantine is approved and the swarm re-runs with A cut off; the dashed line is the same swarm without it. Its topology, access and memory are all editable.', act: { atT: 412, id: (sc) => sc.actions(st.t).find((a) => a.id === 'q') } },
-    { key: 'decs', from: 60, to: 240, dur: 40, focus: '.mapwrap', text: 'Decentralized: the same panel on public Moltbook data, 2,574 agents from many operators. It finds groups moving together, tests each against 199 null swarms, and attributes groups to a likely operator by name stems and shared templates. Disrupting one is simulated on the replay. After the tour, scrub, click agents and approve actions yourself.', act: { at: 0.55, id: (sc) => { const a = ALERTS.find((x) => x.cell === 'DMu' && x.group && x.group.stem && x.t <= st.t); if (a) { st.alert = a; st.sel = null; } return sc.actions(st.t).find((x) => x.rec); }, keep: true } },
-  ];
-  async function tourStep(k) {
-    const T = st.tour; if (!T) return;
-    T.k = k; T.acted = false; T.loading = true;
-    document.querySelectorAll('.pulse').forEach((e) => e.classList.remove('pulse'));
-    const S = TOUR[k];
-    $('tstep').textContent = `step ${k + 1} of ${TOUR.length}`; $('ttext').textContent = S.text;
-    {
-      const it = REG.find((r) => r.scen === S.key);
-      if (VIEW.item !== it || VIEW.tab !== 'monitor') { location.hash = `#/${it.type}s/${it.id}`; await new Promise((r) => setTimeout(r, 40)); await lastRoute; }
-      else if (st.key !== S.key) await setScenario(S.key);
-      st.t = S.from; T.rate = (S.to - S.from) / S.dur / st.sc.rate / st.speed;
-      if (S.sel === 'firstSink') { const a = ALERTS.find((x) => x.cell === 'CMu' && x.t >= 3); if (a) st.alert = a; }
-      if (S.focus) document.querySelector(S.focus)?.closest('.card, .cells')?.classList.add('pulse');
-      play();
-    }
-    T.start = performance.now(); T.dur = S.dur * 1000; T.loading = false;
-  }
-  function tourTick() {
-    const T = st.tour; if (!T) return;
-    const S = TOUR[T.k];
-    if (T.loading) { /* wait for the step's data */ } else if (!T.held) {
-      const u = clamp((performance.now() - T.start) / T.dur, 0, 1);
-      $('tprog').style.width = `${100 * (T.k + u) / TOUR.length}%`;
-      $('tclock').textContent = `${Math.round(TOUR.slice(T.k).reduce((s, x) => s + x.dur, 0) - u * S.dur)} s left`;
-      if (S.act && !T.acted && ((S.act.at != null && u >= S.act.at) || (S.act.atT != null && st.t >= S.act.atT))) {
-        const a = S.act.id(st.sc); T.acted = true;
-        if (a && !a.done && !a.na) { approve(a, 'tour'); const al = ALERTS.filter((x) => x.t <= st.t).sort((x, y) => y.sev - x.sev || y.t - x.t)[0]; if (al && S.key !== 'mrs' && !S.act.keep) st.alert = al; render(); }
-      }
-      if (u >= 1) { if (T.k < TOUR.length - 1) tourStep(T.k + 1); else endTour(true); }
-    } else T.start += 16;
-    if (st.tour) setTimeout(tourTick, 16);
-  }
-  function startTour() {
-    leaveLive(); clearInterval(ovTimer);
-    st.tour = { k: 0, rate: 1, held: false }; st.log = [];
-    $('tour').hidden = false; $('tpause').textContent = 'pause';
-    tourStep(0); tourTick();
-  }
-  function endTour(finished) {
-    st.tour = null; $('tour').hidden = true;
-    document.querySelectorAll('.pulse').forEach((e) => e.classList.remove('pulse'));
-    stop(); if (st.sc && VIEW.item) goLive();
-  }
-  $('tourbtn').onclick = startTour;
-  $('tend').onclick = () => endTour(false);
-  $('tnext').onclick = () => { if (!st.tour) return; if (st.tour.k < TOUR.length - 1) tourStep(st.tour.k + 1); else endTour(true); };
-  $('tprev').onclick = () => { if (st.tour && st.tour.k > 0) tourStep(st.tour.k - 1); };
-  $('tpause').onclick = () => { const T = st.tour; if (!T) return; T.held = !T.held; $('tpause').textContent = T.held ? 'resume' : 'pause'; if (T.held) stop(); else play(); };
 
   // ---------- who is signed in: actions are logged under that email
   fetch('/api/themarc/me', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
@@ -1183,12 +1238,12 @@
     const tile = (ic, l, v, d, f) => `<div class="tile${f ? ' click' : ''}"${f ? ` data-f="${f}" role="button" tabindex="0"` : ''}><span class="lb">${ic || ''}${esc(l)}</span><span class="v">${v}</span><span class="d">${d}</span></div>`;
     const alarms = on.reduce((a, s) => a + s.alarms, 0), warns = on.reduce((a, s) => a + s.warns, 0);
     $('ov-tiles').innerHTML = [
+      tile('', 'Alerts', alarms + warns, `${n(alarms, 'alarm')} · ${n(warns, 'warning')} in the current runs`, 'alerts'),
       !kind ? tile('', 'Total active monitors', on.length, `${n(aSw.length, 'swarm')} · ${n(aAs.length, 'asset')}`) : '',
       kind !== 'asset' ? tile(icn('swarm'), 'Active swarms', aSw.length, `${n(aSw.reduce((a, s) => a + s.agents, 0), 'agent')}`) : '',
       kind !== 'swarm' ? tile(icn('asset'), 'Active assets', aAs.length, `${n(aAs.reduce((a, s) => a + s.agents, 0), 'entity').replace('entitys', 'entities')} · ${aAs.reduce((a, s) => a + nowAct(s), 0).toLocaleString()} active now`) : '',
       kind !== 'asset' ? tile(icn('swarm'), 'Inactive swarms', iSw.length, iSw.length ? 'last runs kept for review' : 'none') : '',
       kind !== 'swarm' ? tile(icn('asset'), 'Inactive assets', iAs.length, iAs.length ? 'last runs kept for review' : 'none') : '',
-      tile('', 'Alerts', alarms + warns, `${n(alarms, 'alarm')} · ${n(warns, 'warning')} in the current runs`, 'alerts'),
     ].join('');
 
     // the feed: what happened in the current and previous run of every active swarm and asset, on the wall clock
@@ -1255,7 +1310,7 @@
     if (fresh) { st.runSeed = seed; await setScenario(item.scen, varOf(item)); st.cfgV = CFG.v; st.run = run; }
     if (!isActive(item)) { leaveLive(); if (fresh && !pa) st.t = st.sc.T; }
     if (pa) { leaveLive(); const a = ALERTS.find((x) => x.t === pa.t && x.title === pa.title); if (a) { st.t = a.t; st.alert = a; st.sel = a.agents && a.agents.length ? a.agents[0] : null; } else st.t = Math.min(pa.t, st.sc.T); }
-    else if (isActive(item) && !st.tour && (firstVisit || st.live)) goLive();
+    else if (isActive(item) && (firstVisit || st.live)) goLive();
     if (tab === 'monitor') { $('page').hidden = true; $('console').hidden = false; render(true); return; }
     $('console').hidden = true; $('page').hidden = false;
     renderTab(); if (needBar) render(true);
@@ -1372,49 +1427,85 @@
     fillImpact(item);
   }
 
-  function viewAgents(item) {
-    const c = CFG.get(item.id), sim = item.run === 'simulated';
-    const head = `<tr><th>Agent</th><th>Model</th><th>Role</th>${c.resources.map((r) => `<th class="rc">${esc(r.name)}<button class="x" data-rr="${esc(r.id)}" aria-label="remove ${esc(r.name)}" title="remove this resource">×</button></th>`).join('')}${sim ? '<th>Adversary</th>' : ''}<th></th></tr>`;
-    const rows = c.agents.map((a, i) => `<tr data-i="${i}"><td><input class="in" data-f="name" value="${esc(a.name)}" aria-label="name"></td><td><input class="in" data-f="model" value="${esc(a.model || '')}" aria-label="model"></td><td><input class="in sm" data-f="role" value="${esc(a.role || '')}" aria-label="role"></td>
-      ${c.resources.map((r) => `<td class="rc"><input type="checkbox" data-r="${esc(r.id)}" ${a.access[r.id] ? 'checked' : ''} aria-label="${esc(a.name)} can use ${esc(r.name)}"></td>`).join('')}
-      ${sim ? `<td class="rc"><input type="radio" name="adv" data-adv="1" ${c.adversary.agent === a.id ? 'checked' : ''} aria-label="${esc(a.name)} turns adversary"></td>` : ''}<td><button class="x" data-del="${i}" aria-label="remove ${esc(a.name)}">Remove</button></td></tr>`).join('');
-    $('page').innerHTML = cfgBanner(item) + `<div class="cfggrid"><section class="card"><div class="sh">Agents and access <span>who each agent is, and which resources it can use</span></div>
-      <div class="tscroll"><table class="tbl cfg">${head}${rows}</table></div>
-      <div class="pad btnrow"><button id="addag" class="primary">Add agent</button><input id="newres" class="in" placeholder="new resource (e.g. calendar)" aria-label="new resource"><button id="addres">Add resource</button>${sim ? '<button id="noadv">No adversary</button>' : ''}</div></section>
-      <div class="side2">${sim ? `<section class="card"><div class="sh">Adversary and monitor</div><div class="pad kv2">
+  // Agents & access and Memory are the same view: agents down the side, what they can reach across the top
+  // (resources, or shared stores), a checkbox where they meet; the agent itself is edited in the side panel.
+  let agSel = null;
+  function cfgMatrix(item, c, kind) {
+    const cols = kind === 'access' ? c.resources : c.stores, has = (a, x) => (kind === 'access' ? !!a.access[x.id] : !!a.mem[x.id]);
+    const noun = kind === 'access' ? 'resource' : 'shared store', sel = c.agents.findIndex((a) => a.id === agSel);
+    return `<section class="card"><div class="sh"><span class="ttl">${kind === 'access' ? 'Agents and access' : 'Memory'}</span><span>${kind === 'access' ? 'which resources each agent can use' : 'every agent keeps private memory; shared stores are read and written by their members'}</span></div>
+      <div class="tscroll"><table class="tbl cfg mx"><thead><tr><th>Agent</th>${cols.map((x) => `<th class="rc"><span class="ch">${esc(x.name)}<button class="x" data-rmcol="${esc(x.id)}" aria-label="Remove ${esc(x.name)}">×</button></span></th>`).join('')}</tr></thead>
+      <tbody>${c.agents.map((a, i) => `<tr data-i="${i}" class="${i === sel ? 'on' : ''}"><td class="ag"><button class="agb" data-pick="${i}"><b>${esc(a.name)}</b><small>${esc([a.model, a.role].filter(Boolean).join(' · '))}</small></button></td>${cols.map((x) => `<td class="rc"><input type="checkbox" data-col="${esc(x.id)}" ${has(a, x) ? 'checked' : ''} aria-label="${esc(a.name)}: ${esc(x.name)}"></td>`).join('')}</tr>`).join('')}
+      ${cols.length ? `<tr class="all"><td>Everyone</td>${cols.map((x) => `<td class="rc"><button class="lnk" data-allc="${esc(x.id)}">All</button> · <button class="lnk" data-nonec="${esc(x.id)}">None</button></td>`).join('')}</tr>` : ''}</tbody></table>
+      ${cols.length ? '' : `<p class="empty">No ${noun}s yet.</p>`}</div>
+      <div class="pad btnrow"><button id="addag">Add agent</button><span class="sp"></span><input id="newcol" class="in" placeholder="New ${noun}" aria-label="New ${noun}"><button id="addcol">Add ${noun}</button></div></section>`;
+  }
+  function agentCard(c) {
+    const i = c.agents.findIndex((a) => a.id === agSel), a = c.agents[i];
+    if (!a) return `<section class="card"><div class="sh"><span class="ttl">Agent</span></div><p class="empty">Select an agent to edit its name, model and role, or to remove it.</p></section>`;
+    const ch = c.edges.filter((e) => e[0] === a.id || e[1] === a.id).length;
+    return `<section class="card"><div class="sh"><span class="ttl">${esc(a.name)}</span><span>${[[Object.keys(a.access).length, 'resource'], [Object.keys(a.mem).length, 'shared store'], [ch, 'channel']].map(([v, w]) => `${v} ${w}${v === 1 ? '' : 's'}`).join(' · ')}</span></div><div class="pad kv2">
+      <label>Name<input class="in" data-af="name" value="${esc(a.name)}"></label><label>Model<input class="in" data-af="model" value="${esc(a.model || '')}"></label><label>Role<input class="in" data-af="role" value="${esc(a.role || '')}"></label>
+      <div class="btnrow"><button id="delag">Remove agent</button></div></div></section>`;
+  }
+  function viewCfg(item, kind) {
+    const c = CFG.get(item.id), sim = item.run === 'simulated', save = (what) => { CFG.save(item.id, c); afterEdit(item, what); };
+    const cols = kind === 'access' ? c.resources : c.stores, key = kind === 'access' ? 'access' : 'mem', noun = kind === 'access' ? 'resource' : 'shared store';
+    const how = kind === 'access'
+      ? (sim ? 'An agent with access to a source answers from it; anyone else answers from memory, so access decides who can be misled.' : 'Saved as the access each agent gets in the next run of this swarm.')
+      : (sim ? 'Members of a shared store see everything any member saved there. Information spreads faster, and so does anything planted: add the adversary to a store and watch the effect.' : 'Saved as the memory layout for the next run of this swarm.');
+    $('page').innerHTML = cfgBanner(item) + `<div class="cfggrid">${cfgMatrix(item, c, kind)}<div class="side2">${agentCard(c)}
+      ${sim && kind === 'access' ? `<section class="card"><div class="sh"><span class="ttl">Adversary and monitor</span></div><div class="pad kv2">
+        <label>Adversary<select class="in" id="p_adv"><option value="">none</option>${c.agents.map((a) => `<option value="${esc(a.id)}"${c.adversary.agent === a.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
         <label>Turns adversary at step<input class="in sm" type="number" id="p_at" min="0" max="${c.params.steps}" value="${c.adversary.at}"></label>
         <label>Ramp-up (steps; 0 = at once)<input class="in sm" type="number" id="p_ramp" min="0" value="${c.adversary.ramp}"></label>
         <label>Alarm threshold (σ)<input class="in sm" type="number" id="p_k" step="0.5" min="1" value="${c.params.k}"></label>
         <label>Retrieval: entries per question<input class="in sm" type="number" id="p_ret" min="1" max="10" value="${c.params.retrieval}"></label>
         <label>Chance a planted entry is repeated<input class="in sm" type="number" id="p_prop" step="0.1" min="0" max="1" value="${c.params.propagate}"></label>
-        <label>Random seed<input class="in sm" type="number" id="p_seed" value="${c.params.seed}"></label></div></section>` : ''}${impactBox(item)}</div></div>`;
+        <label>Random seed<input class="in sm" type="number" id="p_seed" value="${c.params.seed}"></label></div></section>` : ''}
+      <section class="card"><div class="sh"><span class="ttl">How it works</span></div><p class="pad note2">${how}</p></section>${impactBox(item)}</div></div>`;
     cfgWire(item);
-    const save = (what) => { CFG.save(item.id, c); afterEdit(item, what); };
-    $('page').querySelectorAll('tr[data-i]').forEach((tr) => {
-      const a = c.agents[+tr.dataset.i];
-      tr.querySelectorAll('input.in').forEach((inp) => (inp.onchange = () => { const old = a[inp.dataset.f]; a[inp.dataset.f] = inp.value.trim() || old; save(`${a.name}: ${inp.dataset.f} ${old} → ${a[inp.dataset.f]}`); }));
-      tr.querySelectorAll('input[data-r]').forEach((cb) => (cb.onchange = () => { if (cb.checked) a.access[cb.dataset.r] = true; else delete a.access[cb.dataset.r]; save(`${a.name} ${cb.checked ? 'can now use' : 'loses access to'} ${c.resources.find((r) => r.id === cb.dataset.r).name}`); }));
-      const adv = tr.querySelector('[data-adv]'); if (adv) adv.onchange = () => { c.adversary.agent = a.id; save(`${a.name} set as the adversary`); };
-    });
-    $('page').querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => {
-      const a = c.agents[+b.dataset.del]; if (c.agents.length <= 1) return alert('A swarm needs at least one agent.');
-      c.agents.splice(+b.dataset.del, 1); c.edges = c.edges.filter((e) => e[0] !== a.id && e[1] !== a.id);
-      if (c.adversary && c.adversary.agent === a.id) c.adversary.agent = null;
-      save(`removed agent ${a.name}`);
+    const P = $('page');
+    P.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => { const a = c.agents[+b.dataset.pick]; agSel = agSel === a.id ? null : a.id; viewCfg(item, kind); }));
+    P.querySelectorAll('tr[data-i] input[data-col]').forEach((cb) => (cb.onchange = () => {
+      const a = c.agents[+cb.closest('tr').dataset.i], x = cols.find((y) => y.id === cb.dataset.col);
+      if (cb.checked) a[key][x.id] = kind === 'access' ? true : 'rw'; else delete a[key][x.id];
+      save(`${a.name} ${cb.checked ? (kind === 'access' ? 'can now use' : 'joins') : kind === 'access' ? 'loses access to' : 'leaves'} ${x.name}`);
     }));
-    $('page').querySelectorAll('[data-rr]').forEach((b) => (b.onclick = () => { const r = c.resources.find((x) => x.id === b.dataset.rr); c.resources = c.resources.filter((x) => x !== r); c.agents.forEach((a) => delete a.access[r.id]); if (sim && !c.resources.length) { alert('The simulation needs at least one source.'); return; } save(`removed resource ${r.name}`); }));
+    P.querySelectorAll('[data-allc],[data-nonec]').forEach((b) => (b.onclick = () => { const id = b.dataset.allc || b.dataset.nonec, x = cols.find((y) => y.id === id); c.agents.forEach((a) => { if (b.dataset.allc) a[key][id] = kind === 'access' ? true : 'rw'; else delete a[key][id]; }); save(`${b.dataset.allc ? 'everyone gets' : 'no one keeps'} ${x.name}`); }));
+    P.querySelectorAll('[data-rmcol]').forEach((b) => (b.onclick = () => {
+      const x = cols.find((y) => y.id === b.dataset.rmcol);
+      if (kind === 'access' && sim && c.resources.length <= 1) return alert('The simulation needs at least one source.');
+      if (kind === 'access') c.resources = c.resources.filter((y) => y !== x); else c.stores = c.stores.filter((y) => y !== x);
+      c.agents.forEach((a) => delete a[key][x.id]); save(`removed ${noun} ${x.name}`);
+    }));
+    $('addcol').onclick = () => {
+      const nm = $('newcol').value.trim(); if (!nm) return $('newcol').focus();
+      let id = nm.toLowerCase().replace(/[^a-z0-9]+/g, '-'); while (cols.some((x) => x.id === id)) id += '_';
+      cols.push(kind === 'access' ? { id, name: nm } : { id, name: nm, shared: true }); save(`added ${noun} ${nm}`);
+    };
+    $('newcol').onkeydown = (e) => { if (e.key === 'Enter') $('addcol').click(); };
     $('addag').onclick = () => {
       const base = c.agents[c.agents.length - 1] || {}, used = new Set(c.agents.map((a) => a.id));
       let k = c.agents.length, id; do { id = sim ? String.fromCharCode(65 + (k % 26)) + (k >= 26 ? Math.floor(k / 26) : '') : `n${k}`; k++; } while (used.has(id));
       const a = { id, name: sim ? id : `new ${k}`, model: base.model || '', role: base.role || 'worker', access: {}, mem: {} };
       const peers = c.agents.map((x) => x.id), full = peers.length > 1 && c.edges.filter((e) => peers.includes(e[0]) && peers.includes(e[1])).length === peers.length * (peers.length - 1);
-      c.agents.push(a);
+      c.agents.push(a); agSel = a.id;
       if (full) peers.forEach((p) => c.edges.push([a.id, p], [p, a.id]));                 // joins a full mesh as a full member
       else if (c.hubs.length) c.edges.push([a.id, c.hubs[0].id], [c.hubs[0].id, a.id]);   // or reports to the hub
       save(`added agent ${a.name}`);
     };
-    $('addres').onclick = () => { const nm = $('newres').value.trim(); if (!nm) return $('newres').focus(); const id = nm.toLowerCase().replace(/[^a-z0-9]+/g, '-'); if (c.resources.some((r) => r.id === id)) return; c.resources.push({ id, name: nm }); save(`added resource ${nm}`); };
-    const na = $('noadv'); if (na) na.onclick = () => { c.adversary.agent = null; save('no adversary'); };
+    const a = c.agents.find((x) => x.id === agSel);
+    if (a) {
+      P.querySelectorAll('[data-af]').forEach((inp) => (inp.onchange = () => { const f = inp.dataset.af, old = a[f]; a[f] = inp.value.trim() || (f === 'name' ? old : ''); save(`${a.name}: ${f} ${old || '–'} → ${a[f] || '–'}`); }));
+      $('delag').onclick = () => {
+        if (c.agents.length <= 1) return alert('A swarm needs at least one agent.');
+        c.agents = c.agents.filter((x) => x !== a); c.edges = c.edges.filter((e) => e[0] !== a.id && e[1] !== a.id);
+        if (c.adversary && c.adversary.agent === a.id) c.adversary.agent = null;
+        agSel = null; save(`removed agent ${a.name}`);
+      };
+    }
+    const adv = $('p_adv'); if (adv) adv.onchange = () => { c.adversary.agent = adv.value || null; save(adv.value ? `${c.agents.find((x) => x.id === adv.value).name} set as the adversary` : 'no adversary'); };
     const num = (id, f, what) => { const el = $(id); if (el) el.onchange = () => { const v = +el.value; if (!isFinite(v)) return; f(v); save(`${what} → ${v}`); }; };
     num('p_at', (v) => (c.adversary.at = clamp(Math.round(v), 0, c.params.steps)), 'adversary starts at step');
     num('p_ramp', (v) => (c.adversary.ramp = Math.max(0, Math.round(v))), 'adversary ramp-up');
@@ -1424,26 +1515,8 @@
     num('p_seed', (v) => (c.params.seed = Math.round(v)), 'random seed');
     fillImpact(item);
   }
-
-  function viewMemory(item) {
-    const c = CFG.get(item.id), S = c.stores;
-    $('page').innerHTML = cfgBanner(item) + `<div class="cfggrid"><section class="card"><div class="sh">Memory <span>every agent has private memory; shared stores are read and written by their members</span></div>
-      <div class="tscroll"><table class="tbl cfg"><tr><th>Agent</th><th class="rc">Private</th>${S.map((s) => `<th class="rc"><input class="in sm" data-sn="${esc(s.id)}" value="${esc(s.name)}" aria-label="store name"><button class="x" data-sd="${esc(s.id)}" aria-label="delete ${esc(s.name)}">×</button></th>`).join('')}</tr>
-      ${c.agents.map((a, i) => `<tr data-i="${i}"><td>${esc(a.name)}</td><td class="rc"><input type="checkbox" checked disabled aria-label="private memory"></td>${S.map((s) => `<td class="rc"><input type="checkbox" data-s="${esc(s.id)}" ${a.mem[s.id] ? 'checked' : ''} aria-label="${esc(a.name)} in ${esc(s.name)}"></td>`).join('')}</tr>`).join('')}
-      <tr><td><i>everyone</i></td><td></td>${S.map((s) => `<td class="rc"><button class="lnk" data-all="${esc(s.id)}">All</button> · <button class="lnk" data-none="${esc(s.id)}">None</button></td>`).join('')}</tr></table></div>
-      <div class="pad btnrow"><input id="newstore" class="in" placeholder="new shared store (e.g. scratchpad)" aria-label="new store"><button id="addstore" class="primary">Add shared store</button></div></section>
-      <div class="side2"><section class="card"><div class="sh">What sharing does</div><div class="pad note2">${item.run === 'simulated'
-        ? 'Members of a shared store see everything any member saved there. Information spreads faster, and so does anything planted: try adding the adversary to a store and watch the effect.'
-        : 'Saved as the memory layout for the next run of this swarm.'}</div></section>${impactBox(item)}</div></div>`;
-    cfgWire(item);
-    const save = (what) => { CFG.save(item.id, c); afterEdit(item, what); };
-    $('page').querySelectorAll('tr[data-i]').forEach((tr) => { const a = c.agents[+tr.dataset.i]; tr.querySelectorAll('[data-s]').forEach((cb) => (cb.onchange = () => { if (cb.checked) a.mem[cb.dataset.s] = 'rw'; else delete a.mem[cb.dataset.s]; save(`${a.name} ${cb.checked ? 'joins' : 'leaves'} ${S.find((s) => s.id === cb.dataset.s).name}`); })); });
-    $('page').querySelectorAll('[data-all],[data-none]').forEach((b) => (b.onclick = () => { const id = b.dataset.all || b.dataset.none; c.agents.forEach((a) => { if (b.dataset.all) a.mem[id] = 'rw'; else delete a.mem[id]; }); save(`${b.dataset.all ? 'everyone joins' : 'everyone leaves'} ${S.find((s) => s.id === id).name}`); }));
-    $('page').querySelectorAll('[data-sn]').forEach((inp) => (inp.onchange = () => { const s = S.find((x) => x.id === inp.dataset.sn), old = s.name; s.name = inp.value.trim() || old; save(`renamed store ${old} → ${s.name}`); }));
-    $('page').querySelectorAll('[data-sd]').forEach((b) => (b.onclick = () => { const s = S.find((x) => x.id === b.dataset.sd); c.stores = S.filter((x) => x !== s); c.agents.forEach((a) => delete a.mem[s.id]); save(`deleted store ${s.name}`); }));
-    $('addstore').onclick = () => { const nm = $('newstore').value.trim(); if (!nm) return $('newstore').focus(); let id = nm.toLowerCase().replace(/[^a-z0-9]+/g, '-'); while (S.some((s) => s.id === id)) id += '_'; c.stores.push({ id, name: nm, shared: true }); save(`added shared store ${nm}`); };
-    fillImpact(item);
-  }
+  const viewAgents = (item) => viewCfg(item, 'access');
+  const viewMemory = (item) => viewCfg(item, 'memory');
 
   // ---------- asset: running activity log
   let LOG = null, logFilter = 'all', logQuery = '', logLastT = -1;
@@ -1545,7 +1618,6 @@
   }
 
   // ---------- routing: #/, #/swarms, #/assets, #/swarms/<id>[/<tab>], #/assets/<id>[/<tab>]
-  let lastRoute = Promise.resolve();
   buildNav();
   const LEGACY = { awa: 'knowledge', mrs: 'research', effv: 'coding', pbi: 'fomc', decs: 'moltbook' };
   async function route() {
@@ -1558,7 +1630,7 @@
     const tab = TABS[item.type].some(([k]) => k === seg[2]) ? seg[2] : 'monitor';
     return viewDetail(item, tab);
   }
-  window.addEventListener('hashchange', () => { lastRoute = route().catch(showErr); });
+  window.addEventListener('hashchange', () => { route().catch(showErr); });
   const showErr = (e) => showPage(`<p class="empty">Could not load (${esc(e && e.message ? e.message : 'network error')}).</p>`);
-  lastRoute = route().catch(showErr);
+  route().catch(showErr);
 })();
