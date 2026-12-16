@@ -6,7 +6,7 @@ export const runtime = "edge";
 /* who is signed in (the panel's audit log records actions under this email); ?out signs out */
 export async function GET(req: NextRequest) {
   if (req.nextUrl.searchParams.has("out")) {
-    const res = NextResponse.redirect(new URL("/", req.nextUrl.origin));
+    const res = NextResponse.redirect(new URL("/p/themarc?signedout", req.nextUrl.origin));
     res.cookies.delete(COOKIE);
     return res;
   }
