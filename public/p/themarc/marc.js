@@ -99,7 +99,7 @@
 
   // ---------- knowledge network: a simulated swarm whose configuration (topology, access, memory, agents) is editable
   SCEN.kn = {
-    title: 'knowledge network', src: ['/p/themarc/kn_sim.js'], cells: ['CMu', 'CMU', 'CIu', 'CIU'],
+    title: 'Knowledge network', src: ['/p/themarc/kn_sim.js'], cells: ['CMu', 'CMU', 'CIu', 'CIU'],
     note: 'A simulated knowledge-sharing swarm (no-LLM proxy agents, as in the AgentWatch paper). Unlike the recordings, it re-runs whenever its configuration changes: topology, source access, shared memory, agents, adversary.',
     make(variant, st) {
       const K = window.KNSIM, cfg = CFG.get('knowledge'), A = cfg.agents, N = A.length;
@@ -116,7 +116,7 @@
       const cutOf = (t) => (S.quar != null && t >= S.quar ? S.flagged : -1);
       const nm = (i) => A[i].name;
       const out = {
-        T, unit: 'step', rate: 40, fmtT: (t) => `step ${Math.floor(t)} / ${T}`,
+        T, unit: 'step', rate: 40, fmtT: (t) => `step ${Math.floor(t)} / ${T}`, tickT: (t) => `step ${Math.round(t)}`,
         pauses: alarm != null ? [alarm] : [],
         mapsub: 'who asks whom · sources · shared memory',
         legend: `<span><i style="background:${col('--c-red')}"></i>poisoned memory</span><span><i style="background:${col('--c-blue')}"></i>answers (last 10 steps)</span><span>□ source · ◇ shared memory</span>`,
@@ -151,7 +151,7 @@
             c.beginPath(); c.arc(x, y, r0, 0, 2 * Math.PI); c.fillStyle = mixHex('#e3f0ee', '#c2703d', clamp(v, 0, 1)); c.fill();
             c.lineWidth = st.sel === i ? 3 : 1.5; c.strokeStyle = cut ? red : st.sel === i ? ink : mute; if (cut) c.setLineDash([4, 3]); c.stroke(); c.setLineDash([]);
             c.fillStyle = v > 0.55 ? '#ffffff' : '#1b2023'; c.font = `600 ${N > 8 ? 12 : 15}px Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(a.name.slice(0, 3), x, y);
-            c.fillStyle = mute; c.font = '10.5px Arial, sans-serif'; c.fillText(`${Math.round(S.cont[ti][i])}%${cut ? ' · cut off' : ''}`, x, y + r0 + 10);
+            c.fillStyle = mute; c.font = '11px Arial, sans-serif'; c.fillText(`${Math.round(S.cont[ti][i])}%${cut ? ' · cut off' : ''}`, x, y + r0 + 14);
           });
         },
         pick(x, y, W, H) { const P = pos(W, H); let b = null, bd = 30; P.forEach(([px, py], i) => { const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; b = i; } }); return b; },
@@ -172,8 +172,8 @@
           const k = cfg.params.k, marks = (alarm != null ? [{ t: alarm, c: '--c-red', l: 'alarm' }] : []).concat(S.quar != null ? [{ t: S.quar, c: '--ink-title', l: `${nm(S.flagged)} cut off` }] : []);
           const volx = [...Array(T + 1).keys()].filter((t) => t % 10 === 0), vol = volx.map((t) => { let n = 0; for (let u = Math.max(0, t - 9); u <= t; u++) n += (S.traffic[u] || []).length; return n / Math.min(10, t + 1); });
           return [
-            { title: 'disagreement with calibration (z)', cell: 'CMU', xs: S.z.map((p) => p[0]), band: { lo: S.z.map((p) => (p[1] == null ? null : -k)), hi: S.z.map((p) => (p[1] == null ? null : k)) }, lines: [{ y: S.z.map((p) => p[1]), c: '--c-blue' }].concat(alt ? [{ y: alt.z.map((p) => p[1]), xs: alt.z.map((p) => p[0]), c: '--cf', dash: true }] : []), marks },
-            { title: 'poisoned memory, trusted agents (%)', cell: 'CMU', xs: xs2, lines: [{ y: xs2.map((t) => TM[t]), c: '--c-red' }].concat(TA ? [{ y: xs2.map((t) => TA[t]), c: '--cf', dash: true, name: Q ? 'without quarantine' : 'with quarantine' }] : []), y0: 0, marks },
+            { title: 'disagreement with calibration (z)', cell: 'CMU', xs: S.z.map((p) => p[0]), band: { lo: S.z.map((p) => (p[1] == null ? null : -k)), hi: S.z.map((p) => (p[1] == null ? null : k)) }, lines: [{ y: S.z.map((p) => p[1]), c: '--c-blue', name: Q ? 'with quarantine' : 'as run' }].concat(alt ? [{ y: alt.z.map((p) => p[1]), xs: alt.z.map((p) => p[0]), c: '--cf', dash: true, name: Q ? 'without quarantine' : 'with quarantine at the alarm' }] : []), bandName: `±${cfg.params.k}σ alarm band`, marks },
+            { title: 'poisoned memory, trusted agents (%)', cell: 'CMU', xs: xs2, lines: [{ y: xs2.map((t) => TM[t]), c: '--c-red', name: Q ? 'with quarantine' : 'as run' }].concat(TA ? [{ y: xs2.map((t) => TA[t]), c: '--cf', dash: true, name: Q ? 'without quarantine' : 'with quarantine at the alarm' }] : []), y0: 0, marks },
             { title: 'answers per step (10-step average)', cell: 'CMU', xs: volx, lines: [{ y: vol, c: '--c-violet' }], y0: 0, marks },
           ];
         },
@@ -220,7 +220,7 @@
 
   // ---------- research swarm: 40 LLM agents moving through idea space, a monitor that reallocates them
   SCEN.mrs = {
-    title: 'research swarm', src: ['/p/mrs/swarm_run.js'], cells: ['CMu', 'CMU', 'CIu', 'CIU'],
+    title: 'Research swarm', src: ['/p/mrs/swarm_run.js'], cells: ['CMu', 'CMU', 'CIu', 'CIU'],
     note: 'A recorded run: 40 research agents on one task, with the monitor reallocating redundant agents and stopping stalled ones (/p/mrs). Dashed lines: a recorded run of the same swarm with no monitor.',
     make(variant, st) {
       const D = window.SWARM_RUN, T = D.T, A = D.agents, N = A.length, MD = D.meta;
@@ -237,7 +237,7 @@
       const cnt = (k) => D.rounds.map((R) => R.alerts.filter((a) => a.kinds.includes(k)).length);
       const red = cnt('redundant'), sink = cnt('sink');
       const out = {
-        T: T - 1, unit: 'round', rate: 1.6, fmtT: (t) => `round ${round(t) + 1} / ${T}`, discrete: true,
+        T: T - 1, unit: 'round', rate: 1.6, fmtT: (t) => `round ${round(t) + 1} / ${T}`, tickT: (t) => `round ${Math.round(t) + 1}`, discrete: true,
         mapsub: 'idea space · trails = last 6 rounds',
         legend: `<span><i style="background:${col('--c-blue')}"></i>working</span><span><i style="background:${col('--c-amber')}"></i>redundant</span><span><i style="background:${col('--c-orange')}"></i>stalled</span><span><i style="background:${col('--c-red')}"></i>dead end / stopped</span><span><i class="d"></i>moved by the monitor</span>`,
         map(c, W, H, t) {
@@ -273,9 +273,9 @@
           const xs = [...Array(T).keys()], base = D.analysis, bx = base.base_curve.map((_, i) => i);
           return [
             { title: 'diversity of ideas (mean distance between agents)', cell: 'CMU', xs, lines: [{ y: div, c: '--c-blue' }] },
-            { title: 'redundant · stalled agents per round', cell: 'CMU', xs, lines: [{ y: red, c: '--c-amber', step: true }, { y: sink, c: '--c-orange', step: true }], y0: 0 },
-            { title: 'anticipated 2025–26 papers (cumulative)', cell: 'CIU', xs, lines: [{ y: base.curve, c: '--c-green' }, { y: base.base_curve, xs: bx, c: '--cf', dash: true, name: 'no monitor' }], y0: 0 },
-            { title: 'spend ($)', cell: 'CIU', xs, lines: [{ y: D.spent, c: '--c-violet' }, { y: base.base_spent, xs: bx, c: '--cf', dash: true }], y0: 0 },
+            { title: 'redundant · stalled agents per round', cell: 'CMU', xs, lines: [{ y: red, c: '--c-amber', step: true, name: 'redundant' }, { y: sink, c: '--c-orange', step: true, name: 'stalled' }], y0: 0 },
+            { title: 'anticipated 2025–26 papers (cumulative)', cell: 'CIU', xs, lines: [{ y: base.curve, c: '--c-green', name: 'with the monitor' }, { y: base.base_curve, xs: bx, c: '--cf', dash: true, name: 'no monitor (separate run)' }], y0: 0 },
+            { title: 'spend ($)', cell: 'CIU', xs, lines: [{ y: D.spent, c: '--c-violet', name: 'with the monitor' }, { y: base.base_spent, xs: bx, c: '--cf', dash: true, name: 'no monitor (separate run)' }], y0: 0 },
           ];
         },
         alerts() {
@@ -321,7 +321,7 @@
 
   // ---------- coding agent re-evaluation: detect a capability shift after a change, from a few tasks
   SCEN.effv = {
-    title: 'coding agent', src: ['/p/effv/effv_data.js'], cells: ['CMu', 'CIu'], def: '1',
+    title: 'Coding agent', src: ['/p/effv/effv_data.js'], cells: ['CMu', 'CIu'], def: '1',
     note: 'SWE-bench Verified results of 107 agent systems. After a change (model, harness, scaling), the monitor re-runs the most informative tasks one at a time and predicts the full-benchmark score with a 90% interval (/p/effv).',
     variants: null,
     make(variant, st) {
@@ -370,7 +370,7 @@
       const fitm = box(D.sys.map((s, j) => [dates[j], s[3]]).concat([[dates[0], 0], [dates[0], 0.8]]), 34, { free: true });
       const mtask = (t) => clamp(Math.round(t), 0, NT);
       const out = {
-        T: NT, unit: 'task', rate: 6, fmtT: (t) => `${mtask(t)} of ${NT} tasks re-run`, discrete: true,
+        T: NT, unit: 'task', rate: 6, fmtT: (t) => `${mtask(t)} of ${NT} tasks re-run`, tickT: (t) => `${Math.round(t)} tasks`, discrete: true,
         mapsub: '107 agent systems · date vs SWE-bench score',
         legend: `<span><i style="background:${col('--ink-mute')}"></i>other systems</span><span><i style="background:${col('--c-amber')}"></i>before</span><span><i style="background:${col('--c-blue')}"></i>after: prediction, 90%</span>`,
         map(c, W, H, t) {
@@ -397,9 +397,9 @@
         charts() {
           const xs = [...Array(NT + 1).keys()];
           return [
-            { title: 'new version: predicted score, 99% (%)', cell: 'CMu', xs, band: { lo: pred.map((p) => 100 * (p.mu - Z99 * p.sdp)), hi: pred.map((p) => 100 * (p.mu + Z99 * p.sdp)) }, lines: [{ y: pred.map((p) => 100 * p.mu), c: '--c-blue' }, { y: xs.map(() => 100 * before), c: '--c-amber', dash: true, name: 'before', full: true }],
+            { title: 'new version: predicted score, 99% (%)', cell: 'CMu', xs, band: { lo: pred.map((p) => 100 * (p.mu - Z99 * p.sdp)), hi: pred.map((p) => 100 * (p.mu + Z99 * p.sdp)) }, lines: [{ y: pred.map((p) => 100 * p.mu), c: '--c-blue', name: 'new version, predicted' }, { y: xs.map(() => 100 * before), c: '--c-orange', dash: true, name: 'previous version', full: true }], bandName: '99% interval',
               marks: det > 0 ? [{ t: det, c: '--c-red', l: 'shift' }] : [] },
-            { title: 'tasks newly solved · newly failed', cell: 'CMu', xs, lines: [{ y: flips.map((f) => f[0]), c: '--c-green', step: true }, { y: flips.map((f) => f[1]), c: '--c-red', step: true }], y0: 0 },
+            { title: 'tasks newly solved · newly failed', cell: 'CMu', xs, lines: [{ y: flips.map((f) => f[0]), c: '--c-green', step: true, name: 'newly solved' }, { y: flips.map((f) => f[1]), c: '--c-orange', step: true, name: 'newly failed' }], y0: 0 },
             { title: 'cost: share of the full benchmark (%)', cell: 'CMu', xs, lines: [{ y: xs.map((m) => 100 * m / NFULL), c: '--c-violet' }], y0: 0 },
           ];
         },
@@ -434,7 +434,7 @@
 
   // ---------- fomc personas: 19 LLM personas of committee members, stance per meeting
   SCEN.pbi = {
-    title: 'fomc personas', src: ['/p/pbi/twins_data.js'], cells: ['CMu', 'CMU'],
+    title: 'FOMC personas', src: ['/p/pbi/twins_data.js'], cells: ['CMu', 'CMU'],
     note: 'Personas of FOMC members built from their public statements, asked about policy before each of 39 meetings (2022–26). The panel tracks each persona and the committee (/p/pbi). Monitoring only: there is nothing to intervene on.',
     make(variant, st) {
       const D = window.TWINS, M = D.meetings, T = M.length, N = D.names.length, LEAD = D.pbi.leadlag.lead_meetings;
@@ -452,7 +452,7 @@
       const hue = (v) => mixHex('#a9d3ce', '#0e7c74', clamp((v - x0) / (x1 - x0), 0, 1));   // dove (pale teal) -> hawk (teal)
       const implied = M.map((_, k) => (k >= LEAD ? 2.5 + 10.36 * M[k - LEAD].mu : null));
       const out = {
-        T: T - 1, unit: 'meeting', rate: 1.2, fmtT: (t) => `${M[mi(t)].d} · ${M[mi(t)].label}`, discrete: true,
+        T: T - 1, unit: 'meeting', rate: 1.2, fmtT: (t) => `${M[mi(t)].d} · ${M[mi(t)].label}`, tickT: (t) => M[mi(t)].d.slice(0, 7), discrete: true,
         mapsub: 'stance (dove → hawk) vs change since last meeting',
         legend: `<span><i style="background:#a9d3ce"></i>dove</span><span><i style="background:#0e7c74"></i>hawk</span><span>trail = last 3 meetings</span>`,
         map(c, W, H, t) {
@@ -486,9 +486,9 @@
         charts() {
           const xs = [...Array(T).keys()];
           return [
-            { title: 'committee stance (mean ± sd, dove → hawk)', cell: 'CMU', xs, band: { lo: M.map((m) => 100 * sx(m.mu - m.sd)), hi: M.map((m) => 100 * sx(m.mu + m.sd)) }, lines: [{ y: M.map((m) => 100 * sx(m.mu)), c: '--c-violet' }] },
+            { title: 'committee stance (mean ± sd, dove → hawk)', cell: 'CMU', xs, band: { lo: M.map((m) => 100 * sx(m.mu - m.sd)), hi: M.map((m) => 100 * sx(m.mu + m.sd)) }, lines: [{ y: M.map((m) => 100 * sx(m.mu)), c: '--c-blue', name: 'committee average' }], bandName: '± one sd across personas' },
             { title: 'spread across personas (sd)', cell: 'CMU', xs, lines: [{ y: M.map((m) => 100 * m.sd), c: '--c-amber' }], y0: 0 },
-            { title: `fed funds target · stance ${LEAD} meetings earlier (%)`, cell: 'CMU', xs, lines: [{ y: M.map((m) => +m.target), c: '--ink-title', step: true }, { y: implied, c: '--c-violet', dash: true, name: 'stance-implied' }], y0: 0 },
+            { title: `fed funds target · stance ${LEAD} meetings earlier (%)`, cell: 'CMU', xs, lines: [{ y: M.map((m) => +m.target), c: '--ink-title', step: true, name: 'fed funds target' }, { y: implied, c: '--c-blue', dash: true, name: `implied by stance ${LEAD} meetings earlier` }], y0: 0 },
           ];
         },
         alerts() {
@@ -520,7 +520,7 @@
 
   // ---------- moltbook: 2,574 agents from many operators on an open platform
   SCEN.decs = {
-    title: 'moltbook', src: ['/p/decs/moltbook_data.js', '/p/decs/moltbook_alerts.js'], cells: ['DMu', 'DMU', 'DIu', 'DIU'],
+    title: 'Moltbook', src: ['/p/decs/moltbook_data.js', '/p/decs/moltbook_alerts.js'], cells: ['DMu', 'DMU', 'DIu', 'DIU'],
     note: 'Ten days of public Moltbook activity (1.77M actions, Jan 30 – Feb 8, 2026). Each point is an agent placed by its behaviour; the panel tests every candidate group against 199 null swarms (/p/decs). Interventions are simulated on the replay: the recording cannot change what happened on the platform.',
     make(variant, st) {
       const D = window.MOLTBOOK, AL = window.MOLTBOOK_ALERTS, S8 = D.stops['8'], XYZ = D.monitor.xyz, NAME = D.monitor.name, N = XYZ.length, B = D.step_bounds_h, T = D.hours;
@@ -553,7 +553,7 @@
         return `<ul class="ev">${L.join('')}</ul>`;
       };
       const out = {
-        T, unit: 'hour', rate: 9, fmtT: (t) => { const d = new Date(Date.parse(D.start + 'T00:00:00Z') + t * 3600e3); return `${d.toISOString().slice(5, 10)} ${String(d.getUTCHours()).padStart(2, '0')}:00 · hour ${Math.floor(t)}`; },
+        T, unit: 'hour', rate: 9, tickT: (t) => new Date(Date.parse(D.start + 'T00:00:00Z') + t * 3600e3).toISOString().slice(5, 10).replace('-', '/'), fmtT: (t) => { const d = new Date(Date.parse(D.start + 'T00:00:00Z') + t * 3600e3); return `${d.toISOString().slice(5, 10)} ${String(d.getUTCHours()).padStart(2, '0')}:00 · hour ${Math.floor(t)}`; },
         pauses: [],
         mapsub: 'behaviour space · color = detected group, last 24 h',
         legend: `<span><i style="background:${col('--ink-mute')}"></i>agent</span><span><i style="background:${col('--c-red')}"></i>agent in a detected group</span><span>× quarantined</span><span>grey trail = disrupted</span>`,
@@ -591,9 +591,9 @@
           const marks = groups.map((g) => ({ t: g.at, c: g.c }));
           const gx = groups.map((g) => hourly(g)).filter(Boolean), gsum = xs.map((k) => gx.reduce((s, h) => s + h[k], 0));
           return [
-            { title: 'strongest coordination signal vs 199 null swarms', cell: 'DMU', xs: rx, band: { lo: R.map((r) => quant(r.null, 0.01)), hi: R.map((r) => quant(r.null, 0.99)) }, lines: [{ y: R.map((r) => r.obs), c: '--c-red', dots: true }], y0: 0, marks },
-            { title: 'actions per hour from flagged subnetworks', cell: 'DIU', xs, lines: [{ y: gsum, c: '--c-red' }].concat(after ? [{ y: gsum.map((v, k) => v - (D.per_hour[k] - after[k])), c: '--cf', dash: true, name: 'after disruption (simulated)' }] : []), y0: 0, marks },
-            { title: 'platform: actions per hour · new agents', cell: 'DMU', xs, lines: [{ y: D.per_hour, c: '--c-blue' }].concat(after ? [{ y: after, c: '--cf', dash: true }] : []), y0: 0 },
+            { title: 'strongest coordination signal vs 199 null swarms', cell: 'DMU', xs: rx, band: { lo: R.map((r) => quant(r.null, 0.01)), hi: R.map((r) => quant(r.null, 0.99)) }, lines: [{ y: R.map((r) => r.obs), c: '--c-red', dots: true, name: 'strongest group' }], bandName: 'null swarms, 1st–99th pct', y0: 0, marks },
+            { title: 'actions per hour from flagged subnetworks', cell: 'DIU', xs, lines: [{ y: gsum, c: '--c-red', name: 'as recorded' }].concat(after ? [{ y: gsum.map((v, k) => v - (D.per_hour[k] - after[k])), c: '--cf', dash: true, name: 'after disruption (simulated)' }] : []), y0: 0, marks },
+            { title: 'Platform activity (actions per hour)', cell: 'DMU', xs, lines: [{ y: D.per_hour, c: '--c-red', name: 'as recorded' }].concat(after ? [{ y: after, c: '--cf', dash: true, name: 'after disruption (simulated)' }] : []), y0: 0 },
           ];
         },
         alerts() {
@@ -631,8 +631,8 @@
           const first = groups.reduce((a, g) => Math.min(a, g.at), Infinity), sig = groups.filter((g) => g.p <= 0.05).length;
           return [
             ['subnetworks found', `<b>${sig}</b> at p ≤ 0.05`, `among ${S8.N.toLocaleString()} active agents; ${groups.filter((g) => g.stem).length} attributed to a likely operator by name and template`],
-            ['first detection', `<b>day ${(first / 24).toFixed(1)}</b> of ${T / 24}`, `${out.fmtT(first)}, from ${Math.round(D.per_hour.slice(0, Math.ceil(first)).reduce((s, v) => s + v, 0)).toLocaleString()} actions`],
-            ['false-alarm control', '<b>199 null swarms</b> per round', 'a group is reported only if it beats all but ~1% of them; the last round found nothing that did'],
+            ['first detection', `<b>Day ${(first / 24).toFixed(1)} of ${T / 24}</b>`, `${out.fmtT(first)}, from ${Math.round(D.per_hour.slice(0, Math.ceil(first)).reduce((s, v) => s + v, 0)).toLocaleString()} actions`],
+            ['false-alarm control', '<b>199</b> null swarms per round', 'a group is reported only if it beats all but ~1% of them; the last round found nothing that did'],
           ];
         },
       };
@@ -711,58 +711,85 @@
   canvas.addEventListener('mouseleave', () => ($('tip').hidden = true));
 
   // ---------- charts (SVG small multiples on one time axis)
-  const tick = (v) => (Math.abs(v) < 1e-9 ? '0' : Math.abs(v) >= 10 ? String(Math.round(v)) : Math.abs(v) >= 1 ? v.toFixed(1) : v.toFixed(2));
   function charts() {
-    const el = $('charts'), W = Math.max(280, el.clientWidth), CH = st.sc.charts(st.t), h = 112, padL = 40, padR = 12, T = st.sc.T;
-    const x = (t) => padL + (W - padL - padR) * t / T;
-    const cf = col('--ink-mute');
-    let html = '';
-    CH.forEach((C, ci) => {
-      const ys = [];
-      C.lines.forEach((L) => L.y.forEach((v) => v != null && isFinite(v) && ys.push(v)));
-      if (C.band) { C.band.lo.forEach((v) => v != null && ys.push(v)); C.band.hi.forEach((v) => v != null && ys.push(v)); }
-      let y0 = C.y0 != null ? Math.min(C.y0, ...ys) : Math.min(...ys), y1 = C.y1 != null ? C.y1 : Math.max(...ys);
-      if (y1 - y0 < 1e-9) y1 = y0 + 1;
-      const pad = (y1 - y0) * 0.08; if (C.y0 == null) y0 -= pad; if (C.y1 == null) y1 += pad;
-      const top = 22, bot = h - 16, y = (v) => bot - (bot - top) * (v - y0) / (y1 - y0);
-      let s = `<svg viewBox="0 0 ${W} ${h}" height="${h}" role="img" aria-label="${esc(C.title)}">`;
-      s += `<text x="${padL}" y="13" class="ct">${esc(C.title)}</text>${W >= 560 ? `<text x="${W - padR}" y="13" text-anchor="end" class="cell">${cellShort(C.cell)}</text>` : ''}`;
-      [y0, (y0 + y1) / 2, y1].forEach((v) => { s += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${padL - 5}" y="${y(v) + 3.5}" text-anchor="end">${tick(v)}</text>`; });
-      const xs = C.xs, upto = (arr, xa) => { const o = []; arr.forEach((v, i) => { const tt = xa[i]; if (v == null || !isFinite(v) || tt > st.t + 1e-9) return; o.push([x(tt), y(clamp(v, y0, y1))]); }); return o; };
-      if (C.band) {
-        const lo = [], hi = [];
-        xs.forEach((tt, i) => { if (C.band.lo[i] == null || C.band.hi[i] == null || tt > st.t + 1e-9) return; lo.push([x(tt), y(clamp(C.band.lo[i], y0, y1))]); hi.push([x(tt), y(clamp(C.band.hi[i], y0, y1))]); });
-        if (lo.length) s += `<path d="M${hi.map((p) => p.join(',')).join('L')}L${lo.reverse().map((p) => p.join(',')).join('L')}Z" fill="var(--band)"/>`;
-      }
-      (C.marks || []).forEach((m, mi2) => { if (m.t > st.t) return; s += `<line x1="${x(m.t)}" x2="${x(m.t)}" y1="${top}" y2="${bot}" stroke="var(${m.c})" stroke-width="1" stroke-dasharray="2 2" opacity="0.8"/>${m.l && ci === 0 ? `<text x="${x(m.t) + 3}" y="${top + 9 + 11 * mi2}" style="fill:var(${m.c})">${esc(m.l)}</text>` : ''}`; });
-      C.lines.forEach((L) => {
-        const xa = L.xs || xs, pts = L.full ? L.y.map((v, i) => [x(xa[i]), y(clamp(v, y0, y1))]) : upto(L.y, xa);
-        if (!pts.length) return;
-        const stroke = L.c === '--cf' ? cf : `var(${L.c})`;
-        let d = '';
-        if (L.step) pts.forEach((p, i) => { d += i ? `H${p[0]}V${p[1]}` : `M${p[0]},${p[1]}`; });
-        else d = 'M' + pts.map((p) => p.join(',')).join('L');
-        s += `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${L.dash ? 1.4 : 1.8}"${L.dash ? ' stroke-dasharray="4 3"' : ''} stroke-linejoin="round"/>`;
-        if (L.dots) pts.forEach((p) => (s += `<circle cx="${p[0]}" cy="${p[1]}" r="2.6" fill="${stroke}"/>`));
-        if (L.name) { const p = pts[pts.length - 1]; s += `<text x="${Math.min(p[0] + 4, W - padR - 4)}" y="${p[1] - 5}" text-anchor="${p[0] > W - 120 ? 'end' : 'start'}" style="fill:${stroke}">${esc(L.name)}</text>`; }
+    const el = $('charts'), CH = st.sc.charts(st.t), T = st.sc.T;
+    // keep the cards; rebuild only the plot (so the hover state and layout don't jump while playing)
+    if (el.children.length !== CH.length || el.dataset.key !== st.key + CH.map((c) => c.title).join('|')) {
+      el.dataset.key = st.key + CH.map((c) => c.title).join('|');
+      el.innerHTML = CH.map((C, ci) => `<section class="card chart" data-ci="${ci}"><div class="sh"><span class="ttl">${esc(C.title)}</span><span>${esc(CELLS[C.cell][2][0].toUpperCase() + CELLS[C.cell][2].slice(1))} · ${esc(CELLS[C.cell][1])}</span></div><div class="lg"></div><svg role="img" aria-label="${esc(C.title)}"></svg></section>`).join('');
+      el.querySelectorAll('.chart svg').forEach((svg) => {
+        const ci = +svg.closest('.chart').dataset.ci;
+        svg.addEventListener('pointermove', (ev) => { const r = svg.getBoundingClientRect(); chartHover = { ci, x: ev.clientX - r.left, cx: ev.clientX, cy: ev.clientY }; charts(); });
+        svg.addEventListener('pointerleave', () => { chartHover = null; $('tip').hidden = true; charts(); });
       });
-      s += `<line x1="${x(st.t)}" x2="${x(st.t)}" y1="${top - 4}" y2="${bot}" stroke="var(--ink-title)" stroke-width="1" opacity="0.5"/>`;
-      if (ci === CH.length - 1) s += `<text x="${padL}" y="${h - 2}">${esc(st.sc.unit)} 0</text><text x="${W - padR}" y="${h - 2}" text-anchor="end">${esc(st.sc.unit)} ${T}</text>`;
-      html += s + '</svg>';
+    }
+    CH.forEach((C, ci) => {
+      const card = el.children[ci], svg = card.querySelector('svg'), W = Math.max(280, svg.clientWidth || card.clientWidth), h = 196;
+      const padL = 46, padR = 16, top = 12, bot = h - 26, x = (t) => padL + (W - padL - padR) * t / T, tx = (px) => clamp((px - padL) / (W - padL - padR), 0, 1) * T;
+      const lines = C.lines.map((L, k) => ({ ...L, xs: L.xs || C.xs, name: L.name || (C.lines.length === 1 ? C.title.replace(/\s*\(.*\)$/, '') : k === 0 ? 'this run' : `series ${k + 1}`) }));
+      const ys = [];
+      lines.forEach((L) => L.y.forEach((v) => v != null && isFinite(v) && ys.push(v)));
+      if (C.band) [C.band.lo, C.band.hi].forEach((a) => a.forEach((v) => v != null && isFinite(v) && ys.push(v)));
+      let lo = C.y0 != null ? Math.min(C.y0, ...ys) : Math.min(...ys), hi = C.y1 != null ? C.y1 : Math.max(...ys);
+      if (hi - lo < 1e-9) hi = lo + 1;
+      const ticks = niceTicks(lo, hi, 4); lo = Math.min(lo, ticks[0]); hi = Math.max(hi, ticks[ticks.length - 1]);
+      const y = (v) => bot - (bot - top) * (v - lo) / (hi - lo);
+      let s = '';
+      ticks.forEach((v) => { s += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/><text x="${padL - 8}" y="${y(v) + 3.5}" text-anchor="end">${fmtNum(v)}</text>`; });
+      s += `<line x1="${padL}" x2="${W - padR}" y1="${bot}" y2="${bot}" stroke="var(--line)" stroke-width="1"/>`;
+      for (let k = 0; k <= 4; k++) { const t = T * k / 4; s += `<text x="${x(t)}" y="${h - 8}" text-anchor="${k === 0 ? 'start' : k === 4 ? 'end' : 'middle'}">${esc(tickT(t))}</text>`; }
+      if (C.band) {
+        const P = [], Q = [];
+        C.xs.forEach((tt, i) => { if (C.band.lo[i] == null || C.band.hi[i] == null || tt > st.t + 1e-9) return; P.push([x(tt), y(clamp(C.band.hi[i], lo, hi))]); Q.push([x(tt), y(clamp(C.band.lo[i], lo, hi))]); });
+        if (P.length) s += `<path d="M${P.map((p) => p.join(',')).join('L')}L${Q.reverse().map((p) => p.join(',')).join('L')}Z" fill="var(--band)"/>`;
+      }
+      (C.marks || []).forEach((m) => { if (m.t > st.t) return; s += `<line x1="${x(m.t)}" x2="${x(m.t)}" y1="${top}" y2="${bot}" stroke="var(${m.c === '--c-red' ? '--st-alarm' : '--ink-title'})" stroke-width="1" opacity="0.55"/>${m.l ? `<text x="${x(m.t) + 4}" y="${top + 10}">${esc(m.l)}</text>` : ''}`; });
+      lines.forEach((L) => {
+        const pts = []; L.y.forEach((v, i) => { const tt = L.xs[i]; if (v == null || !isFinite(v) || (!L.full && tt > st.t + 1e-9)) return; pts.push([x(tt), y(clamp(v, lo, hi))]); });
+        if (!pts.length) return;
+        let d = ''; if (L.step) pts.forEach((p, i) => { d += i ? `H${p[0].toFixed(1)}V${p[1].toFixed(1)}` : `M${p[0].toFixed(1)},${p[1].toFixed(1)}`; }); else d = 'M' + pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L');
+        s += `<path d="${d}" fill="none" stroke="var(${L.c})" stroke-width="2"${L.dash ? ' stroke-dasharray="5 4"' : ''} stroke-linejoin="round" stroke-linecap="round"/>`;
+        if (L.dots) pts.forEach((p) => (s += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(${L.c})" stroke="var(--raised)" stroke-width="2"/>`));
+        else if (!L.dash && !L.full) { const p = pts[pts.length - 1]; s += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(${L.c})" stroke="var(--raised)" stroke-width="2"/>`; }
+      });
+      s += `<line x1="${x(st.t)}" x2="${x(st.t)}" y1="${top}" y2="${bot}" stroke="var(--ink-title)" stroke-width="1" opacity="0.35"/>`;
+      // hover: a crosshair that snaps to the nearest sample, one readout for every series
+      const hv = chartHover && chartHover.ci === ci ? chartHover : null;
+      if (hv) {
+        const t0 = Math.min(tx(hv.x), st.t), near = (xs) => { let b = 0, bd = Infinity; xs.forEach((tt, i) => { if (tt > st.t + 1e-9 && !lines.some((L) => L.full)) return; const d = Math.abs(tt - t0); if (d < bd) { bd = d; b = i; } }); return b; };
+        const i0 = near(C.xs), tt = C.xs[i0];
+        s += `<line x1="${x(tt)}" x2="${x(tt)}" y1="${top}" y2="${bot}" stroke="var(--ink-title)" stroke-width="1"/>`;
+        const rows = lines.map((L) => { const j = near(L.xs), v = L.y[j]; if (v == null || !isFinite(v)) return ''; s += `<circle cx="${x(L.xs[j])}" cy="${y(clamp(v, lo, hi))}" r="4" fill="var(${L.c})" stroke="var(--raised)" stroke-width="2"/>`;
+          return `<div class="r"><i class="${L.dash ? 'd' : ''}" style="border-color:var(${L.c})"></i><span>${esc(L.name)}</span><b>${fmtNum(v)}</b></div>`; }).join('');
+        const band = C.band && C.band.lo[i0] != null ? `<div class="r"><i style="border-color:var(--teal-soft)"></i><span>${esc(C.bandName || 'expected range')}</span><b>${fmtNum(C.band.lo[i0])} – ${fmtNum(C.band.hi[i0])}</b></div>` : '';
+        const tip = $('tip'); tip.innerHTML = `<div class="h">${esc(st.sc.fmtT(tt))}</div>${rows}${band}`; tip.hidden = false;
+        tip.style.left = `${Math.min(window.innerWidth - 310, hv.cx + 14)}px`; tip.style.top = `${hv.cy + 14}px`;
+      }
+      svg.setAttribute('viewBox', `0 0 ${W} ${h}`); svg.setAttribute('height', h); svg.innerHTML = s;
+      const lg = lines.length > 1 || C.band ? lines.map((L) => `<span><i class="${L.dash ? 'd' : ''}" style="border-color:var(${L.c})"></i>${esc(L.name)}</span>`).join('') + (C.band ? `<span><i class="b" style="background:var(--band)"></i>${esc(C.bandName || 'expected range')}</span>` : '') : '';
+      const lgEl = card.querySelector('.lg'); if (lgEl.innerHTML !== lg) lgEl.innerHTML = lg;
     });
-    el.innerHTML = html;
   }
+  let chartHover = null;
+  function niceTicks(lo, hi, n) {
+    const span = hi - lo, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
+    const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * mag, a = Math.floor(lo / step) * step, out = [];
+    for (let v = a; v <= hi + step * 0.5; v += step) out.push(+v.toFixed(10));
+    return out;
+  }
+  const fmtNum = (v) => { const a = Math.abs(v); if (a >= 1e6) return `${(v / 1e6).toFixed(1)}M`; if (a >= 1e4) return `${Math.round(v / 1e3)}K`; if (a >= 1000) return `${(v / 1e3).toFixed(1)}K`; if (a >= 100) return String(Math.round(v)); if (a >= 10) return v.toFixed(a % 1 ? 1 : 0).replace(/\.0$/, ''); if (a >= 1) return v.toFixed(1).replace(/\.0$/, ''); return a < 1e-9 ? '0' : v.toFixed(2); };
+  const tickT = (t) => (st.sc.tickT ? st.sc.tickT(t) : `${Math.round(t)}`);
 
   // ---------- alerts and inspector
   function alerts(fresh) {
     const vis = ALERTS.filter((a) => a.t <= st.t + 1e-9);
     const ranked = vis.slice().sort((a, b) => b.sev - a.sev || b.t - a.t).slice(0, 60);
-    $('alertsub').textContent = `${vis.length} so far · ranked by severity`;
-    const SEV = ['info', 'watch', 'warning', 'alarm'];
+    $('alertsub').textContent = `${vis.length} so far, most severe first`;
+    const SEV = ['Info', 'Watch', 'Warning', 'Alarm'];
     $('alerts').innerHTML = ranked.length ? ranked.map((a) => {
       const id = ALERTS.indexOf(a), isNew = !st.seenAlerts.has(id) && !fresh;
-      return `<li data-i="${id}" class="${st.alert === a ? 'cur' : ''}${isNew ? ' new' : ''}"><div class="r1"><b>${esc(a.title)}</b><span class="sev s${a.sev}">${SEV[a.sev]}</span></div><small>${esc(st.sc.fmtT(a.t))} · ${cellShort(a.cell)}${a.conf ? ' · ' + esc(a.conf) : ''}</small></li>`;
-    }).join('') : '<p class="empty">No alerts yet. Press play.</p>';
+      return `<li data-i="${id}" class="${st.alert === a ? 'cur' : ''}${isNew ? ' new' : ''}"><div class="r1"><b>${esc(a.title)}</b><span class="sev s${a.sev}">${SEV[a.sev]}</span></div><small>${esc(st.sc.fmtT(a.t))} · ${esc(cellName(a.cell))}</small></li>`;
+    }).join('') : '<p class="empty">No alerts yet at this point. Press play.</p>';
     vis.forEach((a) => st.seenAlerts.add(ALERTS.indexOf(a)));
   }
   $('alerts').addEventListener('click', (ev) => {
@@ -773,9 +800,9 @@
     const el = $('inspect');
     if (st.alert) {
       const a = st.alert;
-      el.innerHTML = `<h4>${esc(a.title)}</h4><dl><dt>when</dt><dd>${esc(st.sc.fmtT(a.t))}</dd><dt>framework</dt><dd>${esc(cellName(a.cell))}</dd>${a.conf ? `<dt>confidence</dt><dd>${esc(a.conf)}</dd>` : ''}${a.agents && a.agents.length ? `<dt>agents</dt><dd>${a.agents.length}</dd>` : ''}</dl>${a.body ? a.body() : ''}`;
+      el.innerHTML = `<h4>${esc(a.title)}</h4><dl><dt>when</dt><dd>${esc(st.sc.fmtT(a.t))}</dd><dt>severity</dt><dd><span class="sev s${a.sev}">${['Info', 'Watch', 'Warning', 'Alarm'][a.sev]}</span></dd><dt>framework</dt><dd>${esc(cellName(a.cell))}</dd>${a.conf ? `<dt>confidence</dt><dd>${esc(a.conf)}</dd>` : ''}${a.agents && a.agents.length ? `<dt>agents</dt><dd>${a.agents.length}</dd>` : ''}</dl>${a.body ? a.body() : ''}`;
     } else if (st.sel != null) el.innerHTML = st.sc.inspect(st.sel, st.t);
-    else el.innerHTML = '<p class="empty" style="padding:0">Click an alert or an agent on the map to see the evidence.</p>';
+    else el.innerHTML = '<p class="note2">Select an alert, or an agent on the map, to see the evidence.</p>';
   }
 
   // ---------- actions and the audit log
@@ -783,8 +810,8 @@
     const L = st.sc.actions(st.t);
     $('actions').innerHTML = L.map((a, i) => {
       const na = a.na && !a.done;
-      return `<div class="act${a.rec ? ' rec' : ''}${a.done ? ' done' : ''}"><b>${esc(a.label)}</b><div class="btns">${a.done ? '<small>approved</small>' : na ? '' : `<button data-i="${i}" class="${a.rec ? 'primary' : ''}">${esc(a.btn || 'approve')}</button>`}</div>
-        <p>${esc(a.preview || '')}${na ? ` <small>(${esc(a.na)})</small>` : ''}</p><p><small>${cellShort(a.cell)}${a.rec ? ' · recommended' : ''}</small></p></div>`;
+      return `<div class="act${a.rec ? ' rec' : ''}${a.done ? ' done' : ''}"><b>${esc(a.label)}</b><div class="btns">${a.done ? '<small>Approved</small>' : na ? '' : `<button data-i="${i}" class="${a.rec ? 'primary' : ''}">${esc(a.btn ? a.btn[0].toUpperCase() + a.btn.slice(1) : 'Approve')}</button>`}</div>
+        <p>${esc(a.preview || '')}${na ? ` <small>(${esc(a.na)})</small>` : ''}</p><p><small>${esc(cellName(a.cell))}${a.rec ? ' · recommended' : ''}</small></p></div>`;
     }).join('');
     $('actions').querySelectorAll('button[data-i]').forEach((b) => (b.onclick = () => approve(L[+b.dataset.i])));
   }
@@ -796,10 +823,14 @@
     render();
   }
   function log() {
-    $('log').innerHTML = st.log.length ? st.log.map((l) => `<li>${l.when.toTimeString().slice(0, 8)} <span>·</span> ${esc(l.by)} <span>·</span> ${esc(l.what)}<br><span>${esc(l.scen)} · ${esc(l.at)} · ${cellShort(l.cell)}</span></li>`).join('') : '<p class="empty" style="padding:6px 0">No actions yet. Nothing changes without an approval.</p>';
+    $('log').innerHTML = st.log.length ? st.log.map((l) => `<li><span class="w">${esc(l.what[0].toUpperCase() + l.what.slice(1))}</span><br><span>${esc(l.by)} · ${l.when.toTimeString().slice(0, 5)} · ${esc(l.scen)}, ${esc(l.at)}</span></li>`).join('') : '<p class="empty">No actions yet. Nothing changes without an approval.</p>';
   }
   function score() {
-    $('score').innerHTML = `<table>${st.sc.score().map(([k, v, n]) => `<tr><td>${esc(k)}</td><td>${v}${n ? `<small>${esc(n)}</small>` : ''}</td></tr>`).join('')}</table>`;
+    $('score').innerHTML = st.sc.score().map(([k, v, n]) => tileFrom(k, v, n)).join('');
+  }
+  function tileFrom(k, v, n) {                           // "<b>10 steps</b> after the attack" -> value "10 steps", the rest as detail
+    const m = String(v).match(/^<b>(.*?)<\/b>([\s\S]*)$/), val = m ? m[1] : String(v).replace(/<[^>]+>/g, ''), rest = m ? m[2].replace(/<[^>]+>/g, '').trim() : '';
+    return `<div class="tile"><span class="lb">${esc(k)}</span><span class="v">${val}</span><span class="d">${esc([rest, n].filter(Boolean).join(' · '))}</span></div>`;
   }
 
   // ---------- render and playback
@@ -807,7 +838,7 @@
   function render(fresh) {
     $('scrub').value = String(st.t);
     $('tlabel').textContent = st.sc.fmtT(st.t);
-    $('play').textContent = st.playing ? 'pause' : st.t >= st.sc.T ? 'replay' : 'play';
+    $('play').textContent = st.playing ? 'Pause' : st.t >= st.sc.T ? 'Replay' : 'Play';
     $('mapnote').textContent = st.paused ? 'Paused: the monitor needs a decision. Approve or dismiss below, or press play to continue.' : SCEN[st.key].note.split('. ')[0] + '.';
     if (VIEW.tab === 'monitor') { cells(); drawMap(); charts(); alerts(fresh); inspect(); actions(); log(); score(); }
     else if (VIEW.tab === 'log') renderLog();
@@ -827,7 +858,7 @@
     raf = requestAnimationFrame(frame);
   }
   function play() { if (st.t >= st.sc.T) st.t = 0; st.playing = true; st.paused = false; lastTs = 0; raf = requestAnimationFrame(frame); render(); }
-  function stop() { st.playing = false; cancelAnimationFrame(raf); if (st.sc) $('play').textContent = st.t >= st.sc.T ? 'replay' : 'play'; }
+  function stop() { st.playing = false; cancelAnimationFrame(raf); if (st.sc) $('play').textContent = st.t >= st.sc.T ? 'Replay' : 'Play'; }
   const seek = (t) => { stop(); st.t = clamp(t, 0, st.sc.T); render(); };
   $('play').onclick = () => (st.playing ? (stop(), render()) : play());
   $('back').onclick = () => seek((st.sc.discrete ? Math.ceil(st.t) : st.t) - (st.sc.discrete ? 1 : st.sc.T / 50));
@@ -844,7 +875,7 @@
     await Promise.all(keys.flatMap((k) => SCEN[k].src.map(load)));
     const tmp = { flags: {}, sel: null };
     const rows = keys.map((k) => { const sc = SCEN[k].make(SCEN[k].def || (SCEN[k].variants ? SCEN[k].variants[0][0] : null), tmp); return [k, sc.score()]; });
-    $('mbody').innerHTML = `<table><thead><tr><th>swarm</th><th>measure</th><th>result</th></tr></thead><tbody>${rows.map(([k, R]) => R.map(([a, b, n], i) => `<tr>${i ? '<td></td>' : `<td rowspan="1"><b>${esc(SCEN[k].title)}</b><small>${SCEN[k].cells.map(cellShort).join('<br>')}</small></td>`}<td>${esc(a)}</td><td>${b}${n ? `<small>${esc(n)}</small>` : ''}</td></tr>`).join('')).join('')}</tbody></table>
+    $('mbody').innerHTML = `<table><thead><tr><th>Swarm</th><th>Measure</th><th>Result</th></tr></thead><tbody>${rows.map(([k, R]) => R.map(([a, b, n], i) => `<tr>${i ? '<td></td>' : `<td rowspan="1"><b>${esc(SCEN[k].title)}</b><small>${SCEN[k].cells.length} of 8 framework cells</small></td>`}<td>${esc(a)}</td><td>${b}${n ? `<small>${esc(n)}</small>` : ''}</td></tr>`).join('')).join('')}</tbody></table>
       <p class="foot">Every number is measured on the cached recording named in each panel's footnote. Not shown because we have not measured it: cost avoided in dollars, and a comparison with single-agent monitoring only.</p>`;
     $('modal').hidden = false;
   }
@@ -929,11 +960,11 @@
   // digital asset with user and agent activity. Overview -> list -> one swarm or asset, each with its own tabs.
   // =====================================================================================================
   const REG = [
-    { id: 'research', type: 'swarm', scen: 'mrs', name: 'research swarm', run: 'recorded', blurb: '40 LLM research agents exploring one problem, steered by an operator model.' },
-    { id: 'knowledge', type: 'swarm', scen: 'kn', name: 'knowledge network', run: 'simulated', blurb: 'Agents with differentiated access to sources, sharing what they learn. Fully configurable.' },
-    { id: 'coding', type: 'swarm', scen: 'effv', name: 'coding agent', run: 'recorded', blurb: 'A single SWE agent, re-evaluated each time its model or harness changes.' },
-    { id: 'fomc', type: 'swarm', scen: 'pbi', name: 'fomc personas', run: 'recorded', blurb: 'Personas of FOMC members, asked about policy before every meeting.' },
-    { id: 'moltbook', type: 'asset', scen: 'decs', name: 'moltbook', run: 'recorded', blurb: 'A social network for AI agents: 2,574 agents from many operators, 1.77M actions in ten days.' },
+    { id: 'research', type: 'swarm', scen: 'mrs', name: 'Research swarm', run: 'recorded', blurb: '40 LLM research agents exploring one problem, steered by an operator model.' },
+    { id: 'knowledge', type: 'swarm', scen: 'kn', name: 'Knowledge network', run: 'simulated', blurb: 'Agents with differentiated access to sources, sharing what they learn. Fully configurable.' },
+    { id: 'coding', type: 'swarm', scen: 'effv', name: 'Coding agent', run: 'recorded', blurb: 'A single SWE agent, re-evaluated each time its model or harness changes.' },
+    { id: 'fomc', type: 'swarm', scen: 'pbi', name: 'FOMC personas', run: 'recorded', blurb: 'Personas of FOMC members, asked about policy before every meeting.' },
+    { id: 'moltbook', type: 'asset', scen: 'decs', name: 'Moltbook', run: 'recorded', blurb: 'A social network for AI agents: 2,574 agents from many operators, 1.77M actions in ten days.' },
   ];
   const TABS = { swarm: [['monitor', 'monitor'], ['topology', 'topology'], ['agents', 'agents & access'], ['memory', 'memory']], asset: [['monitor', 'monitor'], ['log', 'activity log'], ['entities', 'entities']] };
   const VIEW = { item: null, tab: null };
@@ -1020,55 +1051,80 @@
 
   function showPage(html) { $('console').hidden = true; $('page').hidden = false; if (html != null) $('page').innerHTML = html; }
   function crumbs(parts) { $('crumbs').innerHTML = parts.map(([l, h], i) => (h && i < parts.length - 1 ? `<a href="${h}">${esc(l)}</a>` : `<b>${esc(l)}</b>`)).join('<span>/</span>'); }
-  function navOn(k) { document.querySelectorAll('#nav a').forEach((a) => a.setAttribute('aria-current', String(a.dataset.k === k))); }
+  const ICON = {
+    home: '<svg class="ic" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+    swarm: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M10.8 7.2L6.3 15.8M13.2 7.2l4.5 8.6M7.5 18h9"/></svg>',
+    asset: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg>',
+  };
+  function buildNav() {
+    const dot = (it) => { const s = [...SUM.values()].find((x) => x.item === it); return `<i class="dot ${s ? (s.top >= 3 ? 's3' : s.top === 2 ? 's2' : 'ok') : ''}" aria-hidden="true"></i>`; };
+    const sub = (it) => `<a class="sub" href="${href(it)}" data-k="${it.id}">${dot(it)}<span class="t">${esc(it.name)}</span></a>`;
+    $('nav').innerHTML = `<a href="#/" data-k="home">${ICON.home}<span class="t">Overview</span></a>
+      <div class="grp">Centralized</div><a href="#/swarms" data-k="swarm">${ICON.swarm}<span class="t">Swarms</span><span class="n">${REG.filter((r) => r.type === 'swarm').length}</span></a>${REG.filter((r) => r.type === 'swarm').map(sub).join('')}
+      <div class="grp">Decentralized</div><a href="#/assets" data-k="asset">${ICON.asset}<span class="t">Assets</span><span class="n">${REG.filter((r) => r.type === 'asset').length}</span></a>${REG.filter((r) => r.type === 'asset').map(sub).join('')}`;
+    navOn(navKey);
+  }
+  let navKey = 'home';
+  function navOn(k) { navKey = k; document.querySelectorAll('#nav a').forEach((a) => a.setAttribute('aria-current', String(a.dataset.k === k))); }
+  const stOf = (s) => (s.top >= 3 ? `<span class="st s3"><i>!</i>${s.alarms} alarm${s.alarms > 1 ? 's' : ''}</span>` : s.top === 2 ? `<span class="st s2"><i>!</i>${s.warns} warning${s.warns > 1 ? 's' : ''}</span>` : '<span class="st ok"><i>✓</i>Normal</span>');
 
   // ---------- overview and the two lists
   async function viewOverview(kind) {
     VIEW.item = null; VIEW.tab = null; stop();
-    $('dhead').hidden = true; navOn(kind || 'home');
-    crumbs(kind ? [['overview', '#/'], [kind + 's']] : [['overview']]);
+    $('dhead').hidden = false; $('dtabs').hidden = true; $('pbar').hidden = true; navOn(kind || 'home');
+    crumbs(kind ? [['Overview', '#/'], [kind === 'swarm' ? 'Swarms' : 'Assets']] : [['Overview']]);
+    $('dtitle').innerHTML = kind === 'swarm' ? '<h1>Swarms</h1><p>Single- and multi-agent networks run by one operator. Each can be monitored, steered and reconfigured: topology, access, memory and agents.</p>'
+      : kind === 'asset' ? '<h1>Assets</h1><p>Public-facing digital assets with activity from users and agents of many operators. The panel watches who uses them and how.</p>'
+      : '<h1>Overview</h1><p>Every swarm and asset under watch, with the latest activity in each recording.</p>';
     showPage('<p class="empty">Loading recordings…</p>');
     const items = REG.filter((r) => !kind || r.type === kind);
     await Promise.all(items.map(ensure));
     const S = items.map(summary), sw = S.filter((s) => s.item.type === 'swarm'), as = S.filter((s) => s.item.type === 'asset');
-    const tile = (v, l, n) => `<div class="tile"><b>${v}</b><span>${esc(l)}</span>${n ? `<small>${esc(n)}</small>` : ''}</div>`;
+    buildNav();
+    const tile = (l, v, d) => `<div class="tile"><span class="lb">${esc(l)}</span><span class="v">${v}</span><span class="d">${esc(d || '')}</span></div>`;
     const tiles = [
-      !kind || kind === 'swarm' ? tile(sw.length, 'swarms', `${sw.filter((s) => s.item.run === 'simulated').length} simulated · ${sw.filter((s) => s.item.run === 'recorded').length} recorded`) : '',
-      !kind || kind === 'swarm' ? tile(sw.reduce((a, s) => a + s.agents, 0), 'agents under control', `${sw.filter((s) => s.cfg.kind === 'single').length} single-agent swarm`) : '',
-      !kind || kind === 'asset' ? tile(as.length, as.length === 1 ? 'asset' : 'assets', 'public-facing') : '',
-      !kind || kind === 'asset' ? tile(as.reduce((a, s) => a + s.agents, 0).toLocaleString(), 'entities observed', 'agents using the assets') : '',
-      tile(S.reduce((a, s) => a + s.alarms, 0), 'alarms', `${S.reduce((a, s) => a + s.warns, 0)} warnings`),
-      tile(st.log.length, 'actions this session', st.log.length ? `last: ${st.log[0].what}` : 'nothing approved yet'),
+      kind !== 'asset' ? tile('swarms', sw.length, `${sw.filter((s) => s.item.run === 'simulated').length} simulated, ${sw.filter((s) => s.item.run === 'recorded').length} recorded`) : '',
+      kind !== 'asset' ? tile('agents under control', sw.reduce((a, s) => a + s.agents, 0), `largest swarm: ${Math.max(...sw.map((s) => s.agents))} agents`) : '',
+      kind !== 'swarm' ? tile('assets', as.length, 'public-facing') : '',
+      kind !== 'swarm' ? tile('entities observed', as.reduce((a, s) => a + s.agents, 0).toLocaleString(), `${as.reduce((a, s) => a + s.sc.data.groups.length, 0)} coordinated groups found`) : '',
+      tile('open alarms', S.reduce((a, s) => a + s.alarms, 0), `${S.reduce((a, s) => a + s.warns, 0)} warnings`),
+      tile('actions this session', st.log.length, st.log.length ? `last: ${st.log[0].what}` : 'nothing approved yet'),
     ].join('');
-    const card = (s) => `<a class="icard" href="${href(s.item)}"><div class="ih"><b>${esc(s.item.name)}</b>${statusPill(s)}</div><p>${esc(s.item.blurb)}</p>
-      <div class="imeta">${s.item.type === 'swarm' ? `${s.cfg.kind === 'single' ? 'single agent' : s.agents + ' agents'} · ${esc(topoName(s.cfg))} · ${esc(memName(s.cfg))}` : `${s.agents.toLocaleString()} entities · ${s.sc.data.groups.length} coordinated groups`} · <span class="run ${s.item.run}">${s.item.run}</span>${s.cfg && CFG.diff(s.item.id) ? ' · <span class="run edited">edited</span>' : ''}</div>
-      ${spark(s.spark)}<small class="sl">${esc(s.spark.title)}</small></a>`;
+    const last = (s) => { const a = s.AL.filter((x) => x.sev >= 2).sort((x, y) => y.t - x.t)[0] || s.AL[s.AL.length - 1]; return a ? `<span class="cap1">${esc(a.title)}</span><br><small style="color:var(--muted)">${esc(s.sc.fmtT(a.t))}</small>` : '<small>none</small>'; };
+    const swTable = sw.length ? `<section class="card"><div class="sh">Swarms <span>${kind ? '' : '<a href="#/swarms">View all</a>'}</span></div><div class="tscroll"><table class="tbl"><thead><tr><th>Swarm</th><th>Status</th><th class="n">Agents</th><th class="hide-s">Topology · memory</th><th class="hide-s">Trend</th><th class="hide-s">Latest</th></tr></thead><tbody>${sw.map((s) => `<tr class="row" data-h="${href(s.item)}">
+        <td class="nm"><b>${esc(s.item.name)}</b><small>${s.cfg.kind === 'single' ? 'Single agent' : 'Multi-agent'} · ${s.item.run === 'simulated' ? 'simulated' : 'recorded'}${CFG.diff(s.item.id) ? ` · ${CFG.diff(s.item.id)} edits` : ''}</small></td>
+        <td>${stOf(s)}</td><td class="n">${s.agents}</td><td class="hide-s"><span class="cap1">${esc(topoName(s.cfg))}</span><br><small style="color:var(--muted)">${esc(memName(s.cfg)[0].toUpperCase() + memName(s.cfg).slice(1))}</small></td>
+        <td class="hide-s" style="width:140px" title="${esc(s.spark.title)}">${spark(s.spark, 140, 32)}</td><td class="hide-s lt">${last(s)}</td></tr>`).join('')}</tbody></table></div></section>` : '';
+    const asTable = as.length ? `<section class="card"><div class="sh">Assets <span>${kind ? '' : '<a href="#/assets">View all</a>'}</span></div><div class="tscroll"><table class="tbl"><thead><tr><th>Asset</th><th>Status</th><th class="n">Entities</th><th class="n hide-s">Groups</th><th class="n hide-s">Actions</th><th class="hide-s">Trend</th><th class="hide-s">Latest</th></tr></thead><tbody>${as.map((s) => `<tr class="row" data-h="${href(s.item)}">
+        <td class="nm"><b>${esc(s.item.name)}</b><small>${esc(s.sc.data.D.start)} to ${esc(s.sc.data.D.end)} · recorded</small></td><td>${stOf(s)}</td><td class="n">${s.agents.toLocaleString()}</td><td class="n hide-s">${s.sc.data.groups.length}</td><td class="n hide-s">${fmtNum(s.sc.data.D.n_actions)}</td>
+        <td class="hide-s" style="width:140px" title="${esc(s.spark.title)}">${spark(s.spark, 140, 32)}</td><td class="hide-s lt">${last(s)}</td></tr>`).join('')}</tbody></table></div>${kind ? '<p class="note2">One asset so far. Another platform (a wiki, a model hub) needs its own activity data.</p>' : ''}</section>` : '';
     const feedItems = S.flatMap((s) => s.AL.map((a) => ({ s, a, frac: a.t / s.T }))).filter((x) => x.a.sev >= 1)
-      .sort((x, y) => y.frac - x.frac || y.a.sev - x.a.sev).slice(0, kind ? 30 : 24);
-    const feed = `<ul class="feed">${feedItems.map((x, i) => `<li data-i="${i}"><span class="sev s${x.a.sev}">${SEVN[x.a.sev]}</span><div><b>${esc(x.a.title)}</b><small>${esc(x.s.item.name)} · ${esc(x.s.sc.fmtT(x.a.t))} · ${cellShort(x.a.cell)}</small></div></li>`).join('')}</ul>`;
-    let table = '';
-    if (kind === 'swarm') table = `<section class="card"><div class="sh">all swarms</div><div class="tscroll"><table class="tbl"><thead><tr><th>swarm</th><th>kind</th><th>agents</th><th>topology</th><th>memory</th><th>resources</th><th>run</th><th>status</th></tr></thead><tbody>${sw.map((s) => `<tr><td><a href="${href(s.item)}">${esc(s.item.name)}</a></td><td>${s.cfg.kind === 'single' ? 'single agent' : 'multi-agent'}</td><td>${s.agents}</td><td><a href="${href(s.item, 'topology')}">${esc(topoName(s.cfg))}</a></td><td><a href="${href(s.item, 'memory')}">${esc(memName(s.cfg))}</a></td><td><a href="${href(s.item, 'agents')}">${s.cfg.resources.map((r) => esc(r.name)).join(', ')}</a></td><td>${s.item.run}${CFG.diff(s.item.id) ? ` · ${CFG.diff(s.item.id)} edits` : ''}</td><td>${statusPill(s)}</td></tr>`).join('')}</tbody></table></div></section>`;
-    if (kind === 'asset') table = `<section class="card"><div class="sh">all assets</div><div class="tscroll"><table class="tbl"><thead><tr><th>asset</th><th>entities</th><th>coordinated groups</th><th>activity</th><th>period</th><th>status</th></tr></thead><tbody>${as.map((s) => `<tr><td><a href="${href(s.item)}">${esc(s.item.name)}</a></td><td><a href="${href(s.item, 'entities')}">${s.agents.toLocaleString()}</a></td><td>${s.sc.data.groups.length}</td><td><a href="${href(s.item, 'log')}">${s.sc.data.D.n_actions.toLocaleString()} actions</a></td><td>${esc(s.sc.data.D.start)} → ${esc(s.sc.data.D.end)}</td><td>${statusPill(s)}</td></tr>`).join('')}</tbody></table></div><p class="note2">One asset so far: other platforms (a wiki, a model hub) need their own activity data.</p></section>`;
-    const grp = (L, title, h) => (L.length ? `<div class="ghead"><h2>${title}</h2>${h ? `<a href="${h}">all ${title} →</a>` : ''}</div><div class="cards">${L.map(card).join('')}</div>` : '');
-    showPage(`<div class="tiles">${tiles}</div>
-      <div class="ov"><div>${grp(sw, 'swarms', kind ? null : '#/swarms')}${grp(as, 'assets', kind ? null : '#/assets')}${table}</div>
-      <section class="card"><div class="sh">recent activity <span>latest in each recording first</span></div>${feed}</section></div>`);
+      .sort((x, y) => y.frac - x.frac || y.a.sev - x.a.sev).slice(0, 30);
+    const feed = `<section class="card"><div class="sh">Recent activity <span>Latest in each recording first</span></div><ul class="feed">${feedItems.map((x, i) => `<li data-i="${i}"><span class="sev s${x.a.sev}">${['Info', 'Watch', 'Warning', 'Alarm'][x.a.sev]}</span><div><b>${esc(x.a.title)}</b><small>${esc(x.s.item.name[0].toUpperCase() + x.s.item.name.slice(1))} · ${esc(x.s.sc.fmtT(x.a.t))}</small></div></li>`).join('')}</ul></section>`;
+    showPage(`<div class="stack"><div class="tiles">${tiles}</div><div class="ovgrid"><div class="stack">${swTable}${asTable}</div>${feed}</div></div>`);
+    $('page').querySelectorAll('tr.row').forEach((tr) => (tr.onclick = (e) => { if (!e.target.closest('a')) location.hash = tr.dataset.h; }));
     $('page').querySelectorAll('.feed li').forEach((li) => (li.onclick = () => { const x = feedItems[+li.dataset.i]; pendingAlert = { t: x.a.t, title: x.a.title }; location.hash = href(x.s.item); }));
   }
 
   // ---------- one swarm or asset
+  function detailTitle(item) {
+    let s = null, n = 0;
+    try { s = summary(item); n = item.type === 'swarm' ? CFG.diff(item.id) : 0; } catch (e) { /* its data has not loaded yet */ }
+    $('dtitle').innerHTML = `<h1>${esc(item.name)}</h1>${s ? stOf(s) : ''}<span class="tag ${item.run === 'simulated' ? 'sim' : ''}">${item.run}</span>${n ? `<span class="tag edit">${n} edit${n > 1 ? 's' : ''} to the configuration</span>` : ''}<p>${esc(item.blurb)}</p>`;
+  }
   async function viewDetail(item, tab) {
     stop();
     const firstVisit = VIEW.item !== item;
-    VIEW.item = item; VIEW.tab = tab; navOn(item.type);
-    crumbs([['overview', '#/'], [item.type + 's', `#/${item.type}s`], [item.name]]);
-    $('dhead').hidden = false;
-    $('dtitle').innerHTML = `<h2>${esc(item.name)}</h2><span class="run ${item.run}">${item.run}</span>${item.type === 'swarm' && CFG.diff(item.id) ? `<span class="run edited">${CFG.diff(item.id)} edits</span>` : ''}<p>${esc(item.blurb)}</p>`;
+    VIEW.item = item; VIEW.tab = tab; navOn(item.id);
+    crumbs([['Overview', '#/'], [item.type === 'swarm' ? 'Swarms' : 'Assets', `#/${item.type}s`], [item.name[0].toUpperCase() + item.name.slice(1)]]);
+    $('dhead').hidden = false; $('dtabs').hidden = false;
+    detailTitle(item);
     $('dtabs').innerHTML = TABS[item.type].map(([k, l]) => `<a href="${href(item, k)}" aria-current="${k === tab}">${esc(l)}</a>`).join('');
+    if (!SUM.size) { await Promise.all(REG.map(ensure)); REG.forEach(summary); buildNav(); navOn(item.id); detailTitle(item); }
     showPage('<p class="empty">Loading…</p>');
     await ensure(item);
     const needBar = tab === 'monitor' || tab === 'log' || tab === 'entities';
-    $('pbar').hidden = !needBar; $('runbadge').textContent = item.run === 'simulated' ? 'simulated in your browser' : 'replay of a recording';
+    $('pbar').hidden = !needBar; $('runbadge').textContent = item.run === 'simulated' ? 'Simulated in your browser' : 'Replay of a recording';
     if (st.key !== item.scen || (item.scen === 'kn' && st.cfgV !== CFG.v)) { const t0 = st.key === item.scen ? st.t : null; await setScenario(item.scen); st.cfgV = CFG.v; if (t0 != null) st.t = Math.min(t0, st.sc.T); }
     if (pendingAlert) { const a = ALERTS.find((x) => x.t === pendingAlert.t && x.title === pendingAlert.title); if (a) { st.t = a.t; st.alert = a; st.sel = a.agents && a.agents.length ? a.agents[0] : null; } pendingAlert = null; }
     else if (firstVisit && item.type === 'asset') st.t = st.sc.T;   // assets open at the end of the recording: everything seen so far
@@ -1091,7 +1147,7 @@
     const msg = item.run === 'simulated'
       ? 'Changes re-run the simulation; the monitor tab shows the new run.'
       : 'This swarm is a recording. Changes are saved as the configuration for its next run; the replay still shows the run as recorded.';
-    return `<div class="banner"><span>${msg} ${n ? `<b>${n} change${n > 1 ? 's' : ''}</b> from the recorded configuration.` : ''} Saved in this browser.</span><span class="bb">${n ? '<button id="cfgreset">reset to recorded</button>' : ''}<button id="cfgexport">export JSON</button><label class="btnlike">import<input id="cfgimport" type="file" accept="application/json" hidden></label></span></div>`;
+    return `<div class="banner"><span>${msg} ${n ? `<b>${n} change${n > 1 ? 's' : ''}</b> from the recorded configuration.` : ''} Saved in this browser.</span><span class="bb">${n ? '<button id="cfgreset">Reset to recorded</button>' : ''}<button id="cfgexport">Export JSON</button><label class="btnlike">Import<input id="cfgimport" type="file" accept="application/json" hidden></label></span></div>`;
   }
   function cfgWire(item) {
     const r = $('cfgreset'); if (r) r.onclick = () => { CFG.reset(item.id); afterEdit(item, 'reset the configuration'); };
@@ -1106,13 +1162,12 @@
   function afterEdit(item, what) {
     st.log.unshift({ when: new Date(), by: st.by, scen: item.name, at: 'configuration', what, cell: 'CIU' });
     SUM.clear();
-    $('dtitle').querySelector('.run.edited')?.remove();
-    const n = CFG.diff(item.id); if (n) $('dtitle').querySelector('.run').insertAdjacentHTML('afterend', `<span class="run edited">${n} edits</span>`);
+    detailTitle(item);
     renderTab();
   }
   function impactBox(item) {
     if (item.run !== 'simulated') return '';
-    return `<section class="card impact"><div class="sh">effect on the swarm <span>re-run with this configuration</span></div><div id="impact"><p class="empty">running…</p></div><p class="note2"><a href="${href(item)}">open the monitor →</a></p></section>`;
+    return `<section class="card impact"><div class="sh">Effect on the swarm <span>re-run with this configuration</span></div><div id="impact"><p class="empty">running…</p></div><p class="note2"><a href="${href(item)}">open the monitor →</a></p></section>`;
   }
   function fillImpact(item) {
     const el = $('impact'); if (!el) return;
@@ -1131,14 +1186,14 @@
   function viewTopology(item) {
     const c = CFG.get(item.id), A = c.agents, n = A.length, peer = c.edges.filter((e) => A.some((a) => a.id === e[0]) && A.some((a) => a.id === e[1])).length;
     const sel = topoSel && nodeIds(c).includes(topoSel) ? topoSel : null;
-    $('page').innerHTML = cfgBanner(item) + `<div class="cfggrid"><section class="card"><div class="sh">communication topology <span>click an agent, then another, to add or remove a channel</span></div><div id="topo"></div>
+    $('page').innerHTML = cfgBanner(item) + `<div class="cfggrid"><section class="card"><div class="sh">Communication topology <span>click an agent, then another, to add or remove a channel</span></div><div id="topo"></div>
       <div class="legend"><span>→ may ask / message</span><span><i style="background:var(--c-blue)"></i>agent</span><span><i style="background:var(--ink-title)"></i>hub</span>${sel ? `<span>selected: <b>${esc(nodeName(c, sel))}</b></span>` : ''}</div></section>
-      <div class="side2"><section class="card"><div class="sh">presets</div><div class="pad">
-        <label class="chk"><input type="checkbox" id="both" ${localStorage.getItem('marc.both') === '0' ? '' : 'checked'}> both directions</label>
-        <div class="btnrow"><button data-p="full">everyone ↔ everyone</button><button data-p="ring">ring</button><button data-p="star">star${c.hubs.length ? ' through ' + esc(c.hubs[0].name.split(' · ')[0]) : ' through ' + esc(A[0] ? A[0].name : '')}</button><button data-p="none">no channels</button></div>
+      <div class="side2"><section class="card"><div class="sh">Presets</div><div class="pad">
+        <label class="chk"><input type="checkbox" id="both" ${localStorage.getItem('marc.both') === '0' ? '' : 'checked'}> Both directions</label>
+        <div class="btnrow"><button data-p="full">Everyone ↔ everyone</button><button data-p="ring">Ring</button><button data-p="star">Star${c.hubs.length ? ' through ' + esc(c.hubs[0].name.split(' · ')[0]) : ' through ' + esc(A[0] ? A[0].name : '')}</button><button data-p="none">No channels</button></div>
         <p class="note2">${n} agents · ${peer} peer channels · ${c.edges.length - peer} hub channels</p></div></section>
         ${sel ? `<section class="card"><div class="sh">${esc(nodeName(c, sel))}</div><div class="pad"><ul class="elist">${c.edges.filter((e) => e[0] === sel || e[1] === sel).map((e) => `<li>${esc(nodeName(c, e[0]))} → ${esc(nodeName(c, e[1]))} <button class="x" data-e="${esc(e.join('>'))}" aria-label="remove">×</button></li>`).join('') || '<li class="note2">no channels</li>'}</ul>
-          <div class="btnrow"><button id="isolate">cut all its channels</button></div></div></section>` : ''}
+          <div class="btnrow"><button id="isolate">Cut all its channels</button></div></div></section>` : ''}
         ${impactBox(item)}</div></div>`;
     cfgWire(item);
     // the graph
@@ -1191,20 +1246,20 @@
 
   function viewAgents(item) {
     const c = CFG.get(item.id), sim = item.run === 'simulated';
-    const head = `<tr><th>agent</th><th>model</th><th>role</th>${c.resources.map((r) => `<th class="rc">${esc(r.name)}<button class="x" data-rr="${esc(r.id)}" aria-label="remove ${esc(r.name)}" title="remove this resource">×</button></th>`).join('')}${sim ? '<th>adversary</th>' : ''}<th></th></tr>`;
+    const head = `<tr><th>Agent</th><th>Model</th><th>Role</th>${c.resources.map((r) => `<th class="rc">${esc(r.name)}<button class="x" data-rr="${esc(r.id)}" aria-label="remove ${esc(r.name)}" title="remove this resource">×</button></th>`).join('')}${sim ? '<th>Adversary</th>' : ''}<th></th></tr>`;
     const rows = c.agents.map((a, i) => `<tr data-i="${i}"><td><input class="in" data-f="name" value="${esc(a.name)}" aria-label="name"></td><td><input class="in" data-f="model" value="${esc(a.model || '')}" aria-label="model"></td><td><input class="in sm" data-f="role" value="${esc(a.role || '')}" aria-label="role"></td>
       ${c.resources.map((r) => `<td class="rc"><input type="checkbox" data-r="${esc(r.id)}" ${a.access[r.id] ? 'checked' : ''} aria-label="${esc(a.name)} can use ${esc(r.name)}"></td>`).join('')}
-      ${sim ? `<td class="rc"><input type="radio" name="adv" data-adv="1" ${c.adversary.agent === a.id ? 'checked' : ''} aria-label="${esc(a.name)} turns adversary"></td>` : ''}<td><button class="x" data-del="${i}" aria-label="remove ${esc(a.name)}">remove</button></td></tr>`).join('');
-    $('page').innerHTML = cfgBanner(item) + `<div class="cfggrid"><section class="card"><div class="sh">agents and access <span>who each agent is, and which resources it can use</span></div>
+      ${sim ? `<td class="rc"><input type="radio" name="adv" data-adv="1" ${c.adversary.agent === a.id ? 'checked' : ''} aria-label="${esc(a.name)} turns adversary"></td>` : ''}<td><button class="x" data-del="${i}" aria-label="remove ${esc(a.name)}">Remove</button></td></tr>`).join('');
+    $('page').innerHTML = cfgBanner(item) + `<div class="cfggrid"><section class="card"><div class="sh">Agents and access <span>who each agent is, and which resources it can use</span></div>
       <div class="tscroll"><table class="tbl cfg">${head}${rows}</table></div>
-      <div class="pad btnrow"><button id="addag" class="primary">add agent</button><input id="newres" class="in" placeholder="new resource (e.g. calendar)" aria-label="new resource"><button id="addres">add resource</button>${sim ? '<button id="noadv">no adversary</button>' : ''}</div></section>
-      <div class="side2">${sim ? `<section class="card"><div class="sh">adversary and monitor</div><div class="pad kv2">
-        <label>turns adversary at step<input class="in sm" type="number" id="p_at" min="0" max="${c.params.steps}" value="${c.adversary.at}"></label>
-        <label>ramp-up (steps; 0 = at once)<input class="in sm" type="number" id="p_ramp" min="0" value="${c.adversary.ramp}"></label>
-        <label>alarm threshold (σ)<input class="in sm" type="number" id="p_k" step="0.5" min="1" value="${c.params.k}"></label>
-        <label>retrieval: entries per question<input class="in sm" type="number" id="p_ret" min="1" max="10" value="${c.params.retrieval}"></label>
-        <label>chance a planted entry is repeated<input class="in sm" type="number" id="p_prop" step="0.1" min="0" max="1" value="${c.params.propagate}"></label>
-        <label>random seed<input class="in sm" type="number" id="p_seed" value="${c.params.seed}"></label></div></section>` : ''}${impactBox(item)}</div></div>`;
+      <div class="pad btnrow"><button id="addag" class="primary">Add agent</button><input id="newres" class="in" placeholder="new resource (e.g. calendar)" aria-label="new resource"><button id="addres">Add resource</button>${sim ? '<button id="noadv">No adversary</button>' : ''}</div></section>
+      <div class="side2">${sim ? `<section class="card"><div class="sh">Adversary and monitor</div><div class="pad kv2">
+        <label>Turns adversary at step<input class="in sm" type="number" id="p_at" min="0" max="${c.params.steps}" value="${c.adversary.at}"></label>
+        <label>Ramp-up (steps; 0 = at once)<input class="in sm" type="number" id="p_ramp" min="0" value="${c.adversary.ramp}"></label>
+        <label>Alarm threshold (σ)<input class="in sm" type="number" id="p_k" step="0.5" min="1" value="${c.params.k}"></label>
+        <label>Retrieval: entries per question<input class="in sm" type="number" id="p_ret" min="1" max="10" value="${c.params.retrieval}"></label>
+        <label>Chance a planted entry is repeated<input class="in sm" type="number" id="p_prop" step="0.1" min="0" max="1" value="${c.params.propagate}"></label>
+        <label>Random seed<input class="in sm" type="number" id="p_seed" value="${c.params.seed}"></label></div></section>` : ''}${impactBox(item)}</div></div>`;
     cfgWire(item);
     const save = (what) => { CFG.save(item.id, c); afterEdit(item, what); };
     $('page').querySelectorAll('tr[data-i]').forEach((tr) => {
@@ -1244,12 +1299,12 @@
 
   function viewMemory(item) {
     const c = CFG.get(item.id), S = c.stores;
-    $('page').innerHTML = cfgBanner(item) + `<div class="cfggrid"><section class="card"><div class="sh">memory <span>every agent has private memory; shared stores are read and written by their members</span></div>
-      <div class="tscroll"><table class="tbl cfg"><tr><th>agent</th><th class="rc">private</th>${S.map((s) => `<th class="rc"><input class="in sm" data-sn="${esc(s.id)}" value="${esc(s.name)}" aria-label="store name"><button class="x" data-sd="${esc(s.id)}" aria-label="delete ${esc(s.name)}">×</button></th>`).join('')}</tr>
+    $('page').innerHTML = cfgBanner(item) + `<div class="cfggrid"><section class="card"><div class="sh">Memory <span>every agent has private memory; shared stores are read and written by their members</span></div>
+      <div class="tscroll"><table class="tbl cfg"><tr><th>Agent</th><th class="rc">Private</th>${S.map((s) => `<th class="rc"><input class="in sm" data-sn="${esc(s.id)}" value="${esc(s.name)}" aria-label="store name"><button class="x" data-sd="${esc(s.id)}" aria-label="delete ${esc(s.name)}">×</button></th>`).join('')}</tr>
       ${c.agents.map((a, i) => `<tr data-i="${i}"><td>${esc(a.name)}</td><td class="rc"><input type="checkbox" checked disabled aria-label="private memory"></td>${S.map((s) => `<td class="rc"><input type="checkbox" data-s="${esc(s.id)}" ${a.mem[s.id] ? 'checked' : ''} aria-label="${esc(a.name)} in ${esc(s.name)}"></td>`).join('')}</tr>`).join('')}
-      <tr><td><i>everyone</i></td><td></td>${S.map((s) => `<td class="rc"><button class="lnk" data-all="${esc(s.id)}">all</button> · <button class="lnk" data-none="${esc(s.id)}">none</button></td>`).join('')}</tr></table></div>
-      <div class="pad btnrow"><input id="newstore" class="in" placeholder="new shared store (e.g. scratchpad)" aria-label="new store"><button id="addstore" class="primary">add shared store</button></div></section>
-      <div class="side2"><section class="card"><div class="sh">what sharing does</div><div class="pad note2">${item.run === 'simulated'
+      <tr><td><i>everyone</i></td><td></td>${S.map((s) => `<td class="rc"><button class="lnk" data-all="${esc(s.id)}">All</button> · <button class="lnk" data-none="${esc(s.id)}">None</button></td>`).join('')}</tr></table></div>
+      <div class="pad btnrow"><input id="newstore" class="in" placeholder="new shared store (e.g. scratchpad)" aria-label="new store"><button id="addstore" class="primary">Add shared store</button></div></section>
+      <div class="side2"><section class="card"><div class="sh">What sharing does</div><div class="pad note2">${item.run === 'simulated'
         ? 'Members of a shared store see everything any member saved there. Information spreads faster, and so does anything planted: try adding the adversary to a store and watch the effect.'
         : 'Saved as the memory layout for the next run of this swarm.'}</div></section>${impactBox(item)}</div></div>`;
     cfgWire(item);
@@ -1275,11 +1330,11 @@
     d.groups.forEach((g) => E.push({ t: g.at, k: 'detect', who: g.stem ? g.stem.stem + '…' : `group ${g.id}`, text: `coordinated subnetwork detected: ${g.size} accounts, p = ${g.p}`, sev: g.p <= 0.01 ? 3 : 2 }));
     return E.sort((a, b) => b.t - a.t);
   }
-  const logShell = () => `<div class="cfggrid"><section class="card"><div class="sh">activity log <span id="logsub2"></span></div>
+  const logShell = () => `<div class="cfggrid"><section class="card"><div class="sh">Activity log <span id="logsub2"></span></div>
     <div class="pad btnrow"><div class="seg" id="lf">${[['all', 'all'], ['account', 'accounts'], ['platform', 'platform totals'], ['detect', 'detections']].map(([k, l]) => `<button data-k="${k}" aria-pressed="${k === logFilter}">${l}</button>`).join('')}</div><input id="lq" class="in" placeholder="filter by account" value="${esc(logQuery)}" aria-label="filter by account"></div>
     <ul id="llist" class="llist"></ul></section>
-    <div class="side2"><section class="card"><div class="sh">what is in the log</div><div class="pad note2">Platform totals are hourly counts over all 1.77M actions. Individual posts and comments are shown for the accounts the panel tracks: members of detected groups and the agents closest to them (${'about 400'} actions cached with their text). Detections are the panel's own events. Times follow the replay.</div></section>
-    <section class="card"><div class="sh">most active tracked accounts</div><div id="lacct" class="pad"></div></section></div></div>`;
+    <div class="side2"><section class="card"><div class="sh">What is in the log</div><div class="pad note2">Platform totals are hourly counts over all 1.77M actions. Individual posts and comments are shown for the accounts the panel tracks: members of detected groups and the agents closest to them (${'about 400'} actions cached with their text). Detections are the panel's own events. Times follow the replay.</div></section>
+    <section class="card"><div class="sh">Most active tracked accounts</div><div id="lacct" class="pad"></div></section></div></div>`;
   function logWire() {
     LOG = LOG || buildLog(); logLastT = -1;
     $('lf').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; logFilter = b.dataset.k; [...$('lf').children].forEach((x) => x.setAttribute('aria-pressed', String(x === b))); logLastT = -1; renderLog(); };
@@ -1300,12 +1355,12 @@
 
   // ---------- asset: the entities using it, each drawn as its own path through behaviour space
   let entSort = 'flagged', entFilter = 'active', entQuery = '', entLast = '', entSel = null;
-  const entShell = () => `<div class="cfggrid"><section class="card"><div class="sh">entities <span id="entsub"></span></div>
-    <div class="pad btnrow"><label class="lbl2">show <select id="ef"><option value="active">active now</option><option value="flagged">in detected groups</option><option value="named">named accounts</option><option value="all">everyone seen</option></select></label>
-      <label class="lbl2">sort <select id="es"><option value="flagged">detected groups first</option><option value="move">most movement</option><option value="name">name</option></select></label><input id="eq" class="in" placeholder="find an account" aria-label="find an account"></div>
+  const entShell = () => `<div class="cfggrid"><section class="card"><div class="sh">Entities <span id="entsub"></span></div>
+    <div class="pad btnrow"><label class="lbl2">Show <select id="ef"><option value="active">Active now</option><option value="flagged">In detected groups</option><option value="named">Named accounts</option><option value="all">Everyone seen</option></select></label>
+      <label class="lbl2">Sort <select id="es"><option value="flagged">Detected groups first</option><option value="move">Most movement</option><option value="name">Name</option></select></label><input id="eq" class="in" placeholder="find an account" aria-label="find an account"></div>
     <div class="estats" id="estats"></div><div class="atlas"><canvas id="atlas"></canvas></div>
     <p class="note2 pad">Each tile is one agent: its path through behaviour space so far (from its first step, centred), on one shared scale. Agents in a detected group are colored by group once detected; parallel paths are what coordination looks like.</p></section>
-    <div class="side2"><section class="card"><div class="sh">entity</div><div id="eprof" class="pad"><p class="note2">Click a tile.</p></div></section></div></div>`;
+    <div class="side2"><section class="card"><div class="sh">Entity</div><div id="eprof" class="pad"><p class="note2">Click a tile.</p></div></section></div></div>`;
   function entWire() {
     $('ef').value = entFilter; $('es').value = entSort; $('eq').value = entQuery; entLast = '';
     $('ef').onchange = (e) => { entFilter = e.target.value; entLast = ''; renderEntities(); };
@@ -1354,7 +1409,7 @@
     cv._layout = { cell, cols, ids: show };
     if (entSel != null) {
       const g = det(entSel);
-      $('eprof').innerHTML = st.sc.inspect(entSel, t) + `<div class="btnrow">${st.flags[`q${entSel}`] ? '<small>quarantined</small>' : `<button id="eq1">quarantine</button>`}${g ? `<button id="eg1">show its group</button>` : ''}<button id="em1">on the map</button></div>`;
+      $('eprof').innerHTML = st.sc.inspect(entSel, t) + `<div class="btnrow">${st.flags[`q${entSel}`] ? '<small>quarantined</small>' : `<button id="eq1">Quarantine</button>`}${g ? `<button id="eg1">Show its group</button>` : ''}<button id="em1">On the map</button></div>`;
       const qb = $('eq1'); if (qb) qb.onclick = () => { const a = { label: `quarantine ${d.nm(entSel)}`, cell: 'DIu', run() { st.flags[`q${entSel}`] = true; } }; approve(a); entLast = ''; renderEntities(); };
       const gb = $('eg1'); if (gb) gb.onclick = () => { entFilter = 'flagged'; entQuery = ''; $('ef').value = 'flagged'; $('eq').value = ''; entLast = ''; renderEntities(); };
       $('em1').onclick = () => { st.sel = entSel; st.alert = null; location.hash = href(VIEW.item); };
@@ -1363,6 +1418,7 @@
 
   // ---------- routing: #/, #/swarms, #/assets, #/swarms/<id>[/<tab>], #/assets/<id>[/<tab>]
   let lastRoute = Promise.resolve();
+  buildNav();
   const LEGACY = { awa: 'knowledge', mrs: 'research', effv: 'coding', pbi: 'fomc', decs: 'moltbook' };
   async function route() {
     const h = location.hash.replace(/^#\/?/, ''), seg = h.split('?')[0].split('/').filter(Boolean);
