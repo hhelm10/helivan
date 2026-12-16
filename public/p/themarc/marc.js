@@ -51,28 +51,6 @@
     }
     return (r) => { const c = r.map((v, j) => v - mu[j]); return [c.reduce((s, x, j) => s + x * e1[j], 0), c.reduce((s, x, j) => s + x * e2[j], 0)]; };
   }
-  function hull(P) {                                       // convex hull (monotone chain)
-    const p = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    if (p.length < 3) return p;
-    const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-    const lo = [], up = [];
-    for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
-    for (const q of p.reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
-    return lo.slice(0, -1).concat(up.slice(0, -1));
-  }
-  function blob(c, P, pad, stroke, fill) {                 // a padded outline around a group of points
-    if (!P.length) return;
-    let h = hull(P);
-    if (h.length < 3) { const cx = P.reduce((s, q) => s + q[0], 0) / P.length, cy = P.reduce((s, q) => s + q[1], 0) / P.length;
-      const r = Math.max(...P.map((q) => Math.hypot(q[0] - cx, q[1] - cy))) + pad;
-      c.beginPath(); c.arc(cx, cy, r, 0, 2 * Math.PI); } else {
-      const cx = h.reduce((s, q) => s + q[0], 0) / h.length, cy = h.reduce((s, q) => s + q[1], 0) / h.length;
-      h = h.map(([x, y]) => { const d = Math.hypot(x - cx, y - cy) || 1; return [x + pad * (x - cx) / d, y + pad * (y - cy) / d]; });
-      c.beginPath(); h.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath();
-    }
-    if (fill) { c.fillStyle = fill; c.fill(); }
-    c.strokeStyle = stroke; c.lineWidth = 1.5; c.setLineDash([4, 3]); c.stroke(); c.setLineDash([]);
-  }
   const rgba = (hex, a) => {                               // '#rrggbb' -> rgba()
     const h = hex.replace('#', ''); const n = parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h, 16);
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
@@ -248,7 +226,6 @@
           noun: 'agent', N, label: two, dims: ['idea axis 1', 'idea axis 2', 'idea axis 3'], states: ['normal', 'watch', 'warning', 'stopped'], step: 1,
           pos: (i, t) => P3[i][round(t)],
           state(i, t) { const r = round(t); if (deadBy(r).has(i)) return 'stopped'; const k = kindsAt(r).get(i); return k === 'dead end' ? 'warning' : k ? 'watch' : 'normal'; },
-          groups: (t) => (D.rounds[round(t)] || { alerts: [] }).alerts.filter((a) => a.kinds.includes('redundant') && a.keep != null).map((a) => ({ ids: [a.agent, a.keep], state: 'watch' })),
         },
         hover(i, t) { const q = A[i].rec[round(t)]; return `<b>agent ${two(i)}</b>${q ? '<br>' + esc(q[0]) : ''}`; },
         inspect(i, t) {
@@ -525,10 +502,9 @@
         T, unit: 'hour', rate: 9, activeAt: (t) => ACT[stepAt(t)], tickT: (t) => new Date(Date.parse(D.start + 'T00:00:00Z') + t * 3600e3).toISOString().slice(5, 10).replace('-', '/'), fmtT: (t) => { const d = new Date(Date.parse(D.start + 'T00:00:00Z') + t * 3600e3); return `${d.toISOString().slice(5, 10)} ${String(d.getUTCHours()).padStart(2, '0')}:00 · hour ${Math.floor(t)}`; },
         pauses: [],
         space: {                                         // behaviour space: each account by what it does, hour by hour
-          noun: 'account', N, label: () => '', dims: ['behaviour axis 1', 'behaviour axis 2', 'behaviour axis 3'], states: ['normal', 'watch', 'warning', 'alarm', 'stopped'], step: 6, trail: { span: 24, every: 2 },
+          noun: 'account', N, label: () => '', dims: ['behaviour axis 1', 'behaviour axis 2', 'behaviour axis 3'], states: ['normal', 'watch', 'warning', 'alarm', 'stopped'], step: 6,
           pos: at,
           state(i, t) { const g = memberOf.get(i); if (st.flags[`q${i}`] || (g && g.at <= t && cut0(g))) return 'stopped'; if (!g || g.at > t) return 'normal'; return g.p <= 0.01 ? 'alarm' : g.p <= 0.02 ? 'warning' : 'watch'; },
-          groups: (t) => groups.filter((g) => g.at <= t).map((g) => ({ ids: g.ids, state: cut0(g) ? 'stopped' : g.p <= 0.01 ? 'alarm' : g.p <= 0.02 ? 'warning' : 'watch' })),
         },
         hover(i, t) { const g = memberOf.get(i); return `<b>${esc(nm(i))}</b>${g && g.at <= t ? `<br>in a coordinated subnetwork (${g.size} agents)` : ''}`; },
         inspect(i, t) {
@@ -646,7 +622,7 @@
     normal: ['Normal', null], watch: ['Watch', '--muted'], warning: ['Warning', '--st-warn'], alarm: ['Alarm', '--st-alarm'],
     stopped: ['Stopped', '--suspected'], context: ['Reference', '--suspected'],
   };
-  const MAP = { yaw: -0.6, pitch: 0.35, hit: [], drag: null };
+  const MAP = { cam: { '2d': { yaw: -0.55, pitch: 0.35 }, '3d': { yaw: -0.6, pitch: 0.45 } }, hit: [], drag: null };
   const mapModes = () => (st.sc.map ? [['network', 'Network']] : []).concat([['1d', '1D'], ['2d', '2D'], ['3d', '3D']]);
   function mapMode() {
     const id = VIEW.item ? VIEW.item.id : st.key; let m = null;
@@ -662,9 +638,9 @@
     $('mapmode').innerHTML = mapModes().map(([k, l]) => `<button type="button" data-m="${k}" aria-pressed="${k === m}">${l}</button>`).join('');
     if (m === 'network') { $('mapsub').textContent = st.sc.mapsub; $('maplegend').innerHTML = st.sc.legend; return; }
     const d = m === '1d' ? 1 : m === '2d' ? 2 : 3;
-    $('mapsub').textContent = `${S.N.toLocaleString()} ${S.noun}s · ${S.dims.slice(0, d).join(' × ')}${m === '3d' ? ' · drag to turn' : ''}`;
+    $('mapsub').textContent = `${S.N.toLocaleString()} ${S.noun}s · ${S.dims.slice(0, d).join(' × ')}${m === '3d' ? '' : ` × ${st.sc.unit}`}${m === '1d' ? '' : ' · drag to turn'}`;
     const base = VIEW.item && VIEW.item.type === 'asset' ? '--orange' : '--teal';
-    $('maplegend').innerHTML = S.states.map((k) => `<span><i class="st-${k}" style="background:${k === 'normal' && S.N > 600 ? 'rgba(91,102,112,0.45)' : `var(${STATES[k][1] || base})`}"></i>${STATES[k][0]}</span>`).join('') + (S.trail ? `<span><i class="d" style="border-color:var(--muted)"></i>flagged: path over the last ${S.trail.span} ${st.sc.unit}s</span>` : '') + '<span><i class="st-sel"></i>Selected</span>';
+    $('maplegend').innerHTML = S.states.map((k) => `<span><i class="st-${k}" style="background:${k === 'normal' && S.N > 600 ? 'rgba(91,102,112,0.45)' : `var(${STATES[k][1] || base})`}"></i>${STATES[k][0]}</span>`).join('') + `<span><i class="d" style="border-color:var(--muted)"></i>path ${mapMode() === '3d' ? 'over the last ' + TAIL3 + ' samples' : 'through time'}</span>` + '<span><i class="st-sel"></i>Selected</span>';
   }
   $('mapmode').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (b) setMapMode(b.dataset.m); });
   function spaceRange(S) {                                 // a fixed frame per run (so points move, not the axes): 2nd–98th percentile of every dimension
@@ -673,82 +649,75 @@
     for (let k = 0; k <= stepN; k++) { const t = T * k / stepN; for (let i = 0; i < S.N; i += S.N > 600 ? 3 : 1) { const p = S.pos(i, t); if (p) p.forEach((v, d) => isFinite(v) && cols[d].push(v)); } }
     return (S._rng = cols.map((c) => { if (!c.length) return [0, 1]; const a = quant(c, 0.02), b = quant(c, 0.98); return b - a > 1e-9 ? [a - 0.05 * (b - a), b + 0.05 * (b - a)] : [a - 1, b + 1]; }));
   }
+  // As in the research monitor (/p/mrs), time is an axis: 1D is the first dimension across and time down; 2D is the
+  // first two dimensions as a floor and time up the side (rotatable); 3D is three dimensions, with the recent path.
+  const TAIL3 = 12;                                        // 3D: path over the last 12 samples
+  function spaceTimes(S) {                                 // a fixed sampling of the run, with each entity's normalised position cached
+    if (S._ts) return S._ts;
+    const T = st.sc.T, dt = S.step || T / 60, ts = [];
+    for (let k = 0; k * dt <= T + 1e-9; k++) ts.push(k * dt);
+    return (S._ts = { dt, ts, pos: new Map() });
+  }
   function drawSpace(c, W, H, t, mode) {
-    const S = st.sc.space, R = spaceRange(S), n = (v, d) => clamp(2 * (v - R[d][0]) / (R[d][1] - R[d][0]) - 1, -1.08, 1.08);
-    const dim = mode === '1d' ? 1 : mode === '2d' ? 2 : 3, base = col(VIEW.item && VIEW.item.type === 'asset' ? '--orange' : '--teal');
-    const ink = col('--ink-title'), mute = col('--ink-mute'), grid = col('--grid'), pad = 46;
-    const cy3 = Math.cos(MAP.yaw), sy3 = Math.sin(MAP.yaw), cp = Math.cos(MAP.pitch), sp3 = Math.sin(MAP.pitch), sc3 = Math.min(W, H) * 0.34;
-    const lane = new Map();                                // 1D: a beeswarm, entities stack up where they crowd
-    const proj = (q) => {                                  // normalised coordinates -> [x, y, depth]
-      if (dim === 3) { const x1 = q[0] * cy3 - q[2] * sy3, z1 = q[0] * sy3 + q[2] * cy3, y1 = q[1] * cp - z1 * sp3, z2 = q[1] * sp3 + z1 * cp, f = 3.2 / (3.2 + z2);
-        return [W / 2 + x1 * sc3 * f, H / 2 + 6 - y1 * sc3 * f, z2, f]; }
-      return [pad + (W - 2 * pad) * (q[0] + 1) / 2, dim === 2 ? H - pad - (H - 2 * pad) * (q[1] + 1) / 2 : H / 2, 0, 1];
-    };
-    const at = (i, tt) => { const p = S.pos(i, tt); return p ? p.slice(0, dim).map(n).concat([0, 0, 0]).slice(0, 3) : null; };
-    // axes
-    c.lineWidth = 1; c.font = '11px Arial, sans-serif'; c.fillStyle = mute; c.strokeStyle = grid;
-    if (dim === 3) {
-      const E = [[[-1, -1, -1], [1, -1, -1]], [[-1, -1, -1], [-1, 1, -1]], [[-1, -1, -1], [-1, -1, 1]], [[1, -1, -1], [1, 1, -1]], [[1, -1, -1], [1, -1, 1]], [[-1, 1, -1], [1, 1, -1]], [[-1, 1, -1], [-1, 1, 1]], [[-1, -1, 1], [1, -1, 1]], [[-1, -1, 1], [-1, 1, 1]], [[1, 1, -1], [1, 1, 1]], [[1, -1, 1], [1, 1, 1]], [[-1, 1, 1], [1, 1, 1]]];
-      E.forEach(([a, b]) => { const A = proj(a), B = proj(b); c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.stroke(); });
-      [[1.15, -1, -1, 0], [-1, 1.15, -1, 1], [-1, -1, 1.18, 2]].forEach(([x, y, z, d]) => { const P = proj([x, y, z]); c.textAlign = 'center'; c.fillText(S.dims[d], P[0], P[1]); });
+    const S = st.sc.space, R = spaceRange(S), T = st.sc.T, n = (v, d) => clamp(2 * (v - R[d][0]) / (R[d][1] - R[d][0]) - 1, -1.08, 1.08);
+    const TS = spaceTimes(S), dense = S.N > 600, base = col(VIEW.item && VIEW.item.type === 'asset' ? '--orange' : '--teal');
+    const ink = col('--ink-title'), mute = col('--ink-mute'), grid = col('--grid');
+    const norm = (p) => (p ? [n(p[0], 0), p.length > 1 ? n(p[1], 1) : 0, p.length > 2 ? n(p[2], 2) : 0] : null);
+    const at = (i, k) => { let L = TS.pos.get(k); if (!L) { L = []; for (let j = 0; j < S.N; j++) L.push(norm(S.pos(j, TS.ts[k]))); TS.pos.set(k, L); } return L[i]; };
+    const cam = MAP.cam[mode] || MAP.cam['3d'], cyw = Math.cos(cam.yaw), syw = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const sc3 = Math.min(W * 0.4, H * 0.34), cx = W / 2, cy = H / 2 + 6, mg = { l: 56, r: 18, t: 34, b: 22 };
+    const proj = ([X, Y, Z]) => { const x1 = X * cyw + Z * syw, z1 = -X * syw + Z * cyw; return [cx + sc3 * x1, cy - sc3 * (Y * cp - z1 * sp), z1]; };
+    const yT = (tt) => 1 - 2 * tt / (T || 1);
+    // where a normalised point at time tt lands on screen
+    const P = mode === '1d' ? (q, tt) => [mg.l + (W - mg.l - mg.r) * (q[0] + 1) / 2, mg.t + (H - mg.t - mg.b) * tt / (T || 1), 0]
+      : mode === '2d' ? (q, tt) => proj([q[0], yT(tt), q[1]]) : (q) => proj([q[0], q[2], q[1]]);
+    // frame
+    c.lineWidth = 1; c.strokeStyle = grid; c.fillStyle = mute; c.font = '11px Arial, sans-serif';
+    const ln = (a, b2, dash) => { c.beginPath(); if (dash) c.setLineDash([3, 3]); c.moveTo(a[0], a[1]); c.lineTo(b2[0], b2[1]); c.stroke(); c.setLineDash([]); };
+    const lab = (p, txt, align) => { c.textAlign = align || 'center'; c.fillText(txt, p[0], p[1]); };
+    const ticks = [0, 0.25, 0.5, 0.75, 1].map((u) => u * T);
+    if (mode === '1d') {
+      const y = (tt) => mg.t + (H - mg.t - mg.b) * tt / (T || 1), x = (u) => mg.l + (W - mg.l - mg.r) * u;
+      ticks.forEach((tt) => { ln([mg.l, y(tt)], [W - mg.r, y(tt)]); c.textAlign = 'right'; c.fillText(st.sc.tickT(tt), mg.l - 6, y(tt) + 4); });
+      [0, 0.25, 0.5, 0.75, 1].forEach((u) => ln([x(u), mg.t - 4], [x(u), H - mg.b]));
+      c.fillStyle = ink; lab([mg.l, 16], `${S.dims[0]} →`, 'left'); lab([mg.l - 6, mg.t - 10], st.sc.unit[0].toUpperCase() + st.sc.unit.slice(1), 'right');
+      c.strokeStyle = mute; ln([mg.l, y(t)], [W - mg.r, y(t)], true);
     } else {
-      c.beginPath(); c.moveTo(pad, dim === 2 ? H - pad : H / 2 + 0.5); c.lineTo(W - pad, dim === 2 ? H - pad : H / 2 + 0.5); c.stroke();
-      if (dim === 2) { c.beginPath(); c.moveTo(pad, pad); c.lineTo(pad, H - pad); c.stroke(); c.save(); c.translate(16, H / 2); c.rotate(-Math.PI / 2); c.textAlign = 'center'; c.fillText(S.dims[1], 0, 0); c.restore(); }
-      c.textAlign = 'center'; c.fillText(S.dims[0], W / 2, H - 14);
-      const ax = dim === 2 ? H - pad + 14 : H / 2 + 16;
-      c.textAlign = 'left'; c.fillText(fmtNum(R[0][0]), pad, ax); c.textAlign = 'right'; c.fillText(fmtNum(R[0][1]), W - pad, ax);
-      if (dim === 2) { c.fillText(fmtNum(R[1][1]), pad - 6, pad + 4); c.fillText(fmtNum(R[1][0]), pad - 6, H - pad); }
+      for (const a of [-1, 1]) for (const b2 of [-1, 1]) { ln(proj([-1, a, b2]), proj([1, a, b2])); ln(proj([a, -1, b2]), proj([a, 1, b2])); ln(proj([a, b2, -1]), proj([a, b2, 1])); }
+      if (mode === '2d') {
+        ticks.forEach((tt) => lab(proj([-1.14, yT(tt), -1.14]), st.sc.tickT(tt)));
+        c.fillStyle = ink; lab(proj([-1.14, 1.2, -1.14]), st.sc.unit[0].toUpperCase() + st.sc.unit.slice(1)); lab(proj([0, -1.2, -1.22]), S.dims[0]); lab(proj([1.28, -1.2, 0]), S.dims[1]);
+        const Y = yT(t); c.strokeStyle = mute; c.setLineDash([3, 3]); c.beginPath(); [[-1, Y, -1], [1, Y, -1], [1, Y, 1], [-1, Y, 1], [-1, Y, -1]].map(proj).forEach((p, k) => (k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke(); c.setLineDash([]);
+      } else { c.fillStyle = ink; lab(proj([0, -1.2, -1.22]), S.dims[0]); lab(proj([1.28, -1.2, 0]), S.dims[1]); lab(proj([-1.24, 0, -1.24]), S.dims[2]); }
+      c.fillStyle = mute; c.textAlign = 'left'; c.fillText(`${mode === '3d' ? `Paths show the last ${TAIL3} samples. ` : ''}Drag to rotate.`, 10, 14);
     }
-    // entities
-    const E = [], sel = st.sel, hot = new Set(st.alert && st.alert.agents ? st.alert.agents : []);
-    for (let i = 0; i < S.N; i++) { const q = at(i, t); if (!q) continue; E.push([i, q, S.state(i, t)]); }
-    const r0 = S.N > 600 ? 2.2 : S.N > 60 ? 3.5 : S.N > 12 ? 5 : 8;
-    let P = E.map(([i, q, k]) => [i, proj(q), k]);
-    if (dim === 1) {                                       // stack crowded points above and below the axis
-      lane.clear(); const gap = r0 * 2 + 1, cols = new Map();
-      P.sort((a, b) => a[1][0] - b[1][0]).forEach((e) => { const cx = Math.round(e[1][0] / gap), u = cols.get(cx) || 0; cols.set(cx, u + 1); const off = (u % 2 ? 1 : -1) * Math.ceil(u / 2) * gap; e[1] = [e[1][0], H / 2 + clamp(off, -(H / 2 - pad), H / 2 - pad), 0, 1]; });
-    }
-    const dense = S.N > 600;
-    if (dense) {                                           // a crowd: everyone unflagged as faint points, drawn first
-      c.fillStyle = rgba(mute, 0.38);
-      P.forEach(([i, p, k]) => { if (k === 'normal') c.fillRect(p[0] - 1, p[1] - 1, 2, 2); });
-      if (dim > 1 && S.trail) {                            // flagged entities: where they went over the last day, in parallel if coordinated
-        P.forEach(([i, , k]) => {
-          if (k === 'normal') return;
-          c.beginPath(); let prev = null; const jump = 0.14 * Math.min(W, H);   // a long hop is a jump between data steps, not movement: break the line
-          for (let h = Math.max(0, t - S.trail.span); h <= t; h += S.trail.every) { const q = at(i, h); if (!q) { prev = null; continue; } const pp = proj(q); if (prev && Math.hypot(pp[0] - prev[0], pp[1] - prev[1]) < jump) c.lineTo(pp[0], pp[1]); else c.moveTo(pp[0], pp[1]); prev = pp; }
-          const cc = col(STATES[k][1] || '--muted'); c.strokeStyle = rgba(cc.startsWith('#') ? cc : '#5b6670', hot.has(i) || i === sel ? 0.9 : 0.4); c.lineWidth = hot.has(i) || i === sel ? 2 : 1; c.lineCap = 'round'; c.stroke();
-        });
-      }
-    }
-    // trails: where each entity was over the last few steps (2D and 3D, small swarms)
-    if (dim > 1 && S.N <= 120) {
-      E.forEach(([i]) => {
-        c.beginPath(); let k = 0;
-        for (let u = 4; u >= 0; u--) { const q = at(i, Math.max(0, t - u * (S.step || 1))); if (!q) continue; const p = proj(q); if (k++) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }
-        c.strokeStyle = rgba(mute, 0.3); c.lineWidth = 1; c.stroke();
-      });
-    }
-    // groups the monitor found: outlined
-    if (S.groups && dim > 1 && !dense) {
-      const byI = new Map(P.map((e) => [e[0], e[1]]));
-      S.groups(t).forEach((g) => { const pts = g.ids.map((i) => byI.get(i)).filter(Boolean).map((p) => [p[0], p[1]]); const cc = col(STATES[g.state][1] || '--muted'); if (pts.length) blob(c, pts, 6, cc, rgba(cc.startsWith('#') ? cc : '#5b6670', 0.04)); });
-    }
-    if (dim === 3) P.sort((a, b) => b[1][2] - a[1][2]);    // far first
+    // paths: each entity through time (1D, 2D) or over its recent past (3D); coloured by its state now
+    const sel = st.sel, hot = new Set(st.alert && st.alert.agents ? st.alert.agents : []), kNow = Math.floor(t / TS.dt + 1e-9);
+    const k0 = mode === '3d' ? Math.max(0, kNow - TAIL3) : 0, cur = [];
+    for (let i = 0; i < S.N; i++) { const q = norm(S.pos(i, t)); cur.push(q ? [i, q, S.state(i, t)] : null); }
     const order = { context: 0, normal: 1, stopped: 2, watch: 3, warning: 4, alarm: 5 };
-    if (dim !== 3) P.sort((a, b) => order[a[2]] - order[b[2]]);
+    const E = cur.filter(Boolean).sort((a, b2) => order[a[2]] - order[b2[2]] || (a[0] === sel) - (b2[0] === sel));
+    const stroke = (k, on) => { const cc = k === 'normal' || k === 'context' ? base : col(STATES[k][1]); return rgba(cc.startsWith('#') ? cc : '#5b6670', on ? 0.95 : k === 'normal' ? (dense ? 0.07 : 0.45) : k === 'context' ? 0.18 : 0.7); };
+    E.forEach(([i, q, k]) => {
+      const on = i === sel || hot.has(i); if (dense && k === 'normal' && mode !== '1d' && !on) return;   // a crowd's paths only in 1D
+      c.beginPath(); let m = 0;
+      for (let kk = k0; kk <= kNow && kk < TS.ts.length; kk++) { const p0 = at(i, kk); if (!p0) { m = 0; continue; } const pp = P(p0, TS.ts[kk]); if (m++) c.lineTo(pp[0], pp[1]); else c.moveTo(pp[0], pp[1]); }
+      const pt = P(q, t); if (m) c.lineTo(pt[0], pt[1]);
+      c.strokeStyle = stroke(k, on); c.lineWidth = on ? 2.4 : k === 'normal' || k === 'context' ? (dense ? 0.6 : 1.2) : 1.6; c.lineJoin = 'round'; c.stroke();
+    });
+    // where each entity is now
     MAP.hit = [];
-    P.forEach(([i, p, k]) => {
-      if (dense && k === 'normal' && i !== sel && !hot.has(i)) { MAP.hit.push([i, p[0], p[1]]); return; }
-      const r = (dense ? 3.2 : r0) * (dim === 3 ? p[3] : 1) * (k === 'context' ? 0.7 : 1), fill = k === 'normal' || k === 'watch' ? base : col(STATES[k][1]);
-      c.beginPath(); c.arc(p[0], p[1], r, 0, 2 * Math.PI);
-      c.fillStyle = k === 'context' ? rgba(fill, 0.35) : k === 'stopped' ? rgba(fill, 0.6) : fill; c.fill();
+    const r0 = dense ? 2.6 : S.N > 60 ? 3 : S.N > 12 ? 4 : 6;
+    E.forEach(([i, q, k]) => {
+      const p = P(q, t), on = i === sel || hot.has(i); MAP.hit.push([i, p[0], p[1]]);
+      if (dense && k === 'normal' && !on) { c.fillStyle = rgba(mute, 0.35); c.fillRect(p[0] - 1, p[1] - 1, 2, 2); return; }
+      const r = (on ? r0 + 1 : r0) * (k === 'context' ? 0.8 : 1), fill = k === 'normal' || k === 'watch' ? base : col(STATES[k][1]);
+      c.beginPath(); c.arc(p[0], p[1], r, 0, 2 * Math.PI); c.fillStyle = k === 'context' ? rgba(fill, 0.35) : k === 'stopped' ? rgba(fill, 0.6) : fill; c.fill();
       if (k === 'watch') { c.lineWidth = 2; c.strokeStyle = ink; c.stroke(); }
       if (k === 'stopped') { c.lineWidth = 1.5; c.strokeStyle = mute; c.setLineDash([2, 2]); c.stroke(); c.setLineDash([]); }
-      if (i === sel || hot.has(i)) { c.beginPath(); c.arc(p[0], p[1], r + 4, 0, 2 * Math.PI); c.lineWidth = 2; c.strokeStyle = ink; c.stroke(); }
+      if (on) { c.beginPath(); c.arc(p[0], p[1], r + 4, 0, 2 * Math.PI); c.lineWidth = 2; c.strokeStyle = ink; c.stroke(); }
       const lb = S.label(i);
-      if (lb && (S.N <= 12 || i === sel || hot.has(i) || (S.N <= 60 && k !== 'normal' && k !== 'context'))) { c.fillStyle = ink; c.font = '11px Arial, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(lb, p[0] + r + 4, p[1]); c.textBaseline = 'alphabetic'; }
-      MAP.hit.push([i, p[0], p[1]]);
+      if (lb && (S.N <= 12 || on || (S.N <= 60 && k !== 'normal' && k !== 'context'))) { c.fillStyle = ink; c.font = '11px Arial, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(lb, p[0] + r + 4, p[1]); c.textBaseline = 'alphabetic'; }
     });
   }
   function drawMap() {
@@ -762,7 +731,7 @@
     let b = null, bd = 12; MAP.hit.forEach(([i, px, py]) => { const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; b = i; } }); return b;
   }
   const local = (ev) => { const r = canvas.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top, r.width, r.height]; };
-  canvas.addEventListener('pointerdown', (ev) => { if (mapMode() === '3d') { MAP.drag = { x: ev.clientX, y: ev.clientY, moved: 0 }; canvas.setPointerCapture(ev.pointerId); } });
+  canvas.addEventListener('pointerdown', (ev) => { if (mapMode() === '2d' || mapMode() === '3d') { MAP.drag = { x: ev.clientX, y: ev.clientY, moved: 0 }; canvas.setPointerCapture(ev.pointerId); } });
   canvas.addEventListener('pointerup', () => { if (MAP.drag) setTimeout(() => (MAP.drag = null), 0); });
   canvas.addEventListener('click', (ev) => {
     if (MAP.drag && MAP.drag.moved > 4) return;
@@ -772,10 +741,10 @@
   canvas.addEventListener('mousemove', (ev) => {
     if (MAP.drag) {
       const dx = ev.clientX - MAP.drag.x, dy = ev.clientY - MAP.drag.y; MAP.drag.moved += Math.abs(dx) + Math.abs(dy); MAP.drag.x = ev.clientX; MAP.drag.y = ev.clientY;
-      MAP.yaw += dx * 0.01; MAP.pitch = clamp(MAP.pitch + dy * 0.01, -1.3, 1.3); $('tip').hidden = true; drawMap(); return;
+      const cm = MAP.cam[mapMode()]; cm.yaw += dx * 0.01; cm.pitch = clamp(cm.pitch + dy * 0.01, -1.3, 1.3); $('tip').hidden = true; drawMap(); return;
     }
     const [x, y, W, H] = local(ev), i = pickAt(x, y, W, H), tip = $('tip');
-    if (i == null) { tip.hidden = true; canvas.style.cursor = mapMode() === '3d' ? 'grab' : 'crosshair'; return; }
+    if (i == null) { tip.hidden = true; canvas.style.cursor = mapMode() === '1d' ? 'crosshair' : 'grab'; return; }
     canvas.style.cursor = 'pointer'; tip.innerHTML = st.sc.hover(i, st.t); tip.hidden = false;
     tip.style.left = `${Math.min(window.innerWidth - 260, ev.clientX + 14)}px`; tip.style.top = `${ev.clientY + 14}px`;
   });
