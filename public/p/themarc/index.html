@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>the marc · helivan</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="/p/project.css">
+<style>
+/* The MARC control panel: every demo's cached data in one console.
+   Top bar: swarm, replay controls, the 2x2x2 framework. Left: swarm map. Centre: swarm health (macro control charts).
+   Right: alerts and inspector (micro). Bottom: actions, audit log, scorecard. Tokens follow project.css. */
+:root { --ok: var(--c-green); --warn: var(--c-amber); --bad: var(--c-red); --info: var(--c-blue); --cf: var(--ink-mute);
+  --band: rgba(42, 120, 214, 0.09); --hl: rgba(42, 120, 214, 0.14); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --band: rgba(90, 176, 255, 0.10); --hl: rgba(90, 176, 255, 0.16); } }
+:root[data-theme="dark"] { --band: rgba(90, 176, 255, 0.10); --hl: rgba(90, 176, 255, 0.16); }
+body { padding: 14px 16px 40px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; max-width: var(--page-width); margin: 0 auto 12px; }
+.top .mark { justify-self: auto; }
+.top .mark svg { width: 30px; height: 30px; }
+.top h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+.top h1 small { font: 400 12px var(--font-data); color: var(--ink-mute); margin-left: 8px; }
+.top .grow { flex: 1; }
+.app { max-width: var(--page-width); margin: 0 auto; display: grid; gap: 12px; }
+.bar { position: sticky; top: 0; z-index: 5; }
+.bar select { font: 400 12.5px var(--font-data); }
+#vsel { max-width: 280px; }
+.badge { font: 500 11px var(--font-data); padding: 3px 7px; border-radius: 4px; background: var(--wash); color: var(--ink-mute); border: 1px solid var(--edge); }
+#scrub { flex: 1; min-width: 160px; accent-color: var(--focus); }
+.bar .scrubgrp { flex: 1 1 260px; }
+#tlabel { font: 500 12px var(--font-data); color: var(--ink-title); min-width: 112px; text-align: right; }
+/* framework strip */
+.cells { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: 4px; font: 400 11px var(--font-data); }
+.cells div { padding: 5px 7px; border-radius: 6px; border: 1px solid var(--edge); color: var(--ink-mute); background: var(--surface); min-width: 0; }
+.cells .h { border: 0; background: none; padding: 5px 2px; color: var(--ink-mute); }
+.cells .c { cursor: default; display: flex; align-items: center; gap: 6px; }
+.cells .c::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--edge); }
+.cells .c.on { color: var(--ink-title); border-color: var(--focus); }
+.cells .c.on::before { background: var(--focus); }
+.cells .c.lit { background: var(--hl); }
+.cells .c span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grid3 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 360px; gap: 12px; }
+.card > .sh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--edge);
+  font: 500 12px var(--font-data); color: var(--ink-title); }
+.card > .sh span { color: var(--ink-mute); font-weight: 400; }
+.mapwrap { position: relative; height: 460px; }
+#map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: pan-y; }
+.mapnote { padding: 8px 12px; font-size: 12px; color: var(--ink-mute); border-top: 1px solid var(--edge); min-height: 34px; }
+#charts { padding: 4px 0 6px; }
+#charts svg { display: block; width: 100%; }
+#charts text { font-family: var(--font-data); font-size: 10.5px; fill: var(--ink-mute); }
+#charts .ct { fill: var(--ink-title); font-size: 11px; }
+#charts .cell { fill: var(--ink-mute); font-size: 10px; }
+.side { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
+#alerts { list-style: none; margin: 0; padding: 0; overflow: auto; max-height: 330px; }
+#alerts li { padding: 8px 12px; border-bottom: 1px solid var(--edge); cursor: pointer; display: grid; gap: 3px; font-size: 12.5px; }
+#alerts li:hover, #alerts li.cur { background: var(--wash); }
+#alerts li .r1 { display: flex; gap: 6px; align-items: baseline; justify-content: space-between; }
+#alerts li b { color: var(--ink-title); font-weight: 500; }
+#alerts li small { font: 400 10.5px var(--font-data); color: var(--ink-mute); }
+#alerts li.new { animation: flash 1.2s ease-out; }
+@keyframes flash { from { background: var(--hl); } to { background: transparent; } }
+.sev { font: 500 10px var(--font-data); padding: 1px 5px; border-radius: 3px; color: var(--on-accent); white-space: nowrap; }
+.sev.s3 { background: var(--bad); } .sev.s2 { background: var(--c-orange); } .sev.s1 { background: var(--warn); } .sev.s0 { background: var(--info); }
+#inspect { border-top: 1px solid var(--edge); padding: 10px 12px; font-size: 12.5px; max-height: 300px; overflow: auto; }
+#inspect h4 { margin: 0 0 4px; font: 600 13px var(--font-body); color: var(--ink-title); }
+#inspect dl { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 3px 8px; margin: 6px 0 0; }
+#inspect dt { font: 400 11px var(--font-data); color: var(--ink-mute); }
+#inspect dd { margin: 0; overflow-wrap: anywhere; }
+#inspect .ev { margin: 6px 0 0; padding-left: 16px; }
+#inspect .ev li { margin: 2px 0; }
+#inspect .q { font-style: italic; color: var(--ink-mute); }
+.bottom { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+#actions { padding: 8px 12px 12px; display: grid; gap: 8px; }
+.act { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 8px; }
+.act.rec { border-color: var(--focus); background: var(--hl); }
+.act b { font-weight: 500; color: var(--ink-title); font-size: 13px; }
+.act p { grid-column: 1; margin: 0; font-size: 12px; color: var(--ink-mute); }
+.act .btns { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 6px; }
+.act.done { opacity: 0.6; }
+.act small { font: 400 10.5px var(--font-data); color: var(--ink-mute); }
+#log { list-style: none; margin: 0; padding: 6px 12px; max-height: 230px; overflow: auto; font: 400 11.5px var(--font-data); }
+#log li { padding: 4px 0; border-bottom: 1px dashed var(--edge); color: var(--ink); }
+#log li span { color: var(--ink-mute); }
+#score { padding: 6px 12px 10px; }
+#score table { width: 100%; border-collapse: collapse; font-size: 12px; }
+#score td { padding: 5px 4px; border-bottom: 1px solid var(--edge); vertical-align: top; }
+#score td:first-child { color: var(--ink-mute); font-family: var(--font-data); font-size: 11px; width: 42%; }
+#score td b { color: var(--ink-title); font-weight: 600; }
+#score td small { display: block; color: var(--ink-mute); font-size: 11px; }
+.empty { color: var(--ink-mute); font-size: 12.5px; padding: 12px; margin: 0; }
+.legend { padding: 6px 12px; display: flex; flex-wrap: wrap; gap: 4px 12px; font: 400 11px var(--font-data); color: var(--ink-mute); border-top: 1px solid var(--edge); }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend i.d { border-radius: 0; height: 0; border-top: 2px dashed currentColor; width: 14px; vertical-align: 3px; }
+/* tour */
+#tour { position: fixed; right: 16px; bottom: 16px; z-index: 20; width: min(460px, calc(100vw - 32px));
+  background: var(--ink-title); color: var(--bg); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow-pop); display: grid; gap: 8px; }
+#tour[hidden] { display: none; }
+#tour .tt { font: 500 11px var(--font-data); opacity: 0.75; display: flex; justify-content: space-between; }
+#tour p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--bg); }
+#tour .tb { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+#tour .tb button { background: transparent; color: var(--bg); border-color: color-mix(in srgb, var(--bg) 40%, transparent); }
+#tour .prog { height: 3px; background: color-mix(in srgb, var(--bg) 25%, transparent); border-radius: 2px; overflow: hidden; }
+#tour .prog i { display: block; height: 100%; background: var(--bg); width: 0; }
+.pulse { box-shadow: 0 0 0 2px var(--focus), 0 0 0 6px var(--hl); border-radius: var(--radius); transition: box-shadow 0.3s; }
+.modal { position: fixed; inset: 0; z-index: 30; background: rgba(7, 16, 41, 0.45); display: grid; place-items: center; padding: 16px; }
+.modal[hidden] { display: none; }
+.modal .card { width: min(860px, 100%); max-height: calc(100vh - 40px); overflow: auto; }
+.modal table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.modal th, .modal td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--edge); vertical-align: top; }
+.modal th { font: 500 11px var(--font-data); color: var(--ink-mute); }
+.modal td small { display: block; color: var(--ink-mute); font-size: 11px; }
+.modal .foot { padding: 10px 12px; font-size: 12px; color: var(--ink-mute); }
+.tip { position: fixed; pointer-events: none; z-index: 40; }
+@media (max-width: 1180px) { .grid3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .grid3 > .side { grid-column: 1 / -1; } .bottom { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .bottom > :first-child { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .grid3, .bottom { grid-template-columns: minmax(0, 1fr); } .mapwrap { height: 340px; } .cells { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cells .h { display: none; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <a class="mark" href="/" aria-label="Helivan home"><svg viewBox="0 0 96 96" width="30" height="30" aria-hidden="true"><g fill="currentColor"><rect x="16" y="44.5" width="64" height="7" rx="2" transform="rotate(-28.6 48 48)"/><rect x="30" y="26" width="14" height="56" rx="3"/><rect x="52" y="14" width="14" height="56" rx="3"/></g></svg></a>
+  <h1>the marc <small>multi-agent risk control · control panel</small></h1>
+  <div class="grow"></div>
+  <button id="tourbtn" class="primary">guided tour · 3 min</button>
+  <button id="scorebtn">scorecard</button>
+  <button id="export">export incident report</button>
+</div>
+
+<div class="app">
+  <div class="bar card">
+    <div class="grp"><span class="lbl">swarm</span>
+      <select id="scen" aria-label="Swarm">
+        <optgroup label="centralized (swarms we run)">
+          <option value="mrs">research swarm · 40 agents</option>
+          <option value="awa">knowledge network · 5 agents</option>
+          <option value="effv">coding agent · version changes</option>
+          <option value="pbi">fomc personas · 19 agents</option>
+        </optgroup>
+        <optgroup label="decentralized (open platform)">
+          <option value="decs">moltbook · 2,574 agents</option>
+        </optgroup>
+      </select>
+      <span id="variant"></span>
+    </div>
+    <span class="sep"></span>
+    <div class="grp"><span class="badge" title="Every swarm here is a cached recording; nothing runs live.">replay · cached data</span></div>
+    <span class="sep"></span>
+    <div class="grp">
+      <button id="back" class="step" aria-label="Step back"><svg class="ic" viewBox="0 0 24 24" width="14" height="14"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      <button id="play" class="primary" style="min-width:74px">play</button>
+      <button id="fwd" class="step" aria-label="Step forward"><svg class="ic" viewBox="0 0 24 24" width="14" height="14"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      <div class="seg" id="speed"><button data-v="1" aria-pressed="true">1×</button><button data-v="2">2×</button><button data-v="4">4×</button></div>
+    </div>
+    <div class="grp scrubgrp"><input id="scrub" type="range" min="0" max="100" value="0" aria-label="Timeline"><span id="tlabel"></span></div>
+  </div>
+
+  <div class="cells" id="cells" aria-label="Which of the eight problem areas this swarm demonstrates"></div>
+
+  <div class="grid3">
+    <section class="card" aria-label="Swarm map">
+      <div class="sh">swarm map <span id="mapsub"></span></div>
+      <div class="mapwrap"><canvas id="map" tabindex="0" aria-label="Swarm map: every agent as a point; click one to inspect it"></canvas></div>
+      <div class="legend" id="maplegend"></div>
+      <div class="mapnote" id="mapnote"></div>
+    </section>
+    <section class="card" aria-label="Swarm health">
+      <div class="sh">swarm health · macro <span id="chartsub">calibrated bands · alarms</span></div>
+      <div id="charts"></div>
+    </section>
+    <section class="card side" aria-label="Alerts and inspector">
+      <div class="sh">alerts <span id="alertsub"></span></div>
+      <ul id="alerts"></ul>
+      <div id="inspect"><p class="empty" style="padding:0">Click an alert or an agent on the map to see the evidence.</p></div>
+    </section>
+  </div>
+
+  <div class="bottom">
+    <section class="card" aria-label="Actions"><div class="sh">actions <span>the panel recommends · you approve</span></div><div id="actions"></div></section>
+    <section class="card" aria-label="Audit log"><div class="sh">audit log <span id="logsub">every action, who and when</span></div><ul id="log"></ul></section>
+    <section class="card" aria-label="Scorecard"><div class="sh">scorecard <span>measured on this recording</span></div><div id="score"></div></section>
+  </div>
+  <p class="note" id="srcnote" style="margin:0;font-size:12px;color:var(--ink-mute)"></p>
+</div>
+
+<div id="tour" hidden role="dialog" aria-label="Guided tour">
+  <div class="tt"><span id="tstep"></span><span id="tclock"></span></div>
+  <div class="prog"><i id="tprog"></i></div>
+  <p id="ttext"></p>
+  <div class="tb"><button id="tprev">back</button><button id="tpause">pause</button><button id="tnext">next</button><button id="tend">end tour</button></div>
+</div>
+<div class="modal" id="modal" hidden><div class="card"><div class="sh">scorecard · every swarm <span><button id="mclose">close</button></span></div><div id="mbody"></div></div></div>
+<div class="tip" id="tip" hidden></div>
+<script src="/p/themarc/marc.js"></script>
+</body>
+</html>
