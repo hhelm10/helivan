@@ -985,7 +985,7 @@
   // =====================================================================================================
   // ---------- the live clock: every swarm and asset runs on the wall clock, looping its recording (or, for the
   // simulated swarm, re-simulating with a fresh seed each run). One loop of each, in seconds of real time:
-  const EPOCH = Date.UTC(2026, 0, 1), LOOP = { kn: 600, mrs: 1200, effv: 600, pbi: 780, decs: 1440 };
+  const EPOCH = Date.UTC(2026, 0, 1), LOOP = { kn: 1440, mrs: 1440, effv: 1440, pbi: 1440, decs: 1440 };
   function livePos(key) { const sec = (Date.now() - EPOCH) / 1000, L = LOOP[key], run = Math.floor(sec / L); return { run, frac: (sec - run * L) / L, start: EPOCH + run * L * 1000, L }; }
   const wallAt = (key, run, frac) => EPOCH + (run + frac) * LOOP[key] * 1000;
   const clock = (ms) => new Date(ms).toTimeString().slice(0, 8);
@@ -1179,7 +1179,7 @@
     showPage('<p class="empty">Loading…</p>');
     await ensure(item);
     const needBar = tab === 'monitor' || tab === 'log' || tab === 'entities';
-    $('pbar').hidden = !needBar; $('runbadge').textContent = item.run === 'simulated' ? 'Simulated: a new run every 10 min' : `Recording replayed every ${LOOP[item.scen] / 60} min`;
+    $('pbar').hidden = !needBar; $('runbadge').textContent = item.run === 'simulated' ? `Simulated: a new run every ${LOOP[item.scen] / 60} min` : `Recording replayed every ${LOOP[item.scen] / 60} min`;
     const pa = pendingAlert; pendingAlert = null;
     const run = pa && pa.run != null ? pa.run : livePos(item.scen).run, seed = item.scen === 'kn' ? run % 1000 : 0;
     if (st.key !== item.scen || (item.scen === 'kn' && (st.cfgV !== CFG.v || st.runSeed !== seed))) { st.runSeed = seed; await setScenario(item.scen); st.cfgV = CFG.v; st.run = run; }
