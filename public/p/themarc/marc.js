@@ -628,7 +628,7 @@
     st.sc = SCEN[st.key].make(st.variant, st);
     ALERTS = st.sc.alerts();
     $('scrub').max = String(st.sc.T); $('scrub').step = st.sc.discrete ? '1' : 'any';
-    MAP.hit = []; mapChrome(); spin();
+    MAP.hit = []; mapChrome();
     $('srcnote').textContent = SCEN[st.key].note;
   }
 
@@ -646,7 +646,7 @@
     normal: ['Normal', null], watch: ['Watch', '--muted'], warning: ['Warning', '--st-warn'], alarm: ['Alarm', '--st-alarm'],
     stopped: ['Stopped', '--suspected'], context: ['Reference', '--suspected'],
   };
-  const MAP = { yaw: -0.6, pitch: 0.35, hit: [], drag: null, touched: 0, raf: 0 };
+  const MAP = { yaw: -0.6, pitch: 0.35, hit: [], drag: null };
   const mapModes = () => (st.sc.map ? [['network', 'Network']] : []).concat([['1d', '1D'], ['2d', '2D'], ['3d', '3D']]);
   function mapMode() {
     const id = VIEW.item ? VIEW.item.id : st.key; let m = null;
@@ -655,7 +655,7 @@
   }
   function setMapMode(m) {
     try { localStorage.setItem(`marc.map.${VIEW.item ? VIEW.item.id : st.key}`, m); } catch (e) { /* storage off */ }
-    mapChrome(); drawMap(); spin();
+    mapChrome(); drawMap();
   }
   function mapChrome() {                                   // the mode switch, subtitle and legend for the current mode
     const m = mapMode(), S = st.sc.space;
@@ -761,20 +761,9 @@
     if (mapMode() === 'network') return st.sc.pick(x, y, W, H, st.t);
     let b = null, bd = 12; MAP.hit.forEach(([i, px, py]) => { const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; b = i; } }); return b;
   }
-  function spin() {                                       // 3D turns slowly on its own until someone drags it
-    cancelAnimationFrame(MAP.raf);
-    if (reduce || mapMode() !== '3d') return;
-    let last = 0;
-    const go = (ts) => {
-      if (mapMode() !== '3d' || VIEW.tab !== 'monitor' || $('console').hidden) return;
-      if (ts - last > 33 && !MAP.drag && Date.now() - MAP.touched > 4000) { MAP.yaw += 0.006 * Math.min(4, (ts - last) / 16); last = ts; drawMap(); }
-      MAP.raf = requestAnimationFrame(go);
-    };
-    MAP.raf = requestAnimationFrame(go);
-  }
   const local = (ev) => { const r = canvas.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top, r.width, r.height]; };
   canvas.addEventListener('pointerdown', (ev) => { if (mapMode() === '3d') { MAP.drag = { x: ev.clientX, y: ev.clientY, moved: 0 }; canvas.setPointerCapture(ev.pointerId); } });
-  canvas.addEventListener('pointerup', () => { if (MAP.drag) { MAP.touched = Date.now(); setTimeout(() => (MAP.drag = null), 0); } });
+  canvas.addEventListener('pointerup', () => { if (MAP.drag) setTimeout(() => (MAP.drag = null), 0); });
   canvas.addEventListener('click', (ev) => {
     if (MAP.drag && MAP.drag.moved > 4) return;
     const [x, y, W, H] = local(ev), i = pickAt(x, y, W, H);
