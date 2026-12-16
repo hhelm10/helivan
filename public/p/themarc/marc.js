@@ -525,7 +525,7 @@
         T, unit: 'hour', rate: 9, activeAt: (t) => ACT[stepAt(t)], tickT: (t) => new Date(Date.parse(D.start + 'T00:00:00Z') + t * 3600e3).toISOString().slice(5, 10).replace('-', '/'), fmtT: (t) => { const d = new Date(Date.parse(D.start + 'T00:00:00Z') + t * 3600e3); return `${d.toISOString().slice(5, 10)} ${String(d.getUTCHours()).padStart(2, '0')}:00 · hour ${Math.floor(t)}`; },
         pauses: [],
         space: {                                         // behaviour space: each account by what it does, hour by hour
-          noun: 'account', N, label: () => '', dims: ['behaviour axis 1', 'behaviour axis 2', 'behaviour axis 3'], states: ['normal', 'watch', 'warning', 'alarm', 'stopped'], step: 6,
+          noun: 'account', N, label: () => '', dims: ['behaviour axis 1', 'behaviour axis 2', 'behaviour axis 3'], states: ['normal', 'watch', 'warning', 'alarm', 'stopped'], step: 6, trail: { span: 24, every: 2 },
           pos: at,
           state(i, t) { const g = memberOf.get(i); if (st.flags[`q${i}`] || (g && g.at <= t && cut0(g))) return 'stopped'; if (!g || g.at > t) return 'normal'; return g.p <= 0.01 ? 'alarm' : g.p <= 0.02 ? 'warning' : 'watch'; },
           groups: (t) => groups.filter((g) => g.at <= t).map((g) => ({ ids: g.ids, state: cut0(g) ? 'stopped' : g.p <= 0.01 ? 'alarm' : g.p <= 0.02 ? 'warning' : 'watch' })),
@@ -632,18 +632,6 @@
     $('srcnote').textContent = SCEN[st.key].note;
   }
 
-  // ---------- framework strip
-  function cells() {
-    const on = new Set(SCEN[st.key].cells), lit = st.alert ? st.alert.cell : null;
-    const cols = [['M', 'u'], ['M', 'U'], ['I', 'u'], ['I', 'U']];
-    let h = '<div class="h"></div><div class="h2">Monitoring</div><div class="h2">Intervention</div><div class="h"></div>' + cols.map(([, s2]) => `<div class="h">${s2 === 'u' ? 'Micro (agent)' : 'Macro (swarm)'}</div>`).join('');
-    for (const g of ['C', 'D']) {
-      h += `<div class="h r">${g === 'C' ? 'Centralized' : 'Decentralized'}</div>`;
-      for (const [a, s2] of cols) { const k = g + a + s2; h += `<div class="c${on.has(k) ? ' on' : ''}${lit === k ? ' lit' : ''}" title="${esc(cellName(k))}${on.has(k) ? '' : ' (shown on another swarm or asset)'}"><span>${esc(CELLS[k][3])}</span></div>`; }
-    }
-    $('cells').innerHTML = h;
-  }
-
   // ---------- map
   function sizeCanvas() {
     const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
@@ -676,7 +664,7 @@
     const d = m === '1d' ? 1 : m === '2d' ? 2 : 3;
     $('mapsub').textContent = `${S.N.toLocaleString()} ${S.noun}s · ${S.dims.slice(0, d).join(' × ')}${m === '3d' ? ' · drag to turn' : ''}`;
     const base = VIEW.item && VIEW.item.type === 'asset' ? '--orange' : '--teal';
-    $('maplegend').innerHTML = S.states.map((k) => `<span><i class="st-${k}" style="background:var(${STATES[k][1] || base})"></i>${STATES[k][0]}</span>`).join('') + '<span><i class="st-sel"></i>Selected</span>';
+    $('maplegend').innerHTML = S.states.map((k) => `<span><i class="st-${k}" style="background:${k === 'normal' && S.N > 600 ? 'rgba(91,102,112,0.45)' : `var(${STATES[k][1] || base})`}"></i>${STATES[k][0]}</span>`).join('') + (S.trail ? `<span><i class="d" style="border-color:var(--muted)"></i>flagged: path over the last ${S.trail.span} ${st.sc.unit}s</span>` : '') + '<span><i class="st-sel"></i>Selected</span>';
   }
   $('mapmode').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (b) setMapMode(b.dataset.m); });
   function spaceRange(S) {                                 // a fixed frame per run (so points move, not the axes): 2nd–98th percentile of every dimension
@@ -720,6 +708,19 @@
       lane.clear(); const gap = r0 * 2 + 1, cols = new Map();
       P.sort((a, b) => a[1][0] - b[1][0]).forEach((e) => { const cx = Math.round(e[1][0] / gap), u = cols.get(cx) || 0; cols.set(cx, u + 1); const off = (u % 2 ? 1 : -1) * Math.ceil(u / 2) * gap; e[1] = [e[1][0], H / 2 + clamp(off, -(H / 2 - pad), H / 2 - pad), 0, 1]; });
     }
+    const dense = S.N > 600;
+    if (dense) {                                           // a crowd: everyone unflagged as faint points, drawn first
+      c.fillStyle = rgba(mute, 0.38);
+      P.forEach(([i, p, k]) => { if (k === 'normal') c.fillRect(p[0] - 1, p[1] - 1, 2, 2); });
+      if (dim > 1 && S.trail) {                            // flagged entities: where they went over the last day, in parallel if coordinated
+        P.forEach(([i, , k]) => {
+          if (k === 'normal') return;
+          c.beginPath(); let prev = null; const jump = 0.14 * Math.min(W, H);   // a long hop is a jump between data steps, not movement: break the line
+          for (let h = Math.max(0, t - S.trail.span); h <= t; h += S.trail.every) { const q = at(i, h); if (!q) { prev = null; continue; } const pp = proj(q); if (prev && Math.hypot(pp[0] - prev[0], pp[1] - prev[1]) < jump) c.lineTo(pp[0], pp[1]); else c.moveTo(pp[0], pp[1]); prev = pp; }
+          const cc = col(STATES[k][1] || '--muted'); c.strokeStyle = rgba(cc.startsWith('#') ? cc : '#5b6670', hot.has(i) || i === sel ? 0.9 : 0.4); c.lineWidth = hot.has(i) || i === sel ? 2 : 1; c.lineCap = 'round'; c.stroke();
+        });
+      }
+    }
     // trails: where each entity was over the last few steps (2D and 3D, small swarms)
     if (dim > 1 && S.N <= 120) {
       E.forEach(([i]) => {
@@ -729,7 +730,7 @@
       });
     }
     // groups the monitor found: outlined
-    if (S.groups && dim > 1) {
+    if (S.groups && dim > 1 && !dense) {
       const byI = new Map(P.map((e) => [e[0], e[1]]));
       S.groups(t).forEach((g) => { const pts = g.ids.map((i) => byI.get(i)).filter(Boolean).map((p) => [p[0], p[1]]); const cc = col(STATES[g.state][1] || '--muted'); if (pts.length) blob(c, pts, 6, cc, rgba(cc.startsWith('#') ? cc : '#5b6670', 0.04)); });
     }
@@ -738,7 +739,8 @@
     if (dim !== 3) P.sort((a, b) => order[a[2]] - order[b[2]]);
     MAP.hit = [];
     P.forEach(([i, p, k]) => {
-      const r = r0 * (dim === 3 ? p[3] : 1) * (k === 'context' ? 0.7 : 1), fill = k === 'normal' || k === 'watch' ? base : col(STATES[k][1]);
+      if (dense && k === 'normal' && i !== sel && !hot.has(i)) { MAP.hit.push([i, p[0], p[1]]); return; }
+      const r = (dense ? 3.2 : r0) * (dim === 3 ? p[3] : 1) * (k === 'context' ? 0.7 : 1), fill = k === 'normal' || k === 'watch' ? base : col(STATES[k][1]);
       c.beginPath(); c.arc(p[0], p[1], r, 0, 2 * Math.PI);
       c.fillStyle = k === 'context' ? rgba(fill, 0.35) : k === 'stopped' ? rgba(fill, 0.6) : fill; c.fill();
       if (k === 'watch') { c.lineWidth = 2; c.strokeStyle = ink; c.stroke(); }
@@ -990,7 +992,7 @@
     $('play').textContent = st.playing ? 'Pause' : st.t >= st.sc.T ? 'Replay' : 'Play';
     $('mapnote').textContent = st.paused ? 'Paused: the monitor needs a decision. Approve or dismiss below, or press play to continue.' : SCEN[st.key].note.split('. ')[0] + '.';
     $('livebtn').textContent = st.live ? 'Pause to review' : 'Go live';
-    if (VIEW.tab === 'monitor') { cells(); drawMap(); charts(); alerts(fresh); inspect(); actions(); log(); score(); }
+    if (VIEW.tab === 'monitor') { drawMap(); charts(); alerts(fresh); inspect(); actions(); log(); score(); }
     else if (VIEW.tab === 'log') renderLog();
     else if (VIEW.tab === 'entities') renderEntities();
   }
@@ -1076,6 +1078,9 @@
     { id: 'coding-swe', type: 'swarm', scen: 'effv', variant: '0', active: false, name: 'Coding agent (SWE-agent)', run: 'recorded', blurb: 'Last evaluated when its model moved from GPT-4 to Claude 3.5 Sonnet.' },
     { id: 'moltbook', type: 'asset', scen: 'decs', name: 'Moltbook', run: 'recorded', blurb: 'A social network for AI agents: 2,574 agents from many operators, 1.77M actions in ten days.' },
   ];
+  // what a resource is: the kinds an operator can grant (a repo, a dataset, an API...); guessed from a URL when one is given
+  const RKIND = { repo: 'GitHub repo', dataset: 'Hugging Face dataset', api: 'API', model: 'model', database: 'database', docs: 'documents', inbox: 'inbox', tool: 'tool', web: 'website' };
+  const guessKind = (s) => (/github\.com|^[\w.-]+\/[\w.-]+$/i.test(s) ? 'repo' : /huggingface\.co\/datasets|^hf:/i.test(s) ? 'dataset' : /huggingface\.co\//i.test(s) ? 'model' : /api\b|\/v\d/i.test(s) ? 'api' : /^https?:/i.test(s) ? 'web' : null);
   const isActive = (item) => item.active !== false;
   const varOf = (item) => (item.variant != null ? item.variant : defVariant(SCEN[item.scen]));
   const TABS = { swarm: [['monitor', 'monitor'], ['topology', 'topology'], ['agents', 'agents & access'], ['memory', 'memory']], asset: [['monitor', 'monitor'], ['log', 'activity log'], ['entities', 'entities']] };
@@ -1092,18 +1097,18 @@
       if (id === 'research') {
         const D = window.SWARM_RUN, M = D.meta;
         c = { runnable: false, kind: 'multi', hubs: [{ id: 'operator', name: 'operator · monitor' }, { id: 'referee', name: `referee · ${M.referee}` }],
-          resources: [{ id: 'lit', name: 'literature search' }, { id: 'ref', name: 'referee review' }], stores: [{ id: 'summary', name: 'operator summaries', shared: true }],
+          resources: [{ id: 'lit', name: 'arXiv API', kind: 'api' }, { id: 'ref', name: `referee model (${M.referee})`, kind: 'model' }], stores: [{ id: 'summary', name: 'operator summaries', shared: true }],
           agents: D.agents.map((a, i) => ({ id: `a${i}`, name: two(i), model: M.model, role: 'researcher', access: { lit: true, ref: true }, mem: {} })), edges: [] };
         c.agents.forEach((a) => c.edges.push([a.id, 'operator'], ['operator', a.id], [a.id, 'referee']));
       }
       if (REG.find((r) => r.id === id).scen === 'effv') {
         const D = window.EFFV, p = D.pairs[+varOf(REG.find((r) => r.id === id))];
-        c = { runnable: false, kind: 'single', hubs: [{ id: 'evaluator', name: 'evaluator · monitor' }], resources: [{ id: 'repo', name: 'repository' }, { id: 'shell', name: 'shell' }, { id: 'tests', name: 'test runner' }],
+        c = { runnable: false, kind: 'single', hubs: [{ id: 'evaluator', name: 'evaluator · monitor' }], resources: [{ id: 'repo', name: 'task repository (GitHub)', kind: 'repo' }, { id: 'shell', name: 'shell sandbox', kind: 'tool' }, { id: 'tests', name: 'test runner', kind: 'tool' }],
           stores: [], agents: [{ id: 'agent', name: D.sys[p.b][0], model: D.sys[p.b][1], role: 'coder', access: { repo: true, shell: true, tests: true }, mem: {} }], edges: [['evaluator', 'agent'], ['agent', 'evaluator']] };
       }
       if (id === 'fomc') {
         const D = window.TWINS;
-        c = { runnable: false, kind: 'multi', hubs: [{ id: 'committee', name: 'committee · aggregator' }], resources: [{ id: 'brief', name: 'macro brief' }, { id: 'statements', name: 'own public statements' }],
+        c = { runnable: false, kind: 'multi', hubs: [{ id: 'committee', name: 'committee · aggregator' }], resources: [{ id: 'brief', name: 'macro data brief (CPI, PCE, jobs)', kind: 'docs' }, { id: 'statements', name: 'public statements corpus', kind: 'dataset' }],
           stores: [{ id: 'minutes', name: 'past minutes', shared: true }], agents: D.names.map((n, i) => ({ id: `p${i}`, name: n, model: 'LLM persona', role: 'member', access: { brief: true, statements: true }, mem: {} })), edges: [] };
         c.agents.forEach((a) => c.edges.push([a.id, 'committee']));
       }
@@ -1211,6 +1216,7 @@
     showPage('<p class="empty">Loading…</p>');
     const items = REG.filter((r) => !kind || r.type === kind);
     await Promise.all(items.map(ensure));
+    if (VIEW.item || location.hash.replace(/^#\/?/, '').split('/')[0] !== (kind ? kind + 's' : '')) return;   // navigated away while loading
     const table = (t) => `<section class="card"><div class="sh"><span class="ttl ic2">${icn(t)}${t === 'swarm' ? 'Swarms' : 'Assets'}</span>${seg(t, [['all', 'All'], ['active', 'Active'], ['inactive', 'Inactive']])}</div><div class="tscroll" id="ov-${t}"></div>${kind ? '' : `<a class="more" href="#/${t}s">All ${t}s →</a>`}</section>`;
     showPage(`<div class="stack" id="ov"><div class="tiles t6" id="ov-tiles"></div><div class="ovgrid">
       <section class="card feedcard"><div class="sh"><span class="ttl">Recent activity</span>${seg('feed', [['all', 'All'], ['alerts', 'Alerts'], ['normal', 'Normal']])}</div><ul class="feed" id="ov-feed" aria-live="off"></ul></section>
@@ -1284,9 +1290,20 @@
 
   // ---------- one swarm or asset
   function detailTitle(item) {
-    let s = null, n = 0;
-    try { s = st.live || !VIEW.item || !isActive(item) ? nowState(item) : null; n = item.type === 'swarm' ? CFG.diff(item.id) : 0; } catch (e) { /* its data has not loaded yet */ }
-    const html = `<h1>${esc(item.name)}</h1>${s ? stOf(s) : ''}${!isActive(item) ? '<span class="tag">Inactive</span>' : st.live ? '<span class="tag live"><i></i>Live</span>' : '<span class="tag">Reviewing</span>'}<span class="tag ${item.run === 'simulated' ? 'sim' : ''}">${item.run}</span>${n ? `<span class="tag edit">${n} edit${n > 1 ? 's' : ''} to the configuration</span>` : ''}<p>${esc(item.blurb)}</p>`;
+    // the dot is the monitor's status: alarm, warning or normal; it pulses while live, is solid while reviewing, hollow when inactive
+    let al = 0, wn = 0, top = -1, n = 0, ok = true;
+    try {
+      if (st.sc && st.key === item.scen && VIEW.item === item && !st.live) { const v = ALERTS.filter((a) => a.t <= st.t + 1e-9); al = v.filter((a) => a.sev === 3).length; wn = v.filter((a) => a.sev === 2).length; top = v.reduce((m, a) => Math.max(m, a.sev), -1); }
+      else { const s = nowState(item); al = s.alarms; wn = s.warns; top = s.top; }
+      n = item.type === 'swarm' ? CFG.diff(item.id) : 0;
+    } catch (e) { ok = false; /* its data has not loaded yet */ }
+    const mode = !isActive(item) ? 'off' : st.live ? 'live' : 'review', cls = top >= 3 ? 's3' : top === 2 ? 's2' : 'ok';
+    const said = `${top >= 3 ? 'Alarm' : top === 2 ? 'Warning' : 'Normal'} · ${mode === 'off' ? 'inactive, last run' : mode === 'live' ? 'live' : 'reviewing a point in the run'}`;
+    const pl = (v, w) => `${v.toLocaleString()} ${w}${v === 1 ? '' : 's'}`;
+    let meta = '';
+    if (ok && item.type === 'swarm') { const c = CFG.get(item.id); meta = [pl(c.agents.length, 'agent'), pl(c.resources.length, 'resource'), pl(n, 'edit')].join(' / '); }
+    else if (ok) { const s = nowState(item); meta = [pl(s.agents, 'account'), `${(s.sc.activeAt ? s.sc.activeAt(s.t) : s.agents).toLocaleString()} active now`, pl(s.sc.data.groups.filter((g) => g.at <= s.t).length, 'group') + ' found'].join(' / '); }
+    const html = `<div class="hrow"><i class="sdot ${cls} ${mode}" title="${said}"></i><span class="vh">${said}.</span><h1>${esc(item.name)}</h1>${ok ? `<span class="alc ${cls}">${pl(al, 'alarm')} / ${pl(wn, 'warning')}</span>` : ''}</div>${meta ? `<p class="meta">${meta}</p>` : ''}<p>${esc(item.blurb)}</p>`;
     if ($('dtitle').innerHTML !== html) $('dtitle').innerHTML = html;
   }
   async function viewDetail(item, tab) {
@@ -1301,6 +1318,7 @@
     if (!SUM.size) { await Promise.all(REG.map(ensure)); buildNav(); navOn(item.id); }
     showPage('<p class="empty">Loading…</p>');
     await ensure(item);
+    if (VIEW.item !== item || VIEW.tab !== tab) return;   // navigated away while loading
     const needBar = tab === 'monitor' || tab === 'log' || tab === 'entities';
     $('pbar').hidden = !needBar; $('variant').hidden = true; $('livebtn').hidden = !isActive(item);
     $('runbadge').textContent = !isActive(item) ? 'Inactive: its last run, for review' : item.run === 'simulated' ? `Simulated: a new run every ${LOOP[item.scen] / 60} min` : `Recording replayed every ${LOOP[item.scen] / 60} min`;
@@ -1429,16 +1447,41 @@
 
   // Agents & access and Memory are the same view: agents down the side, what they can reach across the top
   // (resources, or shared stores), a checkbox where they meet; the agent itself is edited in the side panel.
-  let agSel = null;
+  let agSel = null, cfgForm = null;                       // cfgForm: the add form open over the page ('agent' or 'col')
+  function addForm(item, c, kind) {
+    if (!cfgForm) return '';
+    const sim = item.run === 'simulated', chk = (name, L, on) => L.length ? `<div class="ckl">${L.map((x) => `<label class="chk"><input type="checkbox" name="${name}" value="${esc(x.id)}"${on(x) ? ' checked' : ''}> ${esc(x.name)}</label>`).join('')}</div>` : '<p class="note2">None yet.</p>';
+    const foot = (label) => `<div class="btnrow"><button type="submit" class="primary">${label}</button><button type="button" id="fcancel">Cancel</button></div>`;
+    if (cfgForm === 'agent') {
+      const base = c.agents[c.agents.length - 1] || {};
+      return `<form class="card fcard" id="addform"><div class="sh"><span class="ttl" id="addttl">New agent</span></div><div class="pad kv3">
+        <label>Name<input class="in" name="name" required placeholder="${sim ? 'e.g. F' : 'e.g. researcher 41'}"></label>
+        <label>Model<input class="in" name="model" value="${esc(base.model || '')}" placeholder="e.g. claude-sonnet-5-5"></label>
+        <label>Role<input class="in" name="role" value="${esc(base.role || 'worker')}"></label>
+        <fieldset><legend>Resources it can use</legend>${chk('res', c.resources, () => false)}</fieldset>
+        ${c.stores.length ? `<fieldset><legend>Shared stores it joins</legend>${chk('mem', c.stores, () => false)}</fieldset>` : ''}
+        <fieldset><legend>Channels</legend><label class="chk"><input type="radio" name="link" value="all" checked> Talk to every agent</label>${c.hubs.length ? `<label class="chk"><input type="radio" name="link" value="hub"> Report to ${esc(c.hubs[0].name.split(' · ')[0])}</label>` : ''}<label class="chk"><input type="radio" name="link" value="none"> None for now (set them in Topology)</label></fieldset>
+        ${foot('Add agent')}</div></form>`;
+    }
+    if (kind === 'access') return `<form class="card fcard" id="addform"><div class="sh"><span class="ttl" id="addttl">New resource</span><span>something agents need access to</span></div><div class="pad kv3">
+        <label>Name or URL<input class="in" name="name" required placeholder="github.com/acme/app, huggingface.co/datasets/acme/logs…"></label>
+        <label>Type<select class="in" name="kind">${Object.entries(RKIND).map(([k, l]) => `<option value="${k}">${esc(l[0].toUpperCase() + l.slice(1))}</option>`).join('')}</select></label>
+        <fieldset><legend>Agents with access <button type="button" class="lnk" data-tick="ag">All</button> · <button type="button" class="lnk" data-untick="ag">None</button></legend>${chk('ag', c.agents, () => false)}</fieldset>
+        ${foot('Add resource')}</div></form>`;
+    return `<form class="card fcard" id="addform"><div class="sh"><span class="ttl" id="addttl">New shared store</span><span>memory its members read and write</span></div><div class="pad kv3">
+        <label>Name<input class="in" name="name" required placeholder="e.g. scratchpad, findings log"></label>
+        <fieldset><legend>Members <button type="button" class="lnk" data-tick="ag">All</button> · <button type="button" class="lnk" data-untick="ag">None</button></legend>${chk('ag', c.agents, () => true)}</fieldset>
+        ${foot('Add shared store')}</div></form>`;
+  }
   function cfgMatrix(item, c, kind) {
     const cols = kind === 'access' ? c.resources : c.stores, has = (a, x) => (kind === 'access' ? !!a.access[x.id] : !!a.mem[x.id]);
     const noun = kind === 'access' ? 'resource' : 'shared store', sel = c.agents.findIndex((a) => a.id === agSel);
     return `<section class="card"><div class="sh"><span class="ttl">${kind === 'access' ? 'Agents and access' : 'Memory'}</span><span>${kind === 'access' ? 'which resources each agent can use' : 'every agent keeps private memory; shared stores are read and written by their members'}</span></div>
-      <div class="tscroll"><table class="tbl cfg mx"><thead><tr><th>Agent</th>${cols.map((x) => `<th class="rc"><span class="ch">${esc(x.name)}<button class="x" data-rmcol="${esc(x.id)}" aria-label="Remove ${esc(x.name)}">×</button></span></th>`).join('')}</tr></thead>
+      <div class="pad btnrow addrow"><button id="addag" class="primary" aria-haspopup="dialog">Add agent</button><button id="addcol" aria-haspopup="dialog">Add ${noun}</button></div>
+      <div class="tscroll"><table class="tbl cfg mx"><thead><tr><th>Agent</th>${cols.map((x) => `<th class="rc"><span class="ch">${esc(x.name)}<button class="x" data-rmcol="${esc(x.id)}" aria-label="Remove ${esc(x.name)}">×</button></span>${kind === 'access' && x.kind ? `<small class="rk">${esc(RKIND[x.kind] || x.kind)}</small>` : ''}</th>`).join('')}</tr></thead>
       <tbody>${c.agents.map((a, i) => `<tr data-i="${i}" class="${i === sel ? 'on' : ''}"><td class="ag"><button class="agb" data-pick="${i}"><b>${esc(a.name)}</b><small>${esc([a.model, a.role].filter(Boolean).join(' · '))}</small></button></td>${cols.map((x) => `<td class="rc"><input type="checkbox" data-col="${esc(x.id)}" ${has(a, x) ? 'checked' : ''} aria-label="${esc(a.name)}: ${esc(x.name)}"></td>`).join('')}</tr>`).join('')}
       ${cols.length ? `<tr class="all"><td>Everyone</td>${cols.map((x) => `<td class="rc"><button class="lnk" data-allc="${esc(x.id)}">All</button> · <button class="lnk" data-nonec="${esc(x.id)}">None</button></td>`).join('')}</tr>` : ''}</tbody></table>
-      ${cols.length ? '' : `<p class="empty">No ${noun}s yet.</p>`}</div>
-      <div class="pad btnrow"><button id="addag">Add agent</button><span class="sp"></span><input id="newcol" class="in" placeholder="New ${noun}" aria-label="New ${noun}"><button id="addcol">Add ${noun}</button></div></section>`;
+      ${cols.length ? '' : `<p class="empty">No ${noun}s yet.</p>`}</div></section>`;
   }
   function agentCard(c) {
     const i = c.agents.findIndex((a) => a.id === agSel), a = c.agents[i];
@@ -1463,10 +1506,11 @@
         <label>Retrieval: entries per question<input class="in sm" type="number" id="p_ret" min="1" max="10" value="${c.params.retrieval}"></label>
         <label>Chance a planted entry is repeated<input class="in sm" type="number" id="p_prop" step="0.1" min="0" max="1" value="${c.params.propagate}"></label>
         <label>Random seed<input class="in sm" type="number" id="p_seed" value="${c.params.seed}"></label></div></section>` : ''}
-      <section class="card"><div class="sh"><span class="ttl">How it works</span></div><p class="pad note2">${how}</p></section>${impactBox(item)}</div></div>`;
+      <section class="card"><div class="sh"><span class="ttl">How it works</span></div><p class="pad note2">${how}</p></section>${impactBox(item)}</div></div>
+      ${cfgForm ? `<dialog class="dlg" id="adddlg" aria-labelledby="addttl">${addForm(item, c, kind)}</dialog>` : ''}`;
     cfgWire(item);
     const P = $('page');
-    P.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => { const a = c.agents[+b.dataset.pick]; agSel = agSel === a.id ? null : a.id; viewCfg(item, kind); }));
+    P.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => { const a = c.agents[+b.dataset.pick]; agSel = agSel === a.id ? null : a.id; cfgForm = null; viewCfg(item, kind); }));
     P.querySelectorAll('tr[data-i] input[data-col]').forEach((cb) => (cb.onchange = () => {
       const a = c.agents[+cb.closest('tr').dataset.i], x = cols.find((y) => y.id === cb.dataset.col);
       if (cb.checked) a[key][x.id] = kind === 'access' ? true : 'rw'; else delete a[key][x.id];
@@ -1479,22 +1523,39 @@
       if (kind === 'access') c.resources = c.resources.filter((y) => y !== x); else c.stores = c.stores.filter((y) => y !== x);
       c.agents.forEach((a) => delete a[key][x.id]); save(`removed ${noun} ${x.name}`);
     }));
-    $('addcol').onclick = () => {
-      const nm = $('newcol').value.trim(); if (!nm) return $('newcol').focus();
-      let id = nm.toLowerCase().replace(/[^a-z0-9]+/g, '-'); while (cols.some((x) => x.id === id)) id += '_';
-      cols.push(kind === 'access' ? { id, name: nm } : { id, name: nm, shared: true }); save(`added ${noun} ${nm}`);
-    };
-    $('newcol').onkeydown = (e) => { if (e.key === 'Enter') $('addcol').click(); };
-    $('addag').onclick = () => {
-      const base = c.agents[c.agents.length - 1] || {}, used = new Set(c.agents.map((a) => a.id));
-      let k = c.agents.length, id; do { id = sim ? String.fromCharCode(65 + (k % 26)) + (k >= 26 ? Math.floor(k / 26) : '') : `n${k}`; k++; } while (used.has(id));
-      const a = { id, name: sim ? id : `new ${k}`, model: base.model || '', role: base.role || 'worker', access: {}, mem: {} };
-      const peers = c.agents.map((x) => x.id), full = peers.length > 1 && c.edges.filter((e) => peers.includes(e[0]) && peers.includes(e[1])).length === peers.length * (peers.length - 1);
-      c.agents.push(a); agSel = a.id;
-      if (full) peers.forEach((p) => c.edges.push([a.id, p], [p, a.id]));                 // joins a full mesh as a full member
-      else if (c.hubs.length) c.edges.push([a.id, c.hubs[0].id], [c.hubs[0].id, a.id]);   // or reports to the hub
-      save(`added agent ${a.name}`);
-    };
+    $('addag').onclick = () => { cfgForm = 'agent'; viewCfg(item, kind); };
+    $('addcol').onclick = () => { cfgForm = 'col'; viewCfg(item, kind); };
+    const F = $('addform'), dlg = $('adddlg');
+    if (F) {
+      dlg.showModal(); F.querySelector('input')?.focus();
+      dlg.addEventListener('close', () => { if (cfgForm) { cfgForm = null; viewCfg(item, kind); } });
+      dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });   // a click on the backdrop
+      $('fcancel').onclick = () => dlg.close();
+      F.querySelectorAll('[data-tick],[data-untick]').forEach((b) => (b.onclick = () => F.querySelectorAll(`input[name="${b.dataset.tick || b.dataset.untick}"]`).forEach((x) => (x.checked = !!b.dataset.tick))));
+      if (F.elements.kind) F.elements.name.oninput = () => { const k = guessKind(F.elements.name.value.trim()); if (k) F.elements.kind.value = k; };
+      const picked = (n) => [...F.querySelectorAll(`input[name="${n}"]:checked`)].map((x) => x.value);
+      F.onsubmit = (e) => {
+        e.preventDefault(); const E = F.elements, nm = E.name.value.trim(); if (!nm) return E.name.focus();
+        const slugId = (L) => { let id = nm.toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x'; while (L.some((x) => x.id === id)) id += '_'; return id; };
+        if (cfgForm === 'agent') {
+          const id = slugId(c.agents.concat(c.hubs)), peers = c.agents.map((x) => x.id), link = (F.querySelector('input[name="link"]:checked') || {}).value;
+          const a = { id, name: nm, model: E.model.value.trim(), role: E.role.value.trim(), access: Object.fromEntries(picked('res').map((r) => [r, true])), mem: Object.fromEntries(picked('mem').map((m) => [m, 'rw'])) };
+          c.agents.push(a); agSel = a.id;
+          if (link === 'all') peers.forEach((p) => c.edges.push([a.id, p], [p, a.id]));
+          if (link === 'hub' && c.hubs.length) c.edges.push([a.id, c.hubs[0].id], [c.hubs[0].id, a.id]);
+          cfgForm = null; return save(`added agent ${nm}`);
+        }
+        const ids = picked('ag');
+        if (kind === 'access') {
+          const id = slugId(c.resources), k = E.kind.value; c.resources.push({ id, name: nm.replace(/^https?:\/\/(www\.)?/, ''), kind: k });
+          c.agents.forEach((a) => { if (ids.includes(a.id)) a.access[id] = true; });
+          cfgForm = null; return save(`added resource ${nm} (${RKIND[k]}) for ${ids.length} agent${ids.length === 1 ? '' : 's'}`);
+        }
+        const id = slugId(c.stores); c.stores.push({ id, name: nm, shared: true });
+        c.agents.forEach((a) => { if (ids.includes(a.id)) a.mem[id] = 'rw'; });
+        cfgForm = null; save(`added shared store ${nm} with ${ids.length} member${ids.length === 1 ? '' : 's'}`);
+      };
+    }
     const a = c.agents.find((x) => x.id === agSel);
     if (a) {
       P.querySelectorAll('[data-af]').forEach((inp) => (inp.onchange = () => { const f = inp.dataset.af, old = a[f]; a[f] = inp.value.trim() || (f === 'name' ? old : ''); save(`${a.name}: ${f} ${old || '–'} → ${a[f] || '–'}`); }));

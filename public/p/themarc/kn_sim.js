@@ -20,13 +20,15 @@
     return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
 
+  // what each source is: something real an agent would be granted (ids stay short; the simulation only uses them)
+  const RES = { web: { name: 'web search API', kind: 'api' }, wiki: { name: 'team wiki (Notion)', kind: 'docs' }, email: { name: 'support inbox', kind: 'inbox' }, code: { name: 'acme/app (GitHub)', kind: 'repo' }, crm: { name: 'customer database', kind: 'database' } };
   function defaultConfig() {
     const src = ['web', 'wiki', 'email', 'code', 'crm'];
     const agents = 'ABCDE'.split('').map((n, i) => ({ id: n, name: n, model: 'no-LLM proxy', role: 'worker', access: { [src[i]]: true }, mem: {} }));
     const edges = [];
     agents.forEach((a) => agents.forEach((b) => { if (a !== b) edges.push([a.id, b.id]); }));
     return {
-      runnable: true, kind: 'multi', hubs: [], agents, resources: src.map((s) => ({ id: s, name: s })), stores: [{ id: 'team', name: 'team notes', shared: true }], edges,
+      runnable: true, kind: 'multi', hubs: [], agents, resources: src.map((s) => ({ id: s, ...RES[s] })), stores: [{ id: 'team', name: 'team notes', shared: true }], edges,
       params: { steps: 700, k: 3, retrieval: 3, propagate: 0.8, seed: 10 },
       adversary: { agent: 'A', at: 400, ramp: 0 },
     };
