@@ -1,26 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
+import { COOKIE, verify } from "./app/api/themarc/auth";
 
-/* /p/themarc (the MARC control panel) is for partners: HTTP basic auth against THEMARC_PASSWORD (any user name).
-   Fails closed: if the variable is not set, the page is not served. */
+/* /p/themarc (the MARC control panel) is for partners: Google sign-in, then an email allowlist (app/api/themarc/auth.ts).
+   Without a valid session, pages go to sign-in and the panel's own files get a 401. */
 export const config = { matcher: ["/p/themarc", "/p/themarc/:path*"] };
 
-const ask = () =>
-  new NextResponse("password required", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="the marc", charset="UTF-8"' } });
-
-export function middleware(req: NextRequest) {
-  const want = process.env.THEMARC_PASSWORD;
-  if (!want) return new NextResponse("not available", { status: 503 });
-  const h = req.headers.get("authorization") || "";
-  if (!h.startsWith("Basic ")) return ask();
-  let pass = "";
-  try {
-    const s = atob(h.slice(6));
-    pass = s.slice(s.indexOf(":") + 1);
-  } catch {
-    return ask();
+export async function middleware(req: NextRequest) {
+  if (await verify(req.cookies.get(COOKIE)?.value)) {
+    const res = NextResponse.next();
+    res.headers.set("cache-control", "private, no-store");
+    return res;
   }
-  if (pass.length !== want.length) return ask();
-  let d = 0;
-  for (let i = 0; i < want.length; i++) d |= pass.charCodeAt(i) ^ want.charCodeAt(i);
-  return d === 0 ? NextResponse.next() : ask();
+  const p = req.nextUrl.pathname;
+  if (p !== "/p/themarc" && p !== "/p/themarc/" && !p.endsWith(".html")) return new NextResponse("sign in required", { status: 401 });
+  const u = new URL("/api/themarc/login", req.nextUrl.origin);
+  u.searchParams.set("next", p + req.nextUrl.search);
+  return NextResponse.redirect(u);
 }

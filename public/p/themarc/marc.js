@@ -903,6 +903,13 @@
   $('tprev').onclick = () => { if (st.tour && st.tour.k > 0) tourStep(st.tour.k - 1); };
   $('tpause').onclick = () => { const T = st.tour; if (!T) return; T.held = !T.held; $('tpause').textContent = T.held ? 'resume' : 'pause'; if (T.held) stop(); else play(); };
 
+  // ---------- who is signed in: actions are logged under that email
+  fetch('/api/themarc/me', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    if (!j || !j.email) return;
+    st.by = j.email; const w = $('who'); w.hidden = false;
+    w.innerHTML = `${esc(j.email)} · <a href="/api/themarc/me?out" style="color:inherit">sign out</a>`;
+  }).catch(() => {});
+
   // ---------- start: the swarm in the URL hash, or the knowledge network
   const fromHash = () => { const [hk, hv] = (location.hash.slice(1) || '').split(':'); return [SCEN[hk] ? hk : 'awa', SCEN[hk] && hv ? hv : null]; };
   window.addEventListener('hashchange', () => { const [k, v] = fromHash(); if (k !== st.key || (v != null && v !== st.variant)) setScenario(k, v); });
