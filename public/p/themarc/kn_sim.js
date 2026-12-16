@@ -109,5 +109,5 @@
     return { N, NQ, cont, traffic, z, alarm, flagged, quar, rates, SL, steps: STEPS };
   }
 
-  root.KNSIM = { defaultConfig, run, INTERVAL, CAL0, CAL1, QPER };
+  root.KNSIM = { defaultConfig, run, RES, INTERVAL, CAL0, CAL1, QPER };
 })(window);

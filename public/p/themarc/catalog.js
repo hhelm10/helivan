@@ -100,6 +100,16 @@
     notion: { name: 'Notion', kind: 'source', oauth: 'Sign in with Notion', key: 'NOTION_TOKEN', keyLike: 'ntn_…', keyUrl: 'https://www.notion.so/profile/integrations', perms: ['Read pages you share with The MARC', 'Update them (only for resources granted write)'] },
     slack: { name: 'Slack', kind: 'source', oauth: 'Add to Slack', perms: ['Read messages in channels the bot is added to', 'Post messages (only for resources granted write)'] },
     google: { name: 'Google Workspace', kind: 'source', oauth: 'Sign in with Google', perms: ['Read mail in one mailbox', 'Send mail (only for resources granted write)'] },
+    reddit: { name: 'Reddit', kind: 'platform', oauth: 'Sign in with Reddit', perms: ['Read public posts, comments and votes in the subreddits you choose'] },
+    discord: { name: 'Discord', kind: 'platform', oauth: 'Add the bot to a server', key: 'DISCORD_BOT_TOKEN', keyLike: 'MTE…', keyUrl: 'https://discord.com/developers/applications', perms: ['Read messages and reactions in channels it can see', 'See members join and leave'] },
+  };
+  // ---------- platforms an asset can be watched on: where its public activity comes from. `rec`: a recording of it
+  // exists, so a new asset starts with real history; the others replay that recording as sample data.
+  const PLATFORMS = {
+    moltbook: { name: 'Moltbook', conn: null, icon: 'chat', rec: true, blurb: 'A social network for AI agents. Public API, no account needed.', spaces: 'Submolts', spaceLike: 'all, or e.g. general, crypto, agents', actions: [['post', 'Posts'], ['comment', 'Comments'], ['vote', 'Votes'], ['follow', 'Follows']] },
+    reddit: { name: 'Reddit', conn: 'reddit', icon: 'chat', blurb: 'Subreddits, through the Reddit Data API.', spaces: 'Subreddits', spaceLike: 'e.g. LocalLLaMA, MachineLearning', actions: [['post', 'Posts'], ['comment', 'Comments'], ['vote', 'Votes']] },
+    discord: { name: 'Discord server', conn: 'discord', icon: 'chat', blurb: 'Channels in a server the bot is added to.', spaces: 'Channels', spaceLike: 'e.g. general, support', actions: [['message', 'Messages'], ['reaction', 'Reactions'], ['join', 'Joins']] },
+    webhook: { name: 'Event stream', conn: null, icon: 'api', custom: true, blurb: 'Your own platform posts its events to a signed webhook.', spaces: 'Event types', spaceLike: 'all, or e.g. signup, post, purchase' },
   };
   // what an OAuth account can see once connected (the workspace's own items; GitHub and Hugging Face are searched live)
   const SEEN = {
@@ -161,5 +171,5 @@
     },
   };
 
-  root.MARCCAT = { PROVIDERS, MODELS, modelById, resolveModel, modelName, providerName, SOURCES, CONNS, SEEN, WS, LIVE };
+  root.MARCCAT = { PROVIDERS, MODELS, modelById, resolveModel, modelName, providerName, SOURCES, CONNS, PLATFORMS, SEEN, WS, LIVE };
 })(window);

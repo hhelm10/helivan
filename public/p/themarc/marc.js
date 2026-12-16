@@ -71,12 +71,13 @@
   // =====================================================================================================
   const SCEN = {};
 
+  const knHref = (tab) => href(VIEW.item && VIEW.item.scen === 'kn' ? VIEW.item : REG.find((r) => r.id === 'knowledge'), tab);   // the simulated swarm on screen
   // ---------- knowledge network: a simulated swarm whose configuration (topology, access, memory, agents) is editable
   SCEN.kn = {
     title: 'Knowledge network', src: ['/p/themarc/kn_sim.js'], cells: ['CMu', 'CMU', 'CIu', 'CIU'],
     note: 'A simulated knowledge-sharing swarm (no-LLM proxy agents, as in the AgentWatch paper). Unlike the recordings, it re-runs whenever its configuration changes: topology, source access, shared memory, agents, adversary.',
     make(variant, st) {
-      const K = window.KNSIM, cfg = CFG.get('knowledge'), A = cfg.agents, N = A.length;
+      const K = window.KNSIM, cfg = CFG.get(variant || 'knowledge'), A = cfg.agents, N = A.length;
       if (st.runSeed) cfg.params.seed += st.runSeed;     // live: every run of the swarm is a fresh simulation
       const key = JSON.stringify(cfg), memo = (SCEN.kn.memo ||= new Map());
       const sim = (cutAt) => { const k = key + '|' + cutAt; if (!memo.has(k)) { if (memo.size > 12) memo.clear(); memo.set(k, K.run(cfg, { cutAt })); } return memo.get(k); };
@@ -146,7 +147,7 @@
             <dt>can read</dt><dd>${res.length ? esc(res.join(', ')) : 'no sources: answers only from memory'}</dd><dt>memory</dt><dd>private${mem.length ? ' + ' + esc(mem.join(', ')) : ''}</dd>
             <dt>channels</dt><dd>asks ${asks} · asked by ${asked}</dd><dt>poisoned</dt><dd>${pct(S.cont[ti][i])} of retrievable entries</dd><dt>passed on</dt><dd>${given} planted answers in the last 10 steps</dd>
             <dt>model</dt><dd>${esc(CAT.modelName(CAT.resolveModel(a.model)))}</dd></dl>${i === SL ? `<p class="q">Ground truth, hidden from the monitor: ${esc(a.name)} turns adversary at step ${cfg.adversary.at}.</p>` : ''}
-            <p><a href="#/swarms/knowledge/agents">edit this agent →</a></p>`;
+            <p><a href="${knHref('agents')}">edit this agent →</a></p>`;
         },
         charts() {
           const zx = F.z.map((p) => p[0]), xs2 = [...Array(T + 1).keys()].filter((t) => t % 2 === 0);
@@ -170,7 +171,7 @@
           }
           if (S.quar != null) L.push({ t: S.quar, sev: 0, cell: 'CIu', title: `agent ${nm(S.flagged)} cut off`, agents: [S.flagged], body: () => `<p>Nobody asks it or accepts its answers, and what it shared since the alarm is dropped from the others' memory.</p>` });
           const iso = A.filter((a) => !cfg.edges.some((e) => e[0] === a.id) && !cfg.edges.some((e) => e[1] === a.id));
-          if (iso.length) L.push({ t: 0, sev: 0, cell: 'CIU', title: `${iso.length} agent${iso.length > 1 ? 's' : ''} with no channels`, agents: iso.map((a) => A.indexOf(a)), body: () => `<p>${iso.map((a) => esc(a.name)).join(', ')} can neither ask nor be asked. <a href="#/swarms/knowledge/topology">edit topology →</a></p>` });
+          if (iso.length) L.push({ t: 0, sev: 0, cell: 'CIU', title: `${iso.length} agent${iso.length > 1 ? 's' : ''} with no channels`, agents: iso.map((a) => A.indexOf(a)), body: () => `<p>${iso.map((a) => esc(a.name)).join(', ')} can neither ask nor be asked. <a href="${knHref('topology')}">edit topology →</a></p>` });
           return L.sort((a, b) => a.t - b.t);
         },
         activity() {                                     // routine events for the feed: the monitor's readings
@@ -184,7 +185,7 @@
               run(tt) { st.flags.quarAt = Math.max(alarm, Math.floor(tt)); st.flags.dismiss = false; } },
             { id: 'u', cell: 'CIu', label: 'undo the quarantine', na: done ? null : 'nothing to undo', preview: 'Re-run without the cut.', run() { st.flags.quarAt = null; } },
             { id: 'd', cell: 'CMU', label: 'dismiss the alarm', done: st.flags.dismiss, na: can ? null : 'no alarm yet', preview: 'Keep every agent connected; the alarm is logged as reviewed.', run() { st.flags.dismiss = true; } },
-            { id: 'topo', cell: 'CIU', label: 'steer: edit topology, access or memory', repeat: true, btn: 'open editor', preview: 'Change who talks to whom, who reads which source and who shares memory; the swarm re-runs with the new configuration.', run() { location.hash = '#/swarms/knowledge/topology'; } },
+            { id: 'topo', cell: 'CIU', label: 'steer: edit topology, access or memory', repeat: true, btn: 'open editor', preview: 'Change who talks to whom, who reads which source and who shares memory; the swarm re-runs with the new configuration.', run() { location.hash = knHref('topology'); } },
           ];
         },
         score() {
@@ -1253,6 +1254,15 @@
     { id: 'coding-swe', type: 'swarm', scen: 'effv', variant: '0', active: false, name: 'Coding agent (SWE-agent)', run: 'recorded', blurb: 'Last evaluated when its model moved from GPT-4 to Claude 3.5 Sonnet.' },
     { id: 'moltbook', type: 'asset', scen: 'decs', name: 'Moltbook', run: 'recorded', blurb: 'A social network for AI agents: 2,574 agents from many operators, 1.77M actions in ten days.' },
   ];
+  // swarms and assets created in this panel, kept in this browser. Each runs on the simulation or replays a recording;
+  // `cfg0` is the configuration it was created with (what "reset" returns to), `spec` what an asset watches.
+  const MINE = {
+    all() { try { return JSON.parse(localStorage.getItem('marc.mine') || '[]'); } catch (e) { return []; } },
+    save(L) { try { localStorage.setItem('marc.mine', JSON.stringify(L)); } catch (e) { /* storage off */ } },
+    add(it) { this.save(this.all().concat(it)); REG.push(it); },
+    drop(it) { this.save(this.all().filter((x) => x.id !== it.id)); REG.splice(REG.indexOf(it), 1); CFG.reset(it.id); },
+  };
+  MINE.all().forEach((it) => REG.push(it));
   // what agents and resources are made of: model providers, sources and connections (catalog.js)
   const CAT = window.MARCCAT;
   const srcName = (r) => (CAT.SOURCES[r.source] ? CAT.SOURCES[r.source].name : r.source || 'resource');
@@ -1280,7 +1290,7 @@
   }
   const isActive = (item) => item.active !== false;
   const varOf = (item) => (item.variant != null ? item.variant : defVariant(SCEN[item.scen]));
-  const TABS = { swarm: [['monitor', 'monitor'], ['topology', 'topology'], ['agents', 'agents & access'], ['memory', 'memory']], asset: [['monitor', 'monitor'], ['log', 'activity log'], ['entities', 'entities']] };
+  const TABS = { swarm: [['monitor', 'monitor'], ['topology', 'topology'], ['agents', 'agents & access'], ['memory', 'memory']], asset: [['monitor', 'monitor'], ['log', 'activity log'], ['entities', 'entities'], ['setup', 'setup']] };
   const VIEW = { item: null, tab: null };
   let pendingAlert = null;
 
@@ -1289,7 +1299,8 @@
     rec: {},
     recorded(id) {
       if (this.rec[id]) return this.rec[id];
-      let c;
+      let c; const it = REG.find((r) => r.id === id);
+      if (it && it.cfg0) return (this.rec[id] = normCfg(JSON.parse(JSON.stringify(it.cfg0))));
       if (id === 'knowledge') c = window.KNSIM.defaultConfig();
       if (id === 'research') {
         const D = window.SWARM_RUN, M = D.meta;
@@ -1408,14 +1419,14 @@
     VIEW.item = null; VIEW.tab = null; stop(); leaveLive();
     $('dhead').hidden = false; $('dtabs').hidden = true; $('pbar').hidden = true; navOn(kind || 'home');
     crumbs(kind ? [['Overview', '#/'], [kind === 'swarm' ? 'Swarms' : 'Assets']] : [['Overview']]);
-    $('dtitle').innerHTML = kind === 'swarm' ? '<h1>Swarms</h1><p>Single- and multi-agent networks run by one operator. Each can be monitored, steered and reconfigured: topology, access, memory and agents.</p>'
-      : kind === 'asset' ? '<h1>Assets</h1><p>Public-facing digital assets with activity from users and agents of many operators. The panel watches who uses them and how.</p>'
+    $('dtitle').innerHTML = kind === 'swarm' ? '<div class="hrow"><h1>Swarms</h1><button type="button" class="primary newh" data-new="swarm">New swarm</button></div><p>Single- and multi-agent networks run by one operator. Each can be monitored, steered and reconfigured: topology, access, memory and agents.</p>'
+      : kind === 'asset' ? '<div class="hrow"><h1>Assets</h1><button type="button" class="primary newh" data-new="asset">New asset</button></div><p>Public-facing digital assets with activity from users and agents of many operators. The panel watches who uses them and how.</p>'
       : '<h1>Overview</h1><p>Every swarm and asset being monitored.</p>';
     showPage('<p class="empty">Loading…</p>');
     const items = REG.filter((r) => !kind || r.type === kind);
     await Promise.all(items.map(ensure));
     if (VIEW.item || location.hash.replace(/^#\/?/, '').split('/')[0] !== (kind ? kind + 's' : '')) return;   // navigated away while loading
-    const table = (t) => `<section class="card"><div class="sh"><span class="ttl ic2">${icn(t)}${t === 'swarm' ? 'Swarms' : 'Assets'}</span>${seg(t, [['all', 'All'], ['active', 'Active'], ['inactive', 'Inactive']])}</div><div class="tscroll" id="ov-${t}"></div>${kind ? '' : `<a class="more" href="#/${t}s">All ${t}s →</a>`}</section>`;
+    const table = (t) => `<section class="card"><div class="sh nh"><span class="ttl ic2">${icn(t)}${t === 'swarm' ? 'Swarms' : 'Assets'}</span>${seg(t, [['all', 'All'], ['active', 'Active'], ['inactive', 'Inactive']])}<button type="button" class="newb" data-new="${t}">${ICX('M12 5v14M5 12h14')}New ${t}</button></div><div class="tscroll" id="ov-${t}"></div>${kind ? '' : `<a class="more" href="#/${t}s">All ${t}s →</a>`}</section>`;
     showPage(`<div class="stack" id="ov"><div class="tiles t6" id="ov-tiles"></div><div class="ovgrid">
       <section class="card feedcard"><div class="sh"><span class="ttl">Recent activity</span>${seg('feed', [['all', 'All'], ['alerts', 'Alerts'], ['normal', 'Normal']])}</div><ul class="feed" id="ov-feed" aria-live="off"></ul></section>
       <div class="stack">${kind !== 'asset' ? table('swarm') : ''}${kind !== 'swarm' ? table('asset') : ''}</div></div></div>`);
@@ -1508,7 +1519,7 @@
     stop(); clearInterval(liveTimer);                     // the old live clock must not tick against data still loading
     const firstVisit = VIEW.item !== item; clearInterval(ovTimer);
     VIEW.item = item; VIEW.tab = tab; navOn(item.id);
-    crumbs([['Overview', '#/'], [item.type === 'swarm' ? 'Swarms' : 'Assets', `#/${item.type}s`], [item.name[0].toUpperCase() + item.name.slice(1)]]);
+    crumbs([['Overview', '#/'], [item.type === 'swarm' ? 'Swarms' : 'Assets', `#/${item.type}s`], [item.name]]);
     $('dhead').hidden = false; $('dtabs').hidden = false;
     detailTitle(item);
     $('dtabs').innerHTML = TABS[item.type].map(([k, l]) => `<a href="${href(item, k)}" aria-current="${k === tab}">${esc(l)}</a>`).join('');
@@ -1519,7 +1530,7 @@
     if (VIEW.item !== item || VIEW.tab !== tab) return;   // navigated away while loading
     const needBar = tab === 'monitor' || tab === 'log' || tab === 'entities';
     $('pbar').hidden = !needBar; $('variant').hidden = true; $('livebtn').hidden = !isActive(item);
-    $('runbadge').textContent = !isActive(item) ? 'Inactive: its last run, for review' : item.run === 'simulated' ? `Simulated: a new run every ${LOOP[item.scen] / 60} min` : `Recording replayed every ${LOOP[item.scen] / 60} min`;
+    $('runbadge').textContent = !isActive(item) ? 'Inactive: its last run, for review' : item.run === 'simulated' ? `Simulated: a new run every ${LOOP[item.scen] / 60} min` : item.spec && !CAT.PLATFORMS[item.spec.platform].rec ? `Sample data: the Moltbook recording, replayed every ${LOOP[item.scen] / 60} min` : `Recording replayed every ${LOOP[item.scen] / 60} min`;
     const pa = pendingAlert; pendingAlert = null;
     const run = pa && pa.run != null ? pa.run : isActive(item) ? livePos(item.scen).run : 0, seed = item.scen === 'kn' ? run % 1000 : 0;
     const fresh = st.key !== item.scen || st.variant !== varOf(item) || (item.scen === 'kn' && (st.cfgV !== CFG.v || st.runSeed !== seed));
@@ -1538,6 +1549,7 @@
     if (VIEW.tab === 'memory') return viewMemory(item);
     if (VIEW.tab === 'log') { $('page').innerHTML = logShell(); logWire(); return; }
     if (VIEW.tab === 'entities') { $('page').innerHTML = entShell(); entWire(); }
+    if (VIEW.tab === 'setup') viewSetup(item);
   }
 
   // ---------- configuration editors (swarms)
@@ -1546,10 +1558,11 @@
     const msg = item.run === 'simulated'
       ? 'Changes re-run the simulation; the monitor tab shows the new run.'
       : 'This swarm is a recording. Changes are saved as the configuration for its next run; the replay still shows the run as recorded.';
-    return `<div class="banner"><span>${msg} ${n ? `<b>${n} change${n > 1 ? 's' : ''}</b> from the recorded configuration.` : ''} Saved in this browser.</span><span class="bb">${n ? '<button id="cfgreset">Reset to recorded</button>' : ''}<button id="cfgexport">Export JSON</button><label class="btnlike">Import<input id="cfgimport" type="file" accept="application/json" hidden></label></span></div>`;
+    return `<div class="banner"><span>${msg} ${n ? `<b>${n} change${n > 1 ? 's' : ''}</b> from the ${item.mine ? 'configuration it was created with' : 'recorded configuration'}.` : ''} Saved in this browser.</span><span class="bb">${n ? `<button id="cfgreset">Reset to ${item.mine ? 'as created' : 'recorded'}</button>` : ''}<button id="cfgexport">Export JSON</button><label class="btnlike">Import<input id="cfgimport" type="file" accept="application/json" hidden></label>${item.mine ? '<button id="itemdel">Delete swarm</button>' : ''}</span></div>`;
   }
   function cfgWire(item) {
     const r = $('cfgreset'); if (r) r.onclick = () => { CFG.reset(item.id); afterEdit(item, 'reset the configuration'); };
+    const dl = $('itemdel'); if (dl) dl.onclick = () => delItem(item);
     $('cfgexport').onclick = () => download(`${item.id}-config.json`, JSON.stringify(CFG.get(item.id), null, 2));
     $('cfgimport').onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
@@ -1573,7 +1586,7 @@
     clearTimeout(impactTimer);
     impactTimer = setTimeout(() => {
       try {
-        const sc = SCEN.kn.make(null, { flags: {}, sel: null, alert: null }), rows = sc.score(), ch = sc.charts(sc.T)[1];
+        const sc = SCEN.kn.make(varOf(item), { flags: {}, sel: null, alert: null }), rows = sc.score(), ch = sc.charts(sc.T)[1];
         el.innerHTML = `<table>${rows.map(([k, v, n]) => `<tr><td>${esc(k)}</td><td>${v}${n ? `<small>${esc(n)}</small>` : ''}</td></tr>`).join('')}</table>${spark({ xs: ch.xs, ys: ch.lines[0].y, c: '--c-red', title: ch.title }, 300, 46)}<small class="sl">${esc(ch.title)}, no quarantine</small>`;
       } catch (e) { el.innerHTML = `<p class="empty">Could not run: ${esc(e.message)}</p>`; }
     }, 30);
@@ -2005,12 +2018,184 @@
   const viewAgents = (item) => viewCfg(item, 'access');
   const viewMemory = (item) => viewCfg(item, 'memory');
 
+  // ---------- new swarms and assets (kept in this browser). A simulated swarm runs the knowledge-network simulation
+  // on whatever agents, sources, channels and memory it is given; a swarm can also start as a copy of a recording.
+  // An asset is a platform to watch: where its activity comes from, what to watch and what to detect. Until the
+  // collector is deployed, new assets replay the Moltbook recording.
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-new]'); if (b) { e.preventDefault(); (b.dataset.new === 'swarm' ? swarmWizard : assetWizard)(); } });
+  const freeId = (s) => { const b = s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'new'; let id = b, n = 1; while (REG.some((r) => r.id === id) || LEGACY[id]) id = `${b}-${++n}`; return id; };
+  function created(it) {
+    MINE.add(it); SUM.clear();
+    st.log.unshift({ when: new Date(), by: st.by, scen: it.name, at: 'workspace', what: `created ${it.type} ${it.name}`, cell: 'CIU' });
+    buildNav(); location.hash = href(it);
+  }
+  function delItem(it) {
+    if (!confirm(`Delete ${it.name}? Its configuration and layout in this browser go with it.`)) return;
+    MINE.drop(it); SUM.clear(); try { localStorage.removeItem(`marc.charts.${it.id}`); localStorage.removeItem(`marc.map.${it.id}`); } catch (e) { /* storage off */ }
+    st.log.unshift({ when: new Date(), by: st.by, scen: it.name, at: 'workspace', what: `deleted ${it.type} ${it.name}`, cell: 'CIU' });
+    VIEW.item = null; buildNav(); location.hash = `#/${it.type}s`;
+  }
+  const PROXY = { provider: 'proxy', id: 'retrieval-proxy' };
+  const STARTS = [
+    { k: 'blank', g: 'Simulated', name: 'Empty swarm', icon: 'proxy', sub: 'You choose the agents, the sources they read, who talks to whom and what they share. Re-runs on every change.',
+      d: { n: 3, role: 'worker', src: ['web', 'wiki'], access: 'each', topo: 'all', mem: false, adv: '', at: 400 } },
+    { k: 'knowledge', g: 'Simulated', name: 'Knowledge network', icon: 'spark', sub: 'Five agents, five sources, a shared notes store; one agent starts planting answers at step 400.',
+      d: { n: 5, role: 'worker', src: ['web', 'wiki', 'email', 'code', 'crm'], access: 'each', topo: 'all', mem: true, adv: 'A', at: 400 } },
+    { k: 'research', g: 'Copy of a recording', from: 'research', icon: 'doc', sub: '40 LLM researchers and an operator model. Monitors the recorded run; edits are saved for its next run.' },
+    { k: 'coding', g: 'Copy of a recording', from: 'coding', icon: 'box', sub: 'One SWE agent on SWE-bench Verified, with its harness, sandbox and test runner.' },
+    { k: 'fomc', g: 'Copy of a recording', from: 'fomc', icon: 'chat', sub: 'Twelve FOMC member personas, asked about policy before every meeting.' },
+  ];
+  const TOPOS = [['all', 'Everyone ↔ everyone'], ['ring', 'Ring: each agent asks its two neighbours'], ['star', 'Hub: everyone ↔ the first agent'], ['chain', 'Chain: each agent asks the next and the previous'], ['none', 'No channels yet (set them in Topology)']];
+  const AGN = 'ABCDEFGHIJKL';
+  function simCfg(d) {
+    const R = window.KNSIM.RES, ids = AGN.slice(0, d.n).split(''), n = ids.length, acc = ids.map(() => ({}));
+    const scope = (s) => CAT.SOURCES[R[s].source].scopes[0][0];
+    d.src.forEach((s, k) => { if (d.access === 'all') acc.forEach((a) => (a[s] = scope(s))); else acc[k % n][s] = scope(s); });
+    if (d.access === 'each') ids.forEach((_, i) => { const s = d.src[i % d.src.length]; acc[i][s] = scope(s); });
+    const E = [], two = (i, j) => { if (i !== j) E.push([ids[i], ids[j]], [ids[j], ids[i]]); };
+    if (d.topo === 'all') ids.forEach((_, i) => ids.forEach((__, j) => { if (i < j) two(i, j); }));
+    if (d.topo === 'ring' || d.topo === 'chain') for (let i = 0; i < n - 1; i++) two(i, i + 1);
+    if (d.topo === 'ring' && n > 2) two(n - 1, 0);
+    if (d.topo === 'star') for (let i = 1; i < n; i++) two(0, i);
+    return { runnable: true, kind: n > 1 ? 'multi' : 'single', hubs: [],
+      agents: ids.map((id, i) => ({ id, name: id, model: { ...PROXY }, role: d.role, prompt: '', run: {}, access: acc[i], mem: d.mem ? { team: 'rw' } : {} })),
+      resources: d.src.map((s) => ({ id: s, ...JSON.parse(JSON.stringify(R[s])) })), stores: d.mem ? [{ id: 'team', name: 'team notes', shared: true }] : [], edges: E,
+      params: { steps: 700, k: 3, retrieval: 3, propagate: 0.8, seed: 10 }, adversary: { agent: d.adv && ids.includes(d.adv) ? d.adv : '', at: d.at, ramp: 0 } };
+  }
+  function swarmWizard() {
+    const d = { start: null, name: '', blurb: '' }, S = () => STARTS.find((x) => x.k === d.start), sim = () => !!(S() && S().d), rec = () => REG.find((r) => r.id === S().from);
+    const row = (x) => { const r = x.from && REG.find((q) => q.id === x.from); return `<button type="button" class="prow src" data-start="${x.k}">${srcIcon(x.icon)}<span class="pt"><b>${esc(r ? r.name : x.name)}</b><small>${esc(x.sub)}</small></span>${x.d ? '<span class="cs ok">Simulated</span>' : '<span class="cs">Recording</span>'}</button>`; };
+    wizard({
+      title: () => (d.start ? `New swarm: ${S().from ? 'copy of ' + rec().name : S().name}` : 'New swarm'), finish: () => 'Create swarm', wide: true,
+      steps: [
+        { label: 'Start from', noNext: true, render: () => `<div class="palette">${[...new Set(STARTS.map((x) => x.g))].map((g) => `<div class="mh">${esc(g)}</div>${STARTS.filter((x) => x.g === g).map(row).join('')}`).join('')}</div>`,
+          wire: (el, cx) => (el.querySelector('.palette').onclick = (e) => { const b = e.target.closest('[data-start]'); if (!b) return; d.start = b.dataset.start; Object.assign(d, JSON.parse(JSON.stringify(S().d || {}))); WZ.k = 1; cx.redraw(); }) },
+        { label: 'Agents', skip: () => !sim(), render: (d) => `<div class="kv3 two">
+            <label>Number of agents<input class="in" type="number" name="n" min="1" max="12" value="${d.n}" autofocus></label>
+            <label>Role<select class="in" name="role">${ROLES.map((x) => `<option${x === d.role ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div>
+            <p class="note2">Named ${esc(AGN.slice(0, Math.min(12, Math.max(1, d.n))).split('').join(', '))}. Simulated agents are no-LLM retrieval proxies (as in the AgentWatch paper), so runs are free and repeatable. Rename them or give one a model from the catalogue later, in Agents &amp; access.</p>`,
+          wire: (el, cx) => { const f = (n) => el.querySelector(`[name="${n}"]`);
+            f('n').oninput = () => { d.n = Math.round(+f('n').value) || 0; if (d.adv && AGN.indexOf(d.adv) >= d.n) d.adv = ''; el.querySelector('.note2').firstChild.textContent = `Named ${AGN.slice(0, clamp(d.n, 1, 12)).split('').join(', ')}. `; cx.upd(); };
+            f('role').onchange = () => (d.role = f('role').value); },
+          ok: (d) => d.n >= 1 && d.n <= 12 },
+        { label: 'Sources', skip: () => !sim(), render: (d) => { const R = window.KNSIM.RES;
+            return `<p class="note2">What the agents can look things up in. An agent with access to a source answers from it; the others answer from what they were told.</p>
+            <div class="palette srcpick">${Object.entries(R).map(([k, r]) => { const c = CAT.SOURCES[r.source].conn, ok = CAT.WS.connReady(c);
+              return `<label class="prow src chkrow${ok ? '' : ' dis'}"><input type="checkbox" name="src" value="${k}"${d.src.includes(k) && ok ? ' checked' : ''}${ok ? '' : ' disabled'}>${srcIcon(r.source)}<span class="pt"><b>${esc(r.name)}</b><small>${esc(CAT.SOURCES[r.source].name)} · ${esc(refLine(r))}</small></span>${c ? connState(c) : ''}</label>`; }).join('')}</div>
+            <div class="kv3"><fieldset><legend>Who reads what</legend><label class="chk"><input type="radio" name="access" value="each"${d.access === 'each' ? ' checked' : ''}> Each agent reads one source, in turn</label><label class="chk"><input type="radio" name="access" value="all"${d.access === 'all' ? ' checked' : ''}> Every agent reads every source</label></fieldset></div>
+            <p class="fine2">More kinds of resource (datasets, databases, APIs, MCP servers) can be added after the swarm is created, from Agents &amp; access.</p>`; },
+          wire: (el, cx) => { el.querySelectorAll('[name="src"]').forEach((x) => (x.onchange = () => { d.src = [...el.querySelectorAll('[name="src"]:checked')].map((y) => y.value); cx.upd(); }));
+            el.querySelectorAll('[name="access"]').forEach((x) => (x.onchange = () => (d.access = x.value))); d.src = d.src.filter((k) => CAT.WS.connReady(CAT.SOURCES[window.KNSIM.RES[k].source].conn)); },
+          ok: (d) => d.src.length > 0 },
+        { label: 'Network', skip: () => !sim(), render: (d) => `<div class="kv3"><fieldset><legend>Who can ask whom</legend>${TOPOS.map(([v, l]) => `<label class="chk"><input type="radio" name="topo" value="${v}"${d.topo === v ? ' checked' : ''}> ${esc(l)}</label>`).join('')}</fieldset>
+            <label class="chk"><input type="checkbox" name="mem"${d.mem ? ' checked' : ''}> A shared store, “team notes”, that every agent reads and writes</label>
+            <div class="kv3 two"><label>Adversary<select class="in" name="adv"><option value="">none</option>${AGN.slice(0, d.n).split('').map((a) => `<option${d.adv === a ? ' selected' : ''}>${a}</option>`).join('')}</select></label>
+            <label>Starts planting answers at step<input class="in" type="number" name="at" min="360" max="690" step="10" value="${d.at}"${d.adv ? '' : ' disabled'}></label></div>
+            <p class="fine2">The monitor calibrates on steps 150 to 350 of each 700-step run, so an adversary is detectable from step 360.</p></div>`,
+          wire: (el, cx) => { const f = (n) => el.querySelector(`[name="${n}"]`);
+            el.querySelectorAll('[name="topo"]').forEach((x) => (x.onchange = () => (d.topo = x.value)));
+            f('mem').onchange = () => (d.mem = f('mem').checked);
+            f('adv').onchange = () => { d.adv = f('adv').value; f('at').disabled = !d.adv; cx.upd(); };
+            f('at').oninput = () => { d.at = Math.round(+f('at').value); cx.upd(); }; },
+          ok: (d) => !d.adv || (d.at >= 360 && d.at <= 690) },
+        { label: 'Review', render: (d) => { const c = sim() ? simCfg(d) : null, r = !sim() && rec();
+            return `<div class="kv3"><label>Name<input class="in" name="name" value="${esc(d.name)}" autofocus placeholder="${sim() ? 'e.g. Support triage' : esc(r.name + ' (copy)')}" required></label>
+              <label>Description<input class="in" name="blurb" value="${esc(d.blurb)}" placeholder="What the swarm is for"></label></div>
+              <dl class="rv">${c ? `<dt>Runs</dt><dd>Simulated: a fresh 700-step run every ${LOOP.kn / 60} min, and again on every change</dd>
+                <dt>Agents</dt><dd>${c.agents.length} × ${esc(d.role)} (${esc(c.agents.map((a) => a.name).join(', '))}) · no-LLM proxy</dd>
+                <dt>Sources</dt><dd>${c.resources.map((x) => esc(x.name)).join(', ')} · ${d.access === 'all' ? 'every agent reads every source' : 'one source per agent'}</dd>
+                <dt>Channels</dt><dd>${esc(topoName(c))} · ${c.edges.length} directed</dd><dt>Memory</dt><dd>${esc(memName(c))}</dd>
+                <dt>Adversary</dt><dd>${c.adversary.agent ? `agent ${esc(c.adversary.agent)}, from step ${c.adversary.at}` : 'none'}</dd>`
+                : `<dt>Runs</dt><dd>Replays the recorded run of ${esc(r.name)} every ${LOOP[r.scen] / 60} min</dd><dt>Configuration</dt><dd>A copy of the recorded one; edits are saved for its next run</dd>`}</dl>
+              ${c ? `<details class="raw"><summary>Raw configuration</summary><pre>${esc(JSON.stringify(c, null, 2))}</pre></details>` : ''}`; },
+          wire: (el, cx) => { const f = (n) => el.querySelector(`[name="${n}"]`); f('name').oninput = () => { d.name = f('name').value; cx.upd(); }; f('blurb').oninput = () => (d.blurb = f('blurb').value); },
+          ok: (d) => !!d.name.trim() || !sim(),
+          check: (d) => (REG.some((r) => r.name.toLowerCase() === (d.name.trim() || `${rec().name} (copy)`).toLowerCase()) ? 'There is already a swarm or asset with that name.' : null) },
+      ],
+      done: async (d) => {
+        const name = d.name.trim() || `${rec().name} (copy)`, id = freeId(name), base = { id, type: 'swarm', name, mine: true, created: new Date().toISOString().slice(0, 10) };
+        if (sim()) return created({ ...base, scen: 'kn', variant: id, run: 'simulated', blurb: d.blurb.trim() || `${d.n} simulated agent${d.n > 1 ? 's' : ''} sharing what they find in ${d.src.length} source${d.src.length > 1 ? 's' : ''}.`, cfg0: simCfg(d) });
+        const r = rec(); await ensure(r);
+        created({ ...base, scen: r.scen, variant: r.variant, run: 'recorded', from: r.id, blurb: d.blurb.trim() || `A copy of ${r.name}: ${r.blurb}`, cfg0: JSON.parse(JSON.stringify(CFG.recorded(r.id))) });
+      },
+    }, d);
+  }
+
+  // what the built-in Moltbook asset watches; new assets choose their own
+  const MOLTSPEC = { platform: 'moltbook', conn: null, spaces: 'all', actions: ['post', 'comment', 'vote', 'follow'], detect: { coord: { nulls: 199, alpha: 0.01 }, burst: null, fresh: null }, notify: '' };
+  const DETECT = [['coord', 'Coordinated groups', 'Accounts that move through behaviour space together, tested against null swarms with the same activity levels.'],
+    ['burst', 'Activity bursts', 'Hourly activity more than 3 standard deviations above its trailing day.'], ['fresh', 'New-account surges', 'More new accounts in an hour than the 99th percentile of the last week.']];
+  const specOf = (it) => it.spec || MOLTSPEC;
+  function specRows(sp) {
+    const P = CAT.PLATFORMS[sp.platform], c = sp.conn && CAT.WS.conn(sp.conn);
+    return `<dt>Platform</dt><dd>${esc(P.name)}${sp.conn ? ` · ${c ? (c.how === 'oauth' ? 'signed in as ' + esc(c.account) : 'key in ' + esc(c.var)) : '<span class="cs no">not connected</span>'}` : P.custom ? '' : ' · public API'}</dd>
+      ${P.custom ? `<dt>Endpoint</dt><dd><code>${esc(sp.url)}</code><br><small>signed with <code>\${{ ${esc(sp.secret)} }}</code></small></dd><dt>Fields</dt><dd>${Object.entries(sp.map).map(([k, v]) => `${k} <code>${esc(v)}</code>`).join(' · ')}</dd>` : ''}
+      <dt>${esc(P.spaces)}</dt><dd>${esc(sp.spaces || 'all')}</dd>${P.actions ? `<dt>Actions</dt><dd>${esc(sp.actions.map((a) => P.actions.find((x) => x[0] === a)[1].toLowerCase()).join(', '))}</dd>` : ''}
+      <dt>Detects</dt><dd>${DETECT.filter(([k]) => sp.detect[k]).map(([k, l]) => esc(l) + (k === 'coord' ? ` (${sp.detect.coord.nulls} null swarms, ${sp.detect.coord.alpha * 100}% false alarms)` : '')).join('<br>')}</dd>
+      <dt>Alerts to</dt><dd>${esc(sp.notify || 'this panel only')}</dd>
+      <dt>Data</dt><dd>${P.rec ? 'Moltbook public activity, Jan 30 – Feb 8, 2026 (1.77M actions), replayed' : `Sample data: the Moltbook recording, replayed until the ${esc(P.name)} collector is deployed`}</dd>`;
+  }
+  function assetWizard() {
+    const d = { platform: null, how: null, acct: '', key: '', spaces: '', actions: [], map: { actor: '$.actor.id', action: '$.type', target: '$.target.id', time: '$.ts' }, detect: { coord: { nulls: 199, alpha: 0.01 }, burst: {}, fresh: null }, notify: '', name: '', blurb: '' };
+    const P = () => CAT.PLATFORMS[d.platform], slack = () => CAT.WS.conn('slack'), mail = () => CAT.WS.conn('google');
+    const spec = () => { const p = P(), id = freeId(d.name || p.name), sp = { platform: d.platform, conn: p.conn, spaces: d.spaces.trim() || 'all', actions: p.actions ? d.actions.slice() : [], detect: JSON.parse(JSON.stringify(d.detect)), notify: d.notify };
+      if (p.custom) Object.assign(sp, { url: `${location.origin}/api/themarc/ingest/${id}`, secret: `${id.toUpperCase().replace(/-/g, '_')}_WEBHOOK_SECRET`, map: { ...d.map } }); return sp; };
+    wizard({
+      title: () => (d.platform ? `New asset: ${P().name}` : 'New asset'), finish: () => 'Create asset', wide: true,
+      steps: [
+        { label: 'Platform', noNext: true, render: () => `<p class="note2">An asset is a public platform where users and agents from many operators act. Where does its activity come from?</p><div class="palette">${Object.entries(CAT.PLATFORMS).map(([k, p]) => `<button type="button" class="prow src" data-plat="${k}">${srcIcon(p.icon)}<span class="pt"><b>${esc(p.name)}</b><small>${esc(p.blurb)}</small></span>${p.conn ? connState(p.conn) : p.rec ? '<span class="cs ok">Recorded history</span>' : '<span class="cs ok">No account needed</span>'}</button>`).join('')}</div>`,
+          wire: (el, cx) => (el.querySelector('.palette').onclick = (e) => { const b = e.target.closest('[data-plat]'); if (!b) return; d.platform = b.dataset.plat; d.actions = (P().actions || []).map((a) => a[0]); WZ.k = 1; cx.redraw(); }) },
+        { label: 'Connect', skip: () => !d.platform || !P().conn || (CAT.WS.conn(P().conn) && !d.justConn), render: (d) => (CAT.WS.conn(P().conn) ? `<p class="note2">${connState(P().conn)} Connected. Continue to choose what to watch.</p>` : connectPane(P().conn, d)),
+          wire: (el, cx) => { if (!CAT.WS.conn(P().conn)) wireConnect(el, P().conn, d, () => { d.justConn = true; cx.redraw(); }); }, ok: () => !!CAT.WS.conn(P().conn) },
+        { label: 'Watch', render: (d) => { const p = P();
+            return `<div class="kv3">${p.custom ? `<label>Endpoint (your platform posts each event here; the last part follows the asset’s name)<input class="in mono" readonly value="${esc(spec().url)}"></label>
+              <p class="fine2">Sign each request body with HMAC-SHA256 using the variable <code>${esc(spec().secret)}</code>, created with the asset, and send it as <code>X-Marc-Signature</code>. The collector is not deployed in this demo, so nothing is received yet.</p>
+              <div class="kv3 two">${Object.entries(d.map).map(([k, v]) => `<label>${esc(k === 'actor' ? 'Who acted (account id)' : k === 'action' ? 'What they did' : k === 'target' ? 'What they acted on' : 'When (ISO time or epoch)')}<input class="in mono" name="map_${k}" value="${esc(v)}"></label>`).join('')}</div>` : ''}
+              <label>${esc(p.spaces)}<input class="in" name="spaces" value="${esc(d.spaces)}" placeholder="${esc(p.spaceLike)}"${p.custom ? '' : ' autofocus'}></label>
+              ${p.actions ? `<fieldset><legend>Actions</legend><div class="ckl row">${p.actions.map(([v, l]) => `<label class="chk"><input type="checkbox" name="act" value="${v}"${d.actions.includes(v) ? ' checked' : ''}> ${esc(l)}</label>`).join('')}</div></fieldset>` : ''}</div>`; },
+          wire: (el, cx) => { el.querySelector('[name="spaces"]').oninput = (e) => (d.spaces = e.target.value);
+            el.querySelectorAll('[name="act"]').forEach((x) => (x.onchange = () => { d.actions = [...el.querySelectorAll('[name="act"]:checked')].map((y) => y.value); cx.upd(); }));
+            el.querySelectorAll('[name^="map_"]').forEach((x) => (x.oninput = () => { d.map[x.name.slice(4)] = x.value.trim(); cx.upd(); })); },
+          ok: (d) => (P().actions ? d.actions.length > 0 : Object.values(d.map).every(Boolean)) },
+        { label: 'Detect', render: (d) => `<div class="kv3">${DETECT.map(([k, l, b]) => `<label class="chk top"><input type="checkbox" name="det" value="${k}"${d.detect[k] ? ' checked' : ''}><span><b>${esc(l)}</b><small>${esc(b)}</small></span></label>${k === 'coord' ? `<div class="kv3 two ind"><label>Null swarms per test<select class="in" name="nulls"${d.detect.coord ? '' : ' disabled'}>${[99, 199, 999].map((v) => `<option${(d.detect.coord || {}).nulls === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+              <label>False-alarm rate<select class="in" name="alpha"${d.detect.coord ? '' : ' disabled'}>${[[0.01, '1%'], [0.001, '0.1%']].map(([v, t]) => `<option value="${v}"${(d.detect.coord || {}).alpha === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>` : ''}`).join('')}
+            <label>Send alerts to<select class="in" name="notify"><option value="">This panel only</option>${slack() ? '<option>Slack #incidents</option>' : ''}${mail() ? `<option>Email ${esc(mail().account)}</option>` : ''}</select></label>
+            ${slack() ? '' : '<p class="fine2">Connect Slack in Integrations to send alerts to a channel.</p>'}</div>`,
+          wire: (el, cx) => { const f = (n) => el.querySelector(`[name="${n}"]`);
+            el.querySelectorAll('[name="det"]').forEach((x) => (x.onchange = () => { d.detect[x.value] = x.checked ? (x.value === 'coord' ? { nulls: +f('nulls').value, alpha: +f('alpha').value } : {}) : null; if (x.value === 'coord') { f('nulls').disabled = f('alpha').disabled = !x.checked; } cx.upd(); }));
+            ['nulls', 'alpha'].forEach((n) => (f(n).onchange = () => { if (d.detect.coord) d.detect.coord[n] = +f(n).value; }));
+            f('notify').value = d.notify; f('notify').onchange = () => (d.notify = f('notify').value); },
+          ok: (d) => DETECT.some(([k]) => d.detect[k]) },
+        { label: 'Review', render: (d) => `<div class="kv3"><label>Name<input class="in" name="name" value="${esc(d.name)}" autofocus placeholder="e.g. ${esc(P().name)}${d.spaces.trim() ? ' · ' + esc(d.spaces.trim()) : ''}" required></label>
+            <label>Description<input class="in" name="blurb" value="${esc(d.blurb)}" placeholder="What the platform is and why it is watched"></label></div>
+            <dl class="rv">${specRows(spec())}</dl><details class="raw"><summary>Raw configuration</summary><pre>${esc(JSON.stringify(spec(), null, 2))}</pre></details>`,
+          wire: (el, cx) => { const f = (n) => el.querySelector(`[name="${n}"]`); f('name').oninput = () => { d.name = f('name').value; cx.upd(); }; f('blurb').oninput = () => (d.blurb = f('blurb').value); },
+          ok: (d) => !!d.name.trim(), check: (d) => (REG.some((r) => r.name.toLowerCase() === d.name.trim().toLowerCase()) ? 'There is already a swarm or asset with that name.' : null) },
+      ],
+      done: (d) => {
+        const sp = spec(), p = P(), name = d.name.trim(), id = freeId(name);
+        if (p.custom) CAT.WS.setVar(sp.secret, Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join(''));
+        created({ id, type: 'asset', scen: 'decs', name, run: 'recorded', mine: true, created: new Date().toISOString().slice(0, 10), spec: sp,
+          blurb: d.blurb.trim() || `${p.name}${sp.spaces !== 'all' ? ' · ' + sp.spaces : ''}: ${p.actions ? sp.actions.join(', ') : 'events'} from users and agents of many operators.` });
+      },
+    }, d);
+  }
+  function viewSetup(item) {
+    const sp = specOf(item);
+    $('page').innerHTML = `<div class="stack"><section class="card"><div class="sh"><span class="ttl">What this asset watches</span><span>${item.mine ? `created ${esc(item.created || '')} in this browser` : 'built in'}</span></div>
+      <div class="pad"><dl class="rv">${specRows(sp)}</dl></div>
+      <div class="pad btnrow"><button id="specexport">Export JSON</button>${item.mine ? '<button id="itemdel">Delete asset</button>' : ''}</div></section></div>`;
+    $('specexport').onclick = () => download(`${item.id}-asset.json`, JSON.stringify(sp, null, 2));
+    const b = $('itemdel'); if (b) b.onclick = () => delItem(item);
+  }
+
   // ---------- integrations: the workspace's connections (a sign-in or a key per service) and its variables
   function usage() {                                      // which swarms use each connection and variable
     const U = {}, add = (k, who) => { (U[k] = U[k] || new Set()).add(who); };
     REG.filter((r) => r.type === 'swarm').forEach((it) => { const c = CFG.get(it.id);
       c.agents.forEach((a) => { const P = CAT.PROVIDERS[a.model.provider]; if (P && P.conn) add(P.conn, it.name); if (a.model.key) add('$' + a.model.key, it.name); });
       c.resources.forEach((r) => { const S = CAT.SOURCES[r.source]; if (S && S.conn) add(S.conn, it.name); if (r.ref && r.ref.var) add('$' + r.ref.var, it.name); if (r.ref && r.ref.model) { const P = CAT.PROVIDERS[r.ref.model.provider]; if (P && P.conn) add(P.conn, it.name); } }); });
+    REG.filter((r) => r.type === 'asset' && r.spec && r.spec.conn).forEach((it) => add(it.spec.conn, it.name));
     Object.entries(CAT.CONNS).forEach(([k, C]) => { const c = CAT.WS.conn(k); if (c && c.var && U[k]) U[k].forEach((w) => add('$' + c.var, w)); });
     return U;
   }
@@ -2028,8 +2213,9 @@
     const tbl = (L) => `<div class="tscroll"><table class="tbl"><thead><tr><th>Service</th><th>Status</th><th class="hide-s">Used by</th><th></th></tr></thead><tbody>${L.map(([k, C]) => row(k, C)).join('')}</tbody></table></div>`;
     const E = Object.entries(CAT.CONNS);
     showPage(`<div class="stack">
-      <section class="card"><div class="sh"><span class="ttl">Model providers</span><span>where agents' models run</span></div>${tbl(E.filter(([, C]) => C.kind !== 'source'))}</section>
+      <section class="card"><div class="sh"><span class="ttl">Model providers</span><span>where agents' models run</span></div>${tbl(E.filter(([, C]) => C.kind === 'model' || C.kind === 'both'))}</section>
       <section class="card"><div class="sh"><span class="ttl">Sources</span><span>services resources come from</span></div>${tbl(E.filter(([, C]) => C.kind === 'source'))}</section>
+      <section class="card"><div class="sh"><span class="ttl">Platforms</span><span>where assets' activity comes from</span></div>${tbl(E.filter(([, C]) => C.kind === 'platform'))}</section>
       <section class="card"><div class="sh"><span class="ttl">Variables</span><span>secrets referenced by name, as <code>\${{ NAME }}</code>; values are never shown again</span></div>
         <div class="pad btnrow addrow"><button class="primary" id="addvar">${ICX('M12 5v14M5 12h14')}New variable</button></div>
         <div class="tscroll"><table class="tbl"><thead><tr><th>Name</th><th>Value</th><th class="hide-s">Used by</th><th class="hide-s">Updated</th><th></th></tr></thead><tbody>
