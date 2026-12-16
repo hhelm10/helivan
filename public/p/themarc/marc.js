@@ -1122,11 +1122,21 @@
   function buildNav() {
     const dot = (it) => { if (!isActive(it)) return '<i class="dot off" aria-hidden="true"></i>'; let s = null; try { s = nowState(it); } catch (e) { /* not loaded yet */ } return `<i class="dot ${s ? (s.top >= 3 ? 's3' : s.top === 2 ? 's2' : 'ok') : ''}" aria-hidden="true"></i>`; };
     const sub = (it) => `<a class="sub" href="${href(it)}" data-k="${it.id}">${dot(it)}<span class="t">${esc(it.name)}</span></a>`;
-    $('nav').innerHTML = `<a href="#/" data-k="home">${ICON.home}<span class="t">Overview</span></a>
-      <div class="grp">Centralized</div><a href="#/swarms" data-k="swarm">${ICON.swarm}<span class="t">Swarms</span><span class="n">${REG.filter((r) => r.type === 'swarm').length}</span></a>${REG.filter((r) => r.type === 'swarm').map(sub).join('')}
-      <div class="grp">Decentralized</div><a href="#/assets" data-k="asset">${ICON.asset}<span class="t">Assets</span><span class="n">${REG.filter((r) => r.type === 'asset').length}</span></a>${REG.filter((r) => r.type === 'asset').map(sub).join('')}`;
+    const grp = (t, ic, label) => { const L = REG.filter((r) => r.type === t), shut = !!NAVSHUT[t];
+      return `<div class="nsec${shut ? ' shut' : ''}"><div class="nrow"><a class="sec" href="#/${t}s" data-k="${t}">${ic}<span class="t">${label}</span><span class="n">${L.length}</span></a><button type="button" class="tog" data-tog="${t}" aria-expanded="${!shut}" aria-label="${shut ? 'Expand' : 'Collapse'} ${label.toLowerCase()}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div><div class="subs">${L.map(sub).join('')}</div></div>`; };
+    const fk = document.activeElement && $('nav').contains(document.activeElement) ? (document.activeElement.dataset.tog ? `[data-tog="${document.activeElement.dataset.tog}"]` : document.activeElement.getAttribute('href') ? `a[href="${document.activeElement.getAttribute('href')}"]` : null) : null;   // keep keyboard focus across refreshes
+    $('nav').innerHTML = `<a href="#/" data-k="home">${ICON.home}<span class="t">Overview</span></a>${grp('swarm', ICON.swarm, 'Swarms')}${grp('asset', ICON.asset, 'Assets')}`;
+    if (fk) $('nav').querySelector(fk)?.focus();
     navOn(navKey);
   }
+  // Swarms and Assets fold in the sidebar; the choice is remembered in this browser
+  const NAVSHUT = (() => { try { return JSON.parse(localStorage.getItem('marc.nav') || '{}'); } catch (e) { return {}; } })();
+  $('nav').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tog]'); if (!b) return;
+    const t = b.dataset.tog; NAVSHUT[t] = !NAVSHUT[t];
+    try { localStorage.setItem('marc.nav', JSON.stringify(NAVSHUT)); } catch (er) { /* storage off */ }
+    buildNav();
+  });
   let navKey = 'home';
   function navOn(k) { navKey = k; document.querySelectorAll('#nav a').forEach((a) => a.setAttribute('aria-current', String(a.dataset.k === k))); }
   const stOf = (s) => (s.top >= 3 ? `<span class="st s3"><i>!</i>${s.alarms} alarm${s.alarms > 1 ? 's' : ''}</span>` : s.top === 2 ? `<span class="st s2"><i>!</i>${s.warns} warning${s.warns > 1 ? 's' : ''}</span>` : '<span class="st ok"><i>✓</i>Normal</span>');
@@ -1142,7 +1152,7 @@
     crumbs(kind ? [['Overview', '#/'], [kind === 'swarm' ? 'Swarms' : 'Assets']] : [['Overview']]);
     $('dtitle').innerHTML = kind === 'swarm' ? '<h1>Swarms</h1><p>Single- and multi-agent networks run by one operator. Each can be monitored, steered and reconfigured: topology, access, memory and agents.</p>'
       : kind === 'asset' ? '<h1>Assets</h1><p>Public-facing digital assets with activity from users and agents of many operators. The panel watches who uses them and how.</p>'
-      : '<h1>Overview</h1><p>Every swarm and asset under watch.</p>';
+      : '<h1>Overview</h1><p>Every swarm and asset being monitored.</p>';
     showPage('<p class="empty">Loading…</p>');
     const items = REG.filter((r) => !kind || r.type === kind);
     await Promise.all(items.map(ensure));
