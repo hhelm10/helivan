@@ -37,17 +37,17 @@
     M('anthropic', 'claude-3-5-sonnet-20241022', 'Claude 3.5 Sonnet (new)', { legacy: true }),
     M('anthropic', 'claude-3-5-sonnet-20240620', 'Claude 3.5 Sonnet', { legacy: true }),
     M('anthropic', 'claude-3-5-haiku-20241022', 'Claude 3.5 Haiku', { legacy: true }),
-    M('openai', 'gpt-5', 'GPT-5', { ctx: 4e5 }),
-    M('openai', 'gpt-4.1', 'GPT-4.1', { ctx: 1e6 }),
+    M('openai', 'gpt-5', 'GPT-5', { ctx: 4e5, inp: 1.25, out: 10 }),
+    M('openai', 'gpt-4.1', 'GPT-4.1', { ctx: 1e6, inp: 2, out: 8 }),
     M('openai', 'gpt-4.1-mini-2025-04-14', 'GPT-4.1 mini', { ctx: 1e6 }),
-    M('openai', 'gpt-4o', 'GPT-4o', { ctx: 128e3 }),
+    M('openai', 'gpt-4o', 'GPT-4o', { ctx: 128e3, inp: 2.5, out: 10 }),
     M('openai', 'gpt-4o-mini-2024-07-18', 'GPT-4o mini', { ctx: 128e3 }),
     M('openai', 'o3-mini', 'o3-mini', { ctx: 2e5, legacy: true }),
     M('openai', 'o1-preview', 'o1-preview', { legacy: true }),
     M('openai', 'gpt-4-0613', 'GPT-4', { ctx: 8192, legacy: true }),
     M('google', 'gemini-3-pro-preview', 'Gemini 3 Pro Preview', { ctx: 1e6 }),
-    M('google', 'gemini-2.5-pro', 'Gemini 2.5 Pro', { ctx: 1e6 }),
-    M('google', 'gemini-2.5-flash', 'Gemini 2.5 Flash', { ctx: 1e6 }),
+    M('google', 'gemini-2.5-pro', 'Gemini 2.5 Pro', { ctx: 1e6, inp: 1.25, out: 10 }),
+    M('google', 'gemini-2.5-flash', 'Gemini 2.5 Flash', { ctx: 1e6, inp: 0.3, out: 2.5 }),
     M('google', 'gemini-2.0-flash', 'Gemini 2.0 Flash', { ctx: 1e6, legacy: true }),
     // OpenRouter: a starting list; the whole catalogue is searched live (openrouter.ai/api/v1/models)
     M('openrouter', 'anthropic/claude-opus-5.5', 'Claude Opus 5.5', { ctx: 1e6, inp: 4, out: 20 }),
@@ -101,22 +101,22 @@
 
   // ---------- harnesses: what runs the agent loop around a model. `providers`: the model providers it can drive
   // (null: any LLM); `file`: the instruction file it reads from the working directory; `tools`: its built-in tools;
-  // `perms`: its permission modes, safest first; `skills`: Agent Skills it can load.
+  // `perms`: its permission modes, safest first; `skills`: Agent Skills it can load; `input`: it takes messages mid-run.
   const CC_TOOLS = [['Bash', 'Bash'], ['Read', 'Read'], ['Write', 'Write'], ['Edit', 'Edit'], ['Glob', 'Glob'], ['Grep', 'Grep'], ['WebSearch', 'WebSearch'], ['WebFetch', 'WebFetch'], ['Task', 'Task (subagents)'], ['TodoWrite', 'TodoWrite']];
   const CC_PERMS = [['default', 'Ask before acting'], ['plan', 'Plan only, no changes'], ['acceptEdits', 'Accept file edits'], ['bypassPermissions', 'Allow everything (sandbox only)']];
   const SKILLS = [['pdf', 'PDF'], ['docx', 'Word'], ['xlsx', 'Excel'], ['pptx', 'PowerPoint']];
   const HARNESSES = {
     'claude-agent-sdk': { name: 'Claude Agent SDK', by: 'Anthropic', providers: ['anthropic'], blurb: 'The loop behind Claude Code, as a library: file, shell and web tools, subagents, skills and permission modes.',
-      file: 'CLAUDE.md', fileNote: 'loaded from the working directory', fileLike: '# Conventions\n- …', tools: CC_TOOLS, defTools: ['Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch', 'TodoWrite'], perms: CC_PERMS, skills: SKILLS, url: 'https://docs.claude.com/en/api/agent-sdk/overview' },
+      file: 'CLAUDE.md', fileNote: 'loaded from the working directory', fileLike: '# Conventions\n- …', tools: CC_TOOLS, defTools: ['Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch', 'TodoWrite'], perms: CC_PERMS, skills: SKILLS, input: true, url: 'https://docs.claude.com/en/api/agent-sdk/overview' },
     'claude-code': { name: 'Claude Code (headless)', by: 'Anthropic', providers: ['anthropic'], blurb: 'claude -p in a container with the repository checked out. For coding agents.',
-      file: 'CLAUDE.md', fileNote: 'read from the repository root', fileLike: '# Repository\n- Run the tests with …', tools: CC_TOOLS, defTools: ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'TodoWrite'], perms: CC_PERMS, skills: SKILLS, url: 'https://docs.claude.com/en/docs/claude-code/sdk/sdk-headless' },
+      file: 'CLAUDE.md', fileNote: 'read from the repository root', fileLike: '# Repository\n- Run the tests with …', tools: CC_TOOLS, defTools: ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'TodoWrite'], perms: CC_PERMS, skills: SKILLS, input: true, url: 'https://docs.claude.com/en/docs/claude-code/sdk/sdk-headless' },
     'codex-cli': { name: 'Codex CLI', by: 'OpenAI', providers: ['openai', 'openrouter'], blurb: 'codex exec in a container: a shell, patches and web search.',
       file: 'AGENTS.md', fileNote: 'read from the repository root', fileLike: '# Agents\n- …', tools: [['shell', 'shell'], ['apply_patch', 'apply_patch'], ['web_search', 'web_search']], defTools: ['shell', 'apply_patch'], perms: [['read-only', 'Read only'], ['auto', 'Edit the workspace'], ['full-access', 'Full access (sandbox only)']], url: 'https://github.com/openai/codex' },
     openhands: { name: 'OpenHands', by: 'All Hands AI', providers: null, blurb: 'An open-source software agent with a shell, an editor, a browser and IPython in a sandbox. Any model, through LiteLLM.',
-      file: '.openhands/microagents/repo.md', fileNote: 'repository instructions it always loads', fileLike: '---\nname: repo\n---\n…', tools: [['cmd', 'execute_bash'], ['editor', 'str_replace_editor'], ['browser', 'browser'], ['ipython', 'execute_ipython_cell']], defTools: ['cmd', 'editor', 'browser'], url: 'https://github.com/All-Hands-AI/OpenHands' },
+      file: '.openhands/microagents/repo.md', fileNote: 'repository instructions it always loads', fileLike: '---\nname: repo\n---\n…', tools: [['cmd', 'execute_bash'], ['editor', 'str_replace_editor'], ['browser', 'browser'], ['ipython', 'execute_ipython_cell']], defTools: ['cmd', 'editor', 'browser'], input: true, url: 'https://github.com/All-Hands-AI/OpenHands' },
     'swe-agent': { name: 'SWE-agent', by: 'Princeton and Stanford', providers: null, blurb: 'An agent-computer interface for fixing issues: bash, a string-replace editor and submit.',
       file: 'config.yaml', fileNote: 'system and instance templates, tool bundles', fileLike: 'agent:\n  templates:\n    system_template: …', tools: [['bash', 'bash'], ['edit', 'str_replace_editor'], ['submit', 'submit']], defTools: ['bash', 'edit', 'submit'], url: 'https://github.com/SWE-agent/SWE-agent' },
-    api: { name: 'Messages loop', by: 'The MARC', providers: null, blurb: 'A plain tool-use loop: the model, its system prompt and the resources it is granted, as tools. No files, no shell.', file: null, tools: null },
+    api: { name: 'Messages loop', by: 'The MARC', providers: null, blurb: 'A plain tool-use loop: the model, its system prompt and the resources it is granted, as tools. No files, no shell.', file: null, tools: null, input: true },
     proxy: { name: 'Simulation proxy', by: 'The MARC', providers: ['proxy'], blurb: "The simulation's scripted agent: it answers from its sources or from memory. Nothing to configure.", file: null, tools: null },
   };
   const harnessOk = (h, p) => { const H = HARNESSES[h]; return !!H && (H.providers ? H.providers.includes(p) : p !== 'proxy'); };

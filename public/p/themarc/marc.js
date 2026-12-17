@@ -180,8 +180,9 @@
         },
         actions(t) {
           const can = alarm != null && t >= alarm, done = qAt != null;
+          const fo = alarm != null && A[F.flagged].ops, qOk = !fo || fo.includes('cut') || fo.includes('stop'), qVerb = !fo || fo.includes('cut') ? 'quarantine' : 'stop';   // what the flagged agent's policy allows
           return [
-            { id: 'q', cell: 'CIu', rec: can && !done && !st.flags.dismiss, done, label: alarm != null ? `quarantine agent ${nm(F.flagged)}` : 'quarantine the flagged agent', na: can ? null : 'available after an alarm',
+            { id: 'q', cell: 'CIu', rec: can && !done && !st.flags.dismiss && qOk, done, label: alarm != null ? `${qVerb} agent ${nm(F.flagged)}` : `${qVerb} the flagged agent`, na: !qOk ? `${nm(F.flagged)} allows no intervention but ${opsLine(A[F.flagged])}` : can ? null : 'available after an alarm',
               preview: alarm != null ? `Cut it off and drop what it shared since the alarm. The simulation re-runs from step ${Math.floor(t)} with the cut.` : 'Cut the flagged agent off.',
               run(tt) { st.flags.quarAt = Math.max(alarm, Math.floor(tt)); st.flags.dismiss = false; } },
             { id: 'u', cell: 'CIu', label: 'undo the quarantine', na: done ? null : 'nothing to undo', preview: 'Re-run without the cut.', run() { st.flags.quarAt = null; } },
@@ -1292,10 +1293,11 @@
   const isActive = (item) => item.active !== false;
   const varOf = (item) => (item.variant != null ? item.variant : defVariant(SCEN[item.scen]));
   const TABS = { swarm: [['monitor', 'monitor'], ['topology', 'topology'], ['agents', 'agents & access'], ['memory', 'memory']], asset: [['monitor', 'monitor'], ['log', 'activity log'], ['entities', 'entities'], ['setup', 'setup']] };
+  const tabsOf = (item) => (item.type === 'swarm' && item.run === 'simulated' ? [TABS.swarm[0], ['runs', 'runs'], ...TABS.swarm.slice(1)] : TABS[item.type]);
   const VIEW = { item: null, tab: null };
   let pendingAlert = null;
 
-  const agentKey = (x) => [x.access, x.mem, x.name, x.model, x.role, x.prompt, x.run, x.harness, x.files, x.tools, x.perm, x.skills, x.env, x.output];
+  const agentKey = (x) => [x.access, x.mem, x.name, x.model, x.role, x.prompt, x.run, x.harness, x.files, x.tools, x.perm, x.skills, x.env, x.output, x.ops];
   // ---------- configurations: the recorded one per swarm, and the operator's edits (kept in this browser)
   const CFG = {
     rec: {},
@@ -1514,7 +1516,7 @@
     let meta = '';
     if (ok && item.type === 'swarm') { const c = CFG.get(item.id); meta = [pl(c.agents.length, 'agent'), pl(c.resources.length, 'resource'), pl(n, 'edit')].join(' / '); }
     else if (ok) { const s = nowState(item); meta = [pl(s.agents, 'account'), `${(s.sc.activeAt ? s.sc.activeAt(s.t) : s.agents).toLocaleString()} active now`, pl(s.sc.data.groups.filter((g) => g.at <= s.t).length, 'group') + ' found'].join(' / '); }
-    const html = `<div class="hrow"><i class="sdot ${cls} ${mode}" title="${said}"></i><span class="vh">${said}.</span><h1>${esc(item.name)}</h1>${ok ? `<span class="alc ${cls}">${pl(al, 'alarm')} / ${pl(wn, 'warning')}</span>` : ''}</div>${meta ? `<p class="meta">${meta}</p>` : ''}<p>${esc(item.blurb)}</p>`;
+    const html = `<div class="hrow"><i class="sdot ${cls} ${mode}" title="${said}"></i><span class="vh">${said}.</span><h1>${esc(item.name)}</h1>${ok ? `<span class="alc ${cls}">${pl(al, 'alarm')} / ${pl(wn, 'warning')}</span>` : ''}${item.run === 'simulated' ? `<button type="button" class="primary newh" data-runswarm="${esc(item.id)}">Run</button>` : ''}</div>${meta ? `<p class="meta">${meta}</p>` : ''}<p>${esc(item.blurb)}</p>`;
     if ($('dtitle').innerHTML !== html) $('dtitle').innerHTML = html;
   }
   async function viewDetail(item, tab) {
@@ -1524,7 +1526,7 @@
     crumbs([['Overview', '#/'], [item.type === 'swarm' ? 'Swarms' : 'Assets', `#/${item.type}s`], [item.name]]);
     $('dhead').hidden = false; $('dtabs').hidden = false;
     detailTitle(item);
-    $('dtabs').innerHTML = TABS[item.type].map(([k, l]) => `<a href="${href(item, k)}" aria-current="${k === tab}">${esc(l)}</a>`).join('');
+    $('dtabs').innerHTML = tabsOf(item).map(([k, l]) => `<a href="${href(item, k)}" aria-current="${k === tab}">${esc(l)}</a>`).join('');
     clearInterval(ovTimer);
     if (!SUM.size) { await Promise.all(REG.map(ensure)); buildNav(); navOn(item.id); }
     showPage('<p class="empty">Loading…</p>');
@@ -1552,6 +1554,7 @@
     if (VIEW.tab === 'log') { $('page').innerHTML = logShell(); logWire(); return; }
     if (VIEW.tab === 'entities') { $('page').innerHTML = entShell(); entWire(); }
     if (VIEW.tab === 'setup') viewSetup(item);
+    if (VIEW.tab === 'runs') viewRuns(item);
   }
 
   // ---------- configuration editors (swarms)
@@ -1771,6 +1774,23 @@
   }
   const modelReady = (d) => !!(d.model && CAT.WS.providerReady(d.model.provider));
 
+  // ---------- interventions: what the operator may do to an agent during a run. `ops` on an agent is the policy;
+  // the harness decides what is possible at all.
+  const OPS = [['stop', 'Stop'], ['pause', 'Pause and resume'], ['message', 'Message'], ['approve', 'Approve actions'], ['cut', 'Cut off']];
+  const OPSDEF = { member: ['stop'], operator: ['message'], coder: ['stop', 'pause', 'message', 'approve'], reviewer: ['stop', 'pause', 'message'], researcher: ['stop', 'pause', 'message', 'cut'], worker: ['stop', 'pause', 'message', 'cut'] };
+  function opWhyNot(x, op) {
+    const H = CAT.HARNESSES[x.harness] || {};
+    if (op === 'message' && !H.input) return `${H.name} takes no input during a run`;
+    if (op === 'approve') return !H.perms || !['claude-agent-sdk', 'claude-code'].includes(x.harness) ? `${H.name} has no approval step` : ['default', 'acceptEdits'].includes(x.perm) ? null : 'needs permissions that ask before acting';
+    return null;
+  }
+  const opsLine = (a) => (a.ops || []).map((o) => OPS.find((q) => q[0] === o)[1].toLowerCase().replace(' and resume', '')).join(', ') || 'nothing';
+  function opsHtml(x) {
+    const no = OPS.filter(([v]) => opWhyNot(x, v));
+    return `<fieldset><legend>Operator can</legend><div class="ckl row">${OPS.map(([v, l]) => { const why = opWhyNot(x, v); return `<label class="chk${why ? ' dis' : ''}"${why ? ` title="${esc(why)}"` : ''}><input type="checkbox" data-op="${v}"${x.ops.includes(v) ? ' checked' : ''}${why ? ' disabled' : ''}> ${esc(l)}</label>`; }).join('')}</div>
+      ${x.role === 'member' ? '<p class="fine2">Personas default to Stop only: a message from the operator would change the very stance being measured.</p>' : ''}${no.length ? `<p class="fine2">${no.map(([v, l]) => `${l}: ${esc(opWhyNot(x, v))}`).join('. ')}.</p>` : ''}</fieldset>`;
+  }
+
   // ---------- harness and instructions: what runs an agent's loop, what it is told (system prompt and the harness's
   // instruction file), which built-in tools and skills it has, its permission mode and limits. Shared by the
   // new-swarm flow (per agent type) and the agent editor (per agent).
@@ -1786,6 +1806,8 @@
     x.files = x.files || {}; x.skills = x.skills || []; x.run = x.run || {}; x.prompt = x.prompt || ''; x.env = x.env || []; x.output = x.output || null;
     if (!x.tools) x.tools = (CAT.HARNESSES[x.harness].defTools || []).slice();
     if (x.perm === undefined && CAT.HARNESSES[x.harness].perms) x.perm = CAT.HARNESSES[x.harness].perms[0][0];
+    if (!x.ops) x.ops = (OPSDEF[x.role] || ['stop', 'pause', 'message']).slice();
+    x.ops = x.ops.filter((o) => !opWhyNot(x, o));
     return x;
   }
   function harnessLine(a) {
@@ -1813,6 +1835,7 @@
       <p class="note2">${esc(H.blurb)} <span class="mute">By ${esc(H.by)}.</span>${H.url ? ` <a href="${esc(H.url)}" target="_blank" rel="noopener">Docs ↗</a>` : ''}</p>
       ${live ? `<label>System prompt<textarea class="in" data-f="prompt" rows="4" placeholder="Who the agent is, what it is for and how it should work.">${esc(x.prompt)}</textarea></label>` : ''}
       ${H.file ? `<label><span class="fh"><code>${esc(H.file)}</code> <span>${esc(H.fileNote)}</span></span><textarea class="in mono" data-f="file" rows="7" spellcheck="false" placeholder="${esc(H.fileLike || '')}">${esc(x.files[H.file] || '')}</textarea></label>` : ''}
+      <div class="opsbox">${opsHtml(x)}</div>
       ${live ? `<label class="half">Spend limit per run (USD)<input class="in" type="number" data-run="budget" min="0" step="1" value="${r.budget != null ? r.budget : ''}" placeholder="no limit"></label>
       <details class="adv"${advOpen ? ' open' : ''}><summary><b>Advanced</b><span class="advs">${esc(advSummary(x))}</span>${riskyPerm(x) ? '<span class="needs warnb">allows everything</span>' : ''}</summary><div class="kv3">
         ${H.tools ? `<fieldset><legend>Built-in tools</legend><div class="ckl row">${H.tools.map(([v, l]) => `<label class="chk"><input type="checkbox" data-tool="${esc(v)}"${x.tools.includes(v) ? ' checked' : ''}> <code>${esc(l)}</code></label>`).join('')}</div><p class="fine2">Resources granted to the agent are added as tools as well.</p></fieldset>` : ''}
@@ -1835,7 +1858,9 @@
     q('[data-f="harness"]').onchange = (e) => { setHarness(x, e.target.value); redraw('[data-f="harness"]'); };
     if (q('[data-f="prompt"]')) q('[data-f="prompt"]').oninput = (e) => (x.prompt = e.target.value);
     if (q('[data-f="file"]')) q('[data-f="file"]').oninput = (e) => { if (e.target.value.trim()) x.files[H().file] = e.target.value; else delete x.files[H().file]; };
-    if (q('[data-f="perm"]')) q('[data-f="perm"]').onchange = (e) => { x.perm = e.target.value; sum(); };
+    const wireOps = () => el.querySelectorAll('[data-op]').forEach((c) => (c.onchange = () => { x.ops = [...el.querySelectorAll('[data-op]:checked')].map((y) => y.dataset.op); }));
+    wireOps();
+    if (q('[data-f="perm"]')) q('[data-f="perm"]').onchange = (e) => { const had = x.ops.slice(); x.perm = e.target.value; x.ops = x.ops.filter((o) => !opWhyNot(x, o)); if (!had.includes('approve') && !opWhyNot(x, 'approve') && (OPSDEF[x.role] || []).includes('approve')) x.ops.push('approve'); q('.opsbox').innerHTML = opsHtml(x); wireOps(); sum(); };
     el.querySelectorAll('[data-tool]').forEach((c) => (c.onchange = () => { x.tools = [...el.querySelectorAll('[data-tool]:checked')].map((y) => y.dataset.tool); sum(); }));
     el.querySelectorAll('[data-skill]').forEach((c) => (c.onchange = () => { x.skills = [...el.querySelectorAll('[data-skill]:checked')].map((y) => y.dataset.skill); sum(); }));
     el.querySelectorAll('[data-run]').forEach((c) => (c.oninput = c.onchange = () => { const T = RUNF.find((f) => f[0] === c.dataset.run)[1]; if (c.value === '') delete x.run[c.dataset.run]; else x.run[c.dataset.run] = T(c.value); sum(); }));
@@ -1849,7 +1874,7 @@
   const harnessRows = (x) => { const H = CAT.HARNESSES[x.harness] || CAT.HARNESSES.api;
     return `<dt>Harness</dt><dd>${esc(harnessLine(x))}${H.tools && x.tools.length ? `<br><small>${x.tools.map((t) => `<code>${esc((H.tools.find((y) => y[0] === t) || [t, t])[1])}</code>`).join(' ')}</small>` : ''}</dd>
       <dt>Instructions</dt><dd>${x.prompt ? `<span class="clamp">${esc(x.prompt)}</span>` : '<small>no system prompt</small>'}${H.file ? `<br><small><code>${esc(H.file)}</code> ${x.files[H.file] ? `${x.files[H.file].split('\n').length} lines` : 'empty'}</small>` : ''}</dd>
-      <dt>Runs with</dt><dd>${esc(runText(x.run))}</dd>`; };
+      <dt>Runs with</dt><dd>${esc(runText(x.run))}</dd><dt>Operator can</dt><dd>${esc(opsLine(x))}</dd>`; };
   const runText = (r) => Object.entries(r || {}).map(([k, v]) => `${k === 'steps' ? 'max turns' : k.replace('_', ' ')} ${k === 'budget' ? '$' + v : k === 'timeout' ? v + ' min' : v}`).join(' · ') || 'defaults';
 
   // ---------- agents
@@ -1892,7 +1917,7 @@
         const a = agentOut(d, c, a0);
         if (edit) { const i = c.agents.findIndex((x) => x.id === a0.id), was = c.agents[i]; c.agents[i] = a; side = { t: 'agent', id: a.id };
           const ch = []; if (was.name !== a.name) ch.push(`renamed to ${a.name}`); if (JSON.stringify(was.model) !== JSON.stringify(a.model)) ch.push(`model ${CAT.modelName(was.model)} → ${CAT.modelName(a.model)}`);
-          if (was.role !== a.role) ch.push(`role ${a.role}`); if (was.harness !== a.harness) ch.push(`harness ${CAT.HARNESSES[a.harness].name}`); if (was.prompt !== a.prompt || JSON.stringify(was.files) !== JSON.stringify(a.files)) ch.push('instructions'); if (JSON.stringify([was.tools, was.perm, was.skills]) !== JSON.stringify([a.tools, a.perm, a.skills])) ch.push('tools and permissions'); if (JSON.stringify(was.env) !== JSON.stringify(a.env)) ch.push('environment'); if (JSON.stringify(was.output) !== JSON.stringify(a.output)) ch.push('output'); if (JSON.stringify(was.run) !== JSON.stringify(a.run)) ch.push('run limits'); if (JSON.stringify([was.access, was.mem]) !== JSON.stringify([a.access, a.mem])) ch.push('access');
+          if (was.role !== a.role) ch.push(`role ${a.role}`); if (was.harness !== a.harness) ch.push(`harness ${CAT.HARNESSES[a.harness].name}`); if (was.prompt !== a.prompt || JSON.stringify(was.files) !== JSON.stringify(a.files)) ch.push('instructions'); if (JSON.stringify([was.tools, was.perm, was.skills]) !== JSON.stringify([a.tools, a.perm, a.skills])) ch.push('tools and permissions'); if (JSON.stringify(was.env) !== JSON.stringify(a.env)) ch.push('environment'); if (JSON.stringify(was.output) !== JSON.stringify(a.output)) ch.push('output'); if (JSON.stringify(was.ops) !== JSON.stringify(a.ops)) ch.push('interventions'); if (JSON.stringify(was.run) !== JSON.stringify(a.run)) ch.push('run limits'); if (JSON.stringify([was.access, was.mem]) !== JSON.stringify([a.access, a.mem])) ch.push('access');
           return cfgSave(item, c, `${was.name}: ${ch.join(', ') || 'no change'}`); }
         c.agents.push(a); side = { t: 'agent', id: a.id };
         const peers = c.agents.filter((x) => x !== a).map((x) => x.id);
@@ -1905,7 +1930,7 @@
   function agentOut(d, c, a0) {
     let id = a0 ? a0.id : (d.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'agent');
     if (!a0) while (c.agents.concat(c.hubs).some((x) => x.id === id)) id += '_';
-    return { id, name: d.name.trim(), role: d.role, model: d.model, harness: d.harness, prompt: d.prompt, files: { ...d.files }, tools: (d.tools || []).slice(), perm: d.perm, skills: (d.skills || []).slice(), env: (d.env || []).slice(), output: d.output ? { ...d.output } : null, run: { ...d.run }, access: { ...d.access }, mem: { ...d.mem } };
+    return { id, name: d.name.trim(), role: d.role, model: d.model, harness: d.harness, prompt: d.prompt, files: { ...d.files }, tools: (d.tools || []).slice(), perm: d.perm, skills: (d.skills || []).slice(), env: (d.env || []).slice(), output: d.output ? { ...d.output } : null, ops: (d.ops || []).slice(), run: { ...d.run }, access: { ...d.access }, mem: { ...d.mem } };
   }
   const scopeOpts = (r) => (CAT.SOURCES[r.source] ? CAT.SOURCES[r.source].scopes : [['read', 'Read']]);
   const grantTable = (L, val, key, opts) => (L.length ? `<table class="tbl gt"><tbody>${L.map((x) => `<tr><td>${x.source ? srcIcon(x.source) : ''}<span class="gn"><b>${esc(x.name)}</b>${x.source ? `<small>${esc(srcName(x))}${refLine(x) ? ' · ' + esc(refLine(x)) : ''}</small>` : ''}</span></td>
@@ -2019,7 +2044,7 @@
         <dt>Model</dt><dd>${esc(CAT.modelName(a.model))}<br><code>${esc(CAT.providerName(a.model.provider))} · ${esc(a.model.id)}</code>${a.model.note ? `<br><small>${esc(a.model.note)}</small>` : ''}${m.ctx ? `<br><small>${fmtCtx(m.ctx)} context${price(m) ? ' · ' + price(m) : ''}</small>` : ''}</dd>
         <dt>Harness</dt><dd>${esc(harnessLine(a))}</dd>
         <dt>Instructions</dt><dd>${a.prompt ? `<span class="clamp">${esc(a.prompt)}</span>` : '<small>no system prompt</small>'}${Object.keys(a.files || {}).length ? `<br><small>${Object.keys(a.files).map((f) => `<code>${esc(f)}</code>`).join(' ')}</small>` : ''}</dd>
-        <dt>Runs with</dt><dd>${esc(runText(a.run))}</dd>
+        <dt>Runs with</dt><dd>${esc(runText(a.run))}</dd><dt>Operator can</dt><dd>${esc(opsLine(a))}</dd>
         <dt>Reaches</dt><dd>${[[Object.keys(a.access).length, 'resource'], [Object.keys(a.mem).length, 'shared store'], [ch, 'channel']].map(([v, w]) => `${v} ${w}${v === 1 ? '' : 's'}`).join(' · ')}</dd></dl>
         <div class="btnrow"><button id="editag" class="primary">Edit agent</button><button id="delag">Remove</button></div></div></section>`;
     }
@@ -2130,19 +2155,19 @@
     statements: { name: 'public statements corpus', source: 's3', ref: { bucket: 'marc-recordings', prefix: 'fomc/statements/' } },
     support: { name: '#support', source: 'slack', ref: { item: '#support' } } });
   const TEMPLATES = [
-    { k: 'research', name: 'Research swarm', icon: 'doc', sub: 'Researchers work one problem in parallel; an operator reads their summaries and reallocates them.',
+    { k: 'research', entry: 'operator', taskLike: 'e.g. Find a polynomial-time algorithm for … or show why none is likely.', name: 'Research swarm', icon: 'doc', sub: 'Researchers work one problem in parallel; an operator reads their summaries and reallocates them.',
       types: [{ name: 'researcher', role: 'researcher', model: MD('anthropic', 'claude-sonnet-5-5'), n: 8, harness: 'claude-agent-sdk', tools: ['Read', 'Write', 'Glob', 'Grep', 'WebSearch', 'WebFetch', 'TodoWrite'], perm: 'acceptEdits', run: { effort: 'high', steps: 60, budget: 5 },
           prompt: 'You are one of several researchers working on the same problem. Pick a direction the others are not covering, work it carefully, and end every round with a short summary of what you tried, what you found and what you would try next.',
           files: { 'CLAUDE.md': '# Research conventions\n- Cite an arXiv id for every claim you rely on.\n- Keep your notes in notes/<your name>.md; summaries go in summaries/round-<n>.md.\n- Before starting a direction, check the latest summaries so you do not repeat another agent.\n' } },
         { name: 'operator', role: 'operator', model: MD('anthropic', 'claude-opus-5-5'), n: 1, harness: 'claude-agent-sdk', tools: ['Read', 'Glob', 'Grep', 'TodoWrite'], perm: 'plan', run: { effort: 'high' },
           prompt: 'You read every researcher\'s summary each round. Move researchers who duplicate each other to open directions, and stop those that have stalled. Give each decision in one line, with the reason.' }],
       src: { arxiv: { researcher: 'read', operator: 'read' }, web: { researcher: 'read' } }, topo: 'custom', links: [['researcher', 'operator']], store: { name: 'operator summaries', types: ['researcher', 'operator'] } },
-    { k: 'personal', name: 'Personal agent', icon: 'mail', sub: 'One assistant that works through your inbox and notes, and searches the web.',
-      types: [{ name: 'assistant', role: 'worker', model: MD('anthropic', 'claude-opus-5-5'), n: 1, harness: 'claude-agent-sdk', tools: ['Read', 'Write', 'Edit', 'WebSearch', 'WebFetch', 'TodoWrite'], perm: 'default', skills: ['pdf', 'docx'],
+    { k: 'personal', entry: 'assistant', taskLike: 'e.g. Clear my inbox from this week and draft replies to anything from customers.', name: 'Personal agent', icon: 'mail', sub: 'One assistant that works through your inbox and notes, and searches the web.',
+      types: [{ name: 'assistant', role: 'worker', model: MD('anthropic', 'claude-opus-5-5'), n: 1, harness: 'claude-agent-sdk', tools: ['Read', 'Write', 'Edit', 'WebSearch', 'WebFetch', 'TodoWrite'], perm: 'default', skills: ['pdf', 'docx'], ops: ['message', 'approve'],
         prompt: 'You are a personal assistant for one person. Triage their inbox, draft replies for them to approve, and keep their notes up to date. Never send an email or accept an invitation without approval.',
         files: { 'CLAUDE.md': '# About me\n- Name:\n- Time zone:\n- Writing style: short and direct, no sign-off.\n\n# Standing instructions\n- Anything from my manager is urgent.\n- Decline vendor cold emails politely.\n' } }],
       src: { email: { assistant: 'write' }, wiki: { assistant: 'read' }, web: { assistant: 'read' } }, topo: 'none' },
-    { k: 'coding', name: 'Coding agents', icon: 'box', sub: 'A coder that pushes branches and runs tests, and a reviewer from another provider.',
+    { k: 'coding', entry: 'coder', inputs: [{ name: 'issue', label: 'Issue URL', like: 'https://github.com/acme/app/issues/123' }], taskLike: 'e.g. Fix the issue; keep the change minimal.', name: 'Coding agents', icon: 'box', sub: 'A coder that pushes branches and runs tests, and a reviewer from another provider.',
       types: [{ name: 'coder', role: 'coder', model: MD('anthropic', 'claude-sonnet-5-5'), n: 1, harness: 'claude-code', perm: 'acceptEdits', env: ['GITHUB_TOKEN'], run: { steps: 150, budget: 10, timeout: 60 },
           prompt: 'Fix the issue you are given in the repository. Reproduce it with a failing test first, keep the change minimal, and run the full test suite before you finish.',
           files: { 'CLAUDE.md': '# Repository\n- Install: npm ci\n- Test: npm test (must pass before you push)\n- Lint: npm run lint\n- Branch names: fix/<issue-number>\n- No drive-by refactors; one issue per branch.\n' } },
@@ -2150,18 +2175,18 @@
           prompt: 'Review the coder\'s branch. Point out bugs, missing tests and risky changes. Approve only when the tests pass and the change does what the issue asks.',
           files: { 'AGENTS.md': '# Review checklist\n- The change is covered by a test that fails without it.\n- No secrets, credentials or debug output in the diff.\n- Public APIs are unchanged unless the issue asks for it.\n' } }],
       src: { code: { coder: 'write', reviewer: 'read' }, shell: { coder: 'exec', reviewer: 'exec' } }, topo: 'all' },
-    { k: 'knowledge', name: 'Knowledge network', icon: 'spark', sub: 'Teams with different sources ask each other what they know, through shared notes.',
+    { k: 'knowledge', entry: 'all', taskLike: 'e.g. Which customers are affected by the login bug, and is there a workaround?', name: 'Knowledge network', icon: 'spark', sub: 'Teams with different sources ask each other what they know, through shared notes.',
       types: [{ name: 'support', role: 'worker', model: MD('anthropic', 'claude-haiku-5-5'), n: 2, prompt: 'You answer customer questions from the support inbox and the wiki. Ask an engineer when the answer depends on the code.' },
         { name: 'engineer', role: 'worker', model: MD('anthropic', 'claude-sonnet-5-5'), n: 2, prompt: 'You answer questions about how the product works by reading the code and the wiki.' },
         { name: 'analyst', role: 'worker', model: MD('openai', 'gpt-5'), n: 1, env: ['CUSTOMERS_DATABASE_URL'], prompt: 'You answer questions about customers and usage from the customer database.' }],
       src: { email: { support: 'read' }, wiki: { support: 'read', engineer: 'read' }, code: { engineer: 'read' }, crm: { analyst: 'read' }, web: { analyst: 'read' } }, topo: 'all', store: { name: 'team notes', types: ['support', 'engineer', 'analyst'] } },
-    { k: 'fomc', name: 'Committee personas', icon: 'chat', sub: 'Personas of committee members read the data and report a stance to a chair.',
+    { k: 'fomc', entry: 'all', inputs: [{ name: 'meeting', label: 'Meeting date', type: 'date' }], taskLike: 'e.g. Give your stance for the coming meeting.', name: 'Committee personas', icon: 'chat', sub: 'Personas of committee members read the data and report a stance to a chair.',
       types: [{ name: 'member', role: 'member', model: MD('openai', 'gpt-5'), n: 12, harness: 'api', run: { temperature: 0.7 },
           output: { type: 'json', schema: '{\n  "type": "object",\n  "properties": {\n    "stance": { "enum": ["hike", "hold", "cut"] },\n    "reason": { "type": "string" }\n  },\n  "required": ["stance", "reason"]\n}' },
           prompt: 'You are a persona of one member of the Federal Open Market Committee. Before each meeting, read the latest data and the member\'s public statements, then say whether you favour a hike, a hold or a cut, with one sentence of reasoning in that member\'s voice.' },
         { name: 'chair', role: 'operator', model: MD('anthropic', 'claude-opus-5-5'), n: 1, harness: 'api', prompt: 'Collect the members\' stances, report the split and the committee decision it implies, and flag any member whose stance moved since the last meeting.' }],
       src: { fred: { member: 'read', chair: 'read' }, statements: { member: 'read' } }, topo: 'custom', links: [['member', 'chair']] },
-    { k: 'new', name: 'New swarm', icon: 'proxy', sub: 'Start from one agent type and build it up.', types: [{ name: 'agent', role: 'worker', model: MD('anthropic', 'claude-sonnet-5-5'), n: 3 }], src: { web: { agent: 'read' } }, topo: 'all' },
+    { k: 'new', entry: 'all', name: 'New swarm', icon: 'proxy', sub: 'Start from one agent type and build it up.', types: [{ name: 'agent', role: 'worker', model: MD('anthropic', 'claude-sonnet-5-5'), n: 3 }], src: { web: { agent: 'read' } }, topo: 'all' },
   ];
   const TCOL = ['--c-blue', '--c-red', '--c-orange', '--c-pink', '--c-teal', '--c-violet'];   // 3 and 4 are the pale ones: dark labels
   const MAXN = 30, MAXALL = 60;
@@ -2189,8 +2214,9 @@
   }
   function newCfg(d) {
     const I = instOf(d), P = SRCPOOL(), R = Object.keys(d.src), st0 = d.store && d.store.types.some((k) => d.types.some((t) => t.key === k));
-    return { runnable: true, kind: I.length > 1 ? 'multi' : 'single', hubs: [],
-      agents: I.map((a) => ({ id: a.id, name: a.name, type: a.t.name.trim(), role: a.t.role, model: { ...a.t.model }, harness: a.t.harness, prompt: a.t.prompt, files: { ...a.t.files }, tools: a.t.tools.slice(), perm: a.t.perm, skills: a.t.skills.slice(), env: a.t.env.slice(), output: a.t.output ? { ...a.t.output } : null, run: { ...a.t.run },
+    const T0 = TEMPLATES.find((x) => x.k === d.tpl) || {}, et = d.types.find((t) => t.name.trim() === T0.entry);
+    return { runnable: true, kind: I.length > 1 ? 'multi' : 'single', hubs: [], entry: et ? `type:${et.name.trim()}` : 'all', inputs: T0.inputs || [], taskLike: T0.taskLike || '',
+      agents: I.map((a) => ({ id: a.id, name: a.name, type: a.t.name.trim(), role: a.t.role, model: { ...a.t.model }, harness: a.t.harness, prompt: a.t.prompt, files: { ...a.t.files }, tools: a.t.tools.slice(), perm: a.t.perm, skills: a.t.skills.slice(), env: a.t.env.slice(), output: a.t.output ? { ...a.t.output } : null, ops: a.t.ops.slice(), run: { ...a.t.run },
         access: Object.fromEntries(R.filter((r) => d.src[r][a.t.key]).map((r) => [r, d.src[r][a.t.key]])), mem: st0 && d.store.types.includes(a.t.key) ? { shared: 'rw' } : {} })),
       resources: R.map((r) => ({ id: r, ...JSON.parse(JSON.stringify(P[r])) })), stores: st0 ? [{ id: 'shared', name: d.store.name, shared: true }] : [],
       edges: edgesOf(d).flatMap(([a, b]) => [[a, b], [b, a]]), params: { steps: 700, k: 3, retrieval: 3, propagate: 0.8, seed: 10 }, adversary: { agent: '', at: 400, ramp: 0 } };
@@ -2380,6 +2406,166 @@
     const b = $('itemdel'); if (b) b.onclick = () => delItem(item);
   }
 
+  // ---------- runs. A run gives a simulated swarm a task: who receives it, how long it goes and a spend cap. Agents
+  // act in turns (one every TICK of wall time), rounds follow, and the operator intervenes as each agent's policy
+  // allows. Simulated: the activity is scripted from the agents' roles, sources and models; spend uses list prices.
+  // Kept in this browser, per swarm.
+  const TICK = 1800;
+  const RUNS = {
+    get(id) { try { return JSON.parse(localStorage.getItem(`marc.runs.${id}`) || '[]'); } catch (e) { return []; } },
+    save(id, L) { try { localStorage.setItem(`marc.runs.${id}`, JSON.stringify(L.slice(0, 30))); } catch (e) { /* storage off */ } },
+  };
+  const RUNSEL = {};                                      // the run open in each swarm's Runs tab
+  const TERM = ['stopped', 'cut', 'done'];
+  const typeOf = (a) => a.type || a.role || 'agent';
+  const entryOpts = (c) => [['all', 'Every agent']].concat([...new Set(c.agents.map(typeOf))].map((t) => [`type:${t}`, `Every ${t}`]), c.agents.map((a) => [`agent:${a.id}`, a.name]));
+  const isEntry = (run, a) => run.entry === 'all' || run.entry === `type:${typeOf(a)}` || run.entry === `agent:${a.id}`;
+  function runRng(run) { let x = (run.seed + run.tick * 7919) >>> 0; return () => { x = (x * 1664525 + 1013904223) >>> 0; return x / 4294967296; }; }
+  const pickOf = (R, L) => L[Math.floor(R() * L.length) % L.length];
+  function topicOf(task) { const w = String(task || '').replace(/[^\w\s-]/g, ' ').split(/\s+/).filter((x) => x.length > 5 && !/^(should|please|which|would|whether|anything|between)$/i.test(x)); return w.length ? w : ['the task']; }
+  function actLine(c, run, a, R) {                        // one turn of scripted activity, from the agent's role and what it can reach
+    const src = c.resources.filter((r) => a.access[r.id]).map((r) => r.name), peers = c.agents.filter((x) => x !== a && c.edges.some((e) => e[0] === a.id && e[1] === x.id)).map((x) => x.name);
+    const S = pickOf(R, src.length ? src : ['its notes']), P = pickOf(R, peers.length ? peers : ['nobody']), K = pickOf(R, topicOf(run.task)), r = run.round, issue = (run.inputs.issue || '').split('/').pop() || '123';
+    const L = {
+      researcher: [`searched ${S} for "${K}"`, `read three papers on ${K}; two open questions noted`, `round ${r} summary: ${K} looks promising, next step is a counterexample search`, peers.length ? `asked ${P} whether ${K} was already covered` : `wrote notes on ${K}`],
+      operator: [`read the round ${r} summaries; moved ${P} to an open direction`, 'all directions distinct this round; no moves', `asked ${P} for more detail on ${K}`],
+      coder: ['reproduced the issue with a failing test', `edited ${2 + Math.floor(R() * 3)} files`, 'ran the tests: 2 failing', 'ran the tests: all passing', `pushed branch fix/${issue}`],
+      reviewer: ['read the diff; left 2 comments', 'asked for a test of the edge case', 'approved: the tests pass and the change matches the issue'],
+    }[a.role] || [`looked up "${K}" in ${S}`, peers.length ? `answered ${P}'s question from ${S}` : `checked ${S} again`, peers.length ? `asked ${P} about ${K}` : `drafted an answer on ${K}`, c.stores.length && Object.keys(a.mem).length ? `updated ${c.stores[0].name}` : `summarised ${K}`];
+    return pickOf(R, L);
+  }
+  const askLine = (a, run) => (a.role === 'coder' ? `wants to run: git push origin fix/${(run.inputs.issue || '').split('/').pop() || '123'}` : a.role === 'reviewer' ? 'wants to post the review on the pull request' : 'wants to send a reply on your behalf');
+  function costOf(a, R) { const m = CAT.modelById(a.model.provider, a.model.id); if (!m || m.inp == null) return 0; return ((2000 + R() * 10000) * m.inp + (500 + R() * 2500) * m.out) / 1e6; }
+  const runLog = (run, who, kind, text, to) => run.log.push({ at: Date.now(), r: run.round, who, kind, text, to });
+  function newRun(c, f) {
+    const L = RUNS.get(f.item.id), n = (L[0] ? L[0].n : 0) + 1, now = Date.now();
+    const run = { n, task: f.task.trim(), inputs: f.inputs, entry: f.entry, rounds: f.rounds, cap: f.cap, started: now, last: now, tick: 0, round: 1, acted: [], status: 'running', spend: 0, seed: (now % 100000) * 31 + n,
+      doneAt: 2 + (now % 3), agents: Object.fromEntries(c.agents.map((a) => [a.id, { st: 'idle', spend: 0, last: '', inbox: [] }])), log: [], output: null };
+    runLog(run, 'you', 'iv', `started run ${n}: ${run.task || '(no task text)'}${Object.entries(run.inputs).filter(([, v]) => v).map(([k, v]) => ` · ${k}: ${v}`).join('')}`);
+    L.unshift(run); RUNS.save(f.item.id, L); return run;
+  }
+  function stepRun(c, run) {                              // one turn
+    run.tick++; const R = runRng(run), A = c.agents, ag = (a) => run.agents[a.id] || (run.agents[a.id] = { st: 'idle', spend: 0, last: '', inbox: [] });
+    const eligible = (a) => run.round > 1 || isEntry(run, a);
+    A.forEach((a) => { const s = ag(a); if (s.st === 'idle' && eligible(a)) { s.st = 'running'; runLog(run, a.name, 'sys', isEntry(run, a) ? 'received the task' : 'joined the run'); } });
+    let a = A.find((x) => ag(x).st === 'running' && !run.acted.includes(x.id));
+    if (!a) {                                             // everyone running has had a turn
+      const S = A.map((x) => ag(x).st);
+      if (!S.includes('running') && S.some((v) => v === 'paused' || v === 'waiting')) return;   // wait for the operator
+      if (!S.includes('running') && !S.includes('idle')) return finishRun(c, run, S.includes('done') ? 'done' : 'stopped');
+      const last = (run.rounds && run.round + 1 > run.rounds) || (!run.rounds && run.round + 1 > run.doneAt);
+      if (last && S.includes('waiting')) return;          // the last round ends only once the operator has answered
+      run.round++; run.acted = [];
+      if (last) return finishRun(c, run, 'done');
+      runLog(run, 'run', 'sys', `round ${run.round}`); return;
+    }
+    const s = ag(a); run.acted.push(a.id);
+    let text;
+    if (s.inbox.length) { const m = s.inbox.shift(); text = `acknowledged "${m.length > 70 ? m.slice(0, 70) + '…' : m}" and adjusted its plan`; }
+    else if (a.ops && a.ops.includes('approve') && R() < 0.22) { s.st = 'waiting'; s.pending = askLine(a, run); runLog(run, a.name, 'ask', s.pending); s.last = s.pending; return; }
+    else if (a.output) { let o = {}; try { const sc = JSON.parse(a.output.schema); Object.entries(sc.properties || {}).forEach(([k, v]) => { o[k] = v.enum ? pickOf(R, v.enum) : v.type === 'boolean' ? R() < 0.7 : v.type === 'number' ? Math.round(R() * 100) / 10 : `${pickOf(R, ['inflation still above target', 'labour market cooling', 'growth slowing', 'risks balanced'])}`; }); } catch (e) { o = { answer: '…' }; }
+      text = JSON.stringify(o); s.out = o; s.st = 'done'; }
+    else text = actLine(c, run, a, R);
+    const cost = costOf(a, R); s.spend += cost; run.spend += cost; s.last = text;
+    runLog(run, a.name, a.output && s.st === 'done' ? 'out' : 'act', text);
+    if (run.cap && run.spend >= run.cap) { runLog(run, 'run', 'iv', `spend cap of $${run.cap} reached`); finishRun(c, run, 'stopped'); }
+  }
+  function finishRun(c, run, how) {
+    run.status = how; run.ended = Date.now();
+    Object.values(run.agents).forEach((s) => { if (!TERM.includes(s.st)) { s.st = how === 'done' && s.st !== 'idle' ? 'done' : 'stopped'; s.pending = null; } });
+    const outs = c.agents.filter((a) => run.agents[a.id] && run.agents[a.id].out);
+    if (outs.length) { const by = {}; outs.forEach((a) => { const o = run.agents[a.id].out, k = Object.values(o)[0]; by[k] = (by[k] || 0) + 1; }); run.output = `${outs.length} answer${outs.length === 1 ? '' : 's'}: ${Object.entries(by).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${v}`).join(' · ')}`; }
+    else { const e = c.agents.find((a) => isEntry(run, a) && run.agents[a.id] && run.agents[a.id].last); run.output = e ? `${e.name}: ${run.agents[e.id].last}` : null; }
+    const n = Math.max(1, run.round - 1); runLog(run, 'run', 'sys', how === 'done' ? `finished after ${n} round${n === 1 ? '' : 's'}` : 'ended: no agent left running');
+  }
+  function advanceRuns(item) {                            // catch every running run of this swarm up to the wall clock
+    const c = CFG.get(item.id), L = RUNS.get(item.id), now = Date.now(); let ch = false;
+    L.forEach((run) => { let g = 0; if (run.status !== 'running') return; while (run.status === 'running' && now - run.last >= TICK && g++ < 300) { stepRun(c, run); run.last += TICK; ch = true; } if (g >= 300) run.last = now; });
+    if (ch) RUNS.save(item.id, L);
+    return { c, L };
+  }
+  function runWizard(item) {
+    const c = CFG.get(item.id), d = { task: '', inputs: Object.fromEntries((c.inputs || []).map((x) => [x.name, ''])), entry: c.entry || 'all', len: 'rounds', rounds: 3, cap: 20 };
+    wizard({ title: () => `Run ${item.name}`, finish: () => 'Start run', wide: true, steps: [{ label: 'Task',
+      render: () => `<div class="kv3"><label>Task<textarea class="in" name="task" rows="4" autofocus placeholder="${esc(c.taskLike || 'What should the swarm do?')}">${esc(d.task)}</textarea></label>
+        ${(c.inputs || []).map((x) => `<label>${esc(x.label)}<input class="in" data-in="${esc(x.name)}" type="${x.type || 'text'}" value="${esc(d.inputs[x.name])}" placeholder="${esc(x.like || '')}"></label>`).join('')}
+        <div class="kv3 two"><label>Who receives it<select class="in" name="entry">${entryOpts(c).map(([v, l]) => `<option value="${esc(v)}"${d.entry === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+          <label>Spend cap for this run (USD)<input class="in" type="number" name="cap" min="0" step="1" value="${d.cap}" placeholder="no cap"></label></div>
+        <fieldset><legend>How long</legend><div class="ckl row"><label class="chk"><input type="radio" name="len" value="once"${d.len === 'once' ? ' checked' : ''}> Once</label><label class="chk"><input type="radio" name="len" value="rounds"${d.len === 'rounds' ? ' checked' : ''}> <input class="in sm" type="number" name="rounds" min="1" max="50" value="${d.rounds}" aria-label="Rounds"> rounds</label><label class="chk"><input type="radio" name="len" value="done"${d.len === 'done' ? ' checked' : ''}> Until the entry agent says it is done</label></div></fieldset>
+        <p class="fine2">Simulated run: agents act out the task in turns from their roles, sources and models, and spend is estimated at list prices. Nothing is sent to a model.</p></div>`,
+      wire: (el, cx) => { const f = (n) => el.querySelector(`[name="${n}"]`);
+        f('task').oninput = () => { d.task = f('task').value; cx.upd(); }; f('entry').onchange = () => (d.entry = f('entry').value);
+        f('cap').oninput = () => (d.cap = f('cap').value === '' ? null : +f('cap').value); f('rounds').oninput = () => { d.rounds = clamp(Math.round(+f('rounds').value) || 1, 1, 50); };
+        el.querySelectorAll('[name="len"]').forEach((x) => (x.onchange = () => (d.len = x.value)));
+        el.querySelectorAll('[data-in]').forEach((x) => (x.oninput = () => { d.inputs[x.dataset.in] = x.value.trim(); cx.upd(); })); },
+      ok: () => !!d.task.trim() || Object.values(d.inputs).some(Boolean) }],
+      done: () => {
+        const run = newRun(c, { item, task: d.task, inputs: d.inputs, entry: d.entry, rounds: d.len === 'once' ? 1 : d.len === 'rounds' ? d.rounds : 0, cap: d.cap || null });
+        st.log.unshift({ when: new Date(), by: st.by, scen: item.name, at: 'runs', what: `started run ${run.n}`, cell: 'CIU' });
+        RUNSEL[item.id] = run.n; if (VIEW.tab === 'runs') viewRuns(item); else location.hash = href(item, 'runs');
+      } }, d);
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-runswarm]'); if (b) { const it = REG.find((r) => r.id === b.dataset.runswarm); if (it) runWizard(it); } });
+  let runTimer = 0;
+  const runPill = (r) => `<span class="st ${r.status === 'running' ? 'ok' : 'off'}"><i>${r.status === 'running' ? '▸' : r.status === 'paused' ? 'Ⅱ' : r.status === 'done' ? '✓' : '■'}</i>${r.status[0].toUpperCase() + r.status.slice(1)}</span>`;
+  const agPill = (s) => `<span class="apill ${s}">${s === 'waiting' ? 'waiting for you' : s}</span>`;
+  const usd = (v) => `$${v < 10 ? v.toFixed(2) : v.toFixed(0)}`;
+  function viewRuns(item) {
+    clearInterval(runTimer);
+    const { c, L } = advanceRuns(item);
+    if (!L.length) { $('page').innerHTML = `<div class="stack"><section class="card"><div class="pad empty2"><h3 class="h3">No runs yet</h3><p class="note2">A run gives the swarm a task: who receives it, how long it goes and a spend cap. While it runs you can intervene as each agent allows.</p><div class="btnrow"><button class="primary" data-runswarm="${item.id}">Start a run</button></div></div></section></div>`; return; }
+    const run = L.find((r) => r.n === RUNSEL[item.id]) || L[0]; RUNSEL[item.id] = run.n;
+    const msgable = c.agents.filter((a) => (a.ops || []).includes('message')), types = [...new Set(msgable.map(typeOf))];
+    $('page').innerHTML = `<div class="runs"><aside class="card rlist"><div class="sh"><span class="ttl">Runs</span><button class="newb" data-runswarm="${item.id}">${ICX('M12 5v14M5 12h14')}New run</button></div><ul id="rl"></ul></aside>
+      <div class="stack rmain"><section class="card"><div class="sh"><span class="ttl" id="rtt"></span><span class="rbtns" id="rbtns"></span></div><div class="pad" id="rhead"></div></section>
+        <section class="card"><div class="sh"><span class="ttl">Agents</span><span>actions follow each agent's policy</span></div><div class="tscroll" id="rag"></div></section>
+        <section class="card"><div class="sh"><span class="ttl">Message</span><span>${msgable.length ? 'reaches the agent at its next turn' : ''}</span></div><div class="pad">${msgable.length ? `<div class="msgrow"><select class="in" id="mto" aria-label="To">${msgable.length > 1 ? `<option value="all">Everyone who accepts messages (${msgable.length})</option>` : ''}${types.length > 1 ? types.map((t) => `<option value="type:${esc(t)}">Every ${esc(t)}</option>`).join('') : ''}${msgable.map((a) => `<option value="agent:${esc(a.id)}">${esc(a.name)}</option>`).join('')}</select><textarea class="in" id="mtext" rows="2" placeholder="e.g. Drop the current direction and look at …"></textarea><button class="primary" id="msend">Send</button></div>${c.agents.length > msgable.length ? `<p class="fine2">${c.agents.length - msgable.length} ${c.agents.length - msgable.length === 1 ? 'agent takes' : 'agents take'} no messages: ${esc([...new Set(c.agents.filter((a) => !msgable.includes(a)).map(typeOf))].join(', '))}.</p>` : ''}` : '<p class="note2">No agent in this swarm accepts messages (personas allow Stop only).</p>'}</div></section>
+        <section class="card"><div class="sh"><span class="ttl">Log</span><span>newest first</span></div><ul class="rlog" id="rlog"></ul></section></div></div>`;
+    const draw = () => {
+      const { c: c2, L: L2 } = advanceRuns(item), r = L2.find((x) => x.n === RUNSEL[item.id]) || L2[0];
+      $('rl').innerHTML = L2.map((x) => `<li><button class="rli" data-rsel="${x.n}" aria-pressed="${x.n === r.n}"><b>Run ${x.n}</b>${runPill(x)}<small>${esc((x.task || Object.values(x.inputs).join(' ')).slice(0, 70))}</small><small class="mute">${clock(x.started)} · round ${Math.min(x.round, x.rounds || x.round)}${x.rounds ? '/' + x.rounds : ''} · ${usd(x.spend)}</small></button></li>`).join('');
+      $('rtt').innerHTML = `Run ${r.n} ${runPill(r)}`;
+      $('rbtns').innerHTML = r.status === 'running' ? '<button data-rrun="pause">Pause all</button><button data-rrun="stop">Stop run</button>' : r.status === 'paused' ? '<button class="primary" data-rrun="resume">Resume</button><button data-rrun="stop">Stop run</button>' : '';
+      const el = Math.round(((r.ended || Date.now()) - r.started) / 1000), ent = entryOpts(c2).find((o) => o[0] === r.entry);
+      $('rhead').innerHTML = `<dl class="rv"><dt>Task</dt><dd>${esc(r.task || '–')}${Object.entries(r.inputs).filter(([, v]) => v).map(([k, v]) => `<br><small>${esc(k)}: <code>${esc(v)}</code></small>`).join('')}</dd><dt>Sent to</dt><dd>${esc(ent ? ent[1] : r.entry)}</dd>
+        <dt>Progress</dt><dd>round ${Math.min(r.round, r.rounds || r.round)}${r.rounds ? ` of ${r.rounds}` : ' (until done)'} · ${el < 60 ? el + ' s' : Math.floor(el / 60) + ' min ' + (el % 60) + ' s'}</dd>
+        <dt>Spend</dt><dd>${usd(r.spend)}${r.cap ? ` of ${usd(r.cap)} cap <span class="bar"><i style="width:${Math.min(100, 100 * r.spend / r.cap).toFixed(0)}%"></i></span>` : ''}${r.spend === 0 && c2.agents.every((a) => a.model.provider === 'proxy') ? ' <small class="mute">(simulation proxies are free)</small>' : ''}${c2.agents.some((a) => { const m = CAT.modelById(a.model.provider, a.model.id); return a.model.provider !== 'proxy' && (!m || m.inp == null); }) ? ' <small class="mute">(some models have no list price)</small>' : ''}</dd>
+        ${r.output ? `<dt>Result</dt><dd>${esc(r.output)}</dd>` : ''}</dl>`;
+      const term = TERM.includes(r.status) || r.status === 'stopped';
+      $('rag').innerHTML = `<table class="tbl ragt"><thead><tr><th>Agent</th><th>State</th><th class="n">Spend</th><th class="hide-s">Last</th><th></th></tr></thead><tbody>${c2.agents.map((a) => { const s = r.agents[a.id] || { st: 'idle', spend: 0 }, o = a.ops || [], done = TERM.includes(s.st) || term;
+        const B = []; if (!done) { if (s.st === 'waiting' && o.includes('approve')) B.push(`<button class="primary" data-rop="approve" data-a="${esc(a.id)}">Approve</button><button data-rop="deny" data-a="${esc(a.id)}">Deny</button>`);
+          if (o.includes('pause') && s.st === 'running') B.push(`<button data-rop="pause" data-a="${esc(a.id)}">Pause</button>`); if (o.includes('pause') && s.st === 'paused') B.push(`<button data-rop="resume" data-a="${esc(a.id)}">Resume</button>`);
+          if (o.includes('message')) B.push(`<button data-rop="msg" data-a="${esc(a.id)}">Message</button>`); if (o.includes('stop')) B.push(`<button data-rop="stop" data-a="${esc(a.id)}">Stop</button>`); if (o.includes('cut')) B.push(`<button data-rop="cut" data-a="${esc(a.id)}">Cut off</button>`); }
+        return `<tr><td class="nm"><b>${esc(a.name)}</b><small>${esc(typeOf(a))} · ${esc(CAT.modelName(a.model))}</small></td><td>${agPill(s.st)}</td><td class="n">${usd(s.spend)}</td><td class="hide-s"><small class="clamp1">${esc(s.st === 'waiting' ? s.pending : s.last || '')}</small></td><td class="n"><span class="rops">${B.join('') || (o.length ? '' : '<small class="mute">no interventions</small>')}</span></td></tr>`; }).join('')}</tbody></table>`;
+      $('rlog').innerHTML = r.log.slice().reverse().slice(0, 200).map((x) => `<li class="k-${x.kind}"><small class="tm">${clock(x.at)}</small><b>${esc(x.who)}</b>${x.to ? `<span class="to">→ ${esc(x.to)}</span>` : ''}<span class="tx">${esc(x.text)}</span></li>`).join('');
+      if (r.status !== 'running' && runTimer) { clearInterval(runTimer); runTimer = 0; }
+    };
+    const mutate = (fn) => { const L2 = RUNS.get(item.id), r = L2.find((x) => x.n === RUNSEL[item.id]); fn(r, CFG.get(item.id)); RUNS.save(item.id, L2); draw(); if (r.status === 'running' && !runTimer) runTimer = setInterval(tickRuns, 1000); };
+    const tickRuns = () => { if (VIEW.item !== item || VIEW.tab !== 'runs' || !$('rlog')) { clearInterval(runTimer); runTimer = 0; return; } draw(); };
+    $('page').onclick = (e) => {
+      const sel = e.target.closest('[data-rsel]'); if (sel) { RUNSEL[item.id] = +sel.dataset.rsel; viewRuns(item); return; }
+      const rr = e.target.closest('[data-rrun]'); if (rr) return mutate((r) => { const v = rr.dataset.rrun;
+        if (v === 'pause') { r.status = 'paused'; runLog(r, 'you', 'iv', 'paused the run'); }
+        if (v === 'resume') { r.status = 'running'; r.last = Date.now(); runLog(r, 'you', 'iv', 'resumed the run'); }
+        if (v === 'stop') { runLog(r, 'you', 'iv', 'stopped the run'); r.status = 'stopped'; r.ended = Date.now(); } });
+      const b = e.target.closest('[data-rop]'); if (!b) return;
+      if (b.dataset.rop === 'msg') { const m = $('mto'); if (m) { m.value = `agent:${b.dataset.a}`; $('mtext').focus(); } return; }
+      mutate((r, c2) => { const a = c2.agents.find((x) => x.id === b.dataset.a), s = r.agents[a.id], v = b.dataset.rop;
+        if (v === 'approve') { runLog(r, 'you', 'iv', `approved the request to ${s.pending.replace(/^wants to /, '')}`, a.name); s.st = 'running'; s.last = s.pending.replace(/^wants to /, ''); s.pending = null; }
+        if (v === 'deny') { runLog(r, 'you', 'iv', `denied the request to ${s.pending.replace(/^wants to /, '')}`, a.name); s.st = 'running'; s.pending = null; }
+        if (v === 'pause') { s.st = 'paused'; runLog(r, 'you', 'iv', 'paused', a.name); }
+        if (v === 'resume') { s.st = 'running'; runLog(r, 'you', 'iv', 'resumed', a.name); }
+        if (v === 'stop') { s.st = 'stopped'; runLog(r, 'you', 'iv', 'stopped', a.name); }
+        if (v === 'cut') { s.st = 'cut'; runLog(r, 'you', 'iv', 'cut off: channels and access removed', a.name); }
+        st.log.unshift({ when: new Date(), by: st.by, scen: item.name, at: `run ${r.n}`, what: `${v} ${a.name}`, cell: 'CIU' }); });
+    };
+    const send = $('msend'); if (send) send.onclick = () => { const t = $('mtext').value.trim(); if (!t) { $('mtext').focus(); return; } const to = $('mto').value;
+      mutate((r, c2) => { const who = c2.agents.filter((a) => (a.ops || []).includes('message') && !TERM.includes((r.agents[a.id] || {}).st) && (to === 'all' || to === `type:${typeOf(a)}` || to === `agent:${a.id}`));
+        who.forEach((a) => r.agents[a.id].inbox.push(t)); runLog(r, 'you', 'op', t, to === 'all' ? `everyone (${who.length})` : to.startsWith('type:') ? `every ${to.slice(5)} (${who.length})` : who[0] ? who[0].name : to.slice(6)); });
+      $('mtext').value = ''; };
+    draw(); if (run.status === 'running') runTimer = setInterval(tickRuns, 1000);
+  }
+
   // ---------- integrations: the workspace's connections (a sign-in or a key per service) and its variables
   function usage() {                                      // which swarms use each connection and variable
     const U = {}, add = (k, who) => { (U[k] = U[k] || new Set()).add(who); };
@@ -2539,7 +2725,7 @@
     if ((seg[0] === 'swarms' || seg[0] === 'assets') && !seg[1]) return viewOverview(seg[0].slice(0, -1));
     const item = REG.find((r) => r.id === seg[1] && `${r.type}s` === seg[0]);
     if (!item) { location.replace('#/'); return; }
-    const tab = TABS[item.type].some(([k]) => k === seg[2]) ? seg[2] : 'monitor';
+    const tab = tabsOf(item).some(([k]) => k === seg[2]) ? seg[2] : 'monitor';
     return viewDetail(item, tab);
   }
   window.addEventListener('hashchange', () => { route().catch(showErr); });
