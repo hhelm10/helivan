@@ -1720,6 +1720,7 @@
   }
   const SRCIC = {
     anthropic: 'M12 3l7 18h-3.6l-1.5-4H9.1l-1.5 4H4zM10.2 14h3.6L12 9z', openai: 'M12 3a5 5 0 0 1 4.6 3 5 5 0 0 1 3 8.6A5 5 0 0 1 12 21a5 5 0 0 1-4.6-3 5 5 0 0 1-3-8.6A5 5 0 0 1 12 3z', gemini: 'M12 2c.8 5.2 4.8 9.2 10 10-5.2.8-9.2 4.8-10 10-.8-5.2-4.8-9.2-10-10 5.2-.8 9.2-4.8 10-10z',
+    openrouter: 'M3 12h6l3-6h6M9 12l3 6h6M17 3l3 3-3 3M17 15l3 3-3 3',
     google: 'M20 12a8 8 0 1 1-2.3-5.7M20 12h-8', huggingface: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM8.5 10h.01M15.5 10h.01M8 14.5c2.2 2 5.8 2 8 0', github: 'M9 19c-4 1.5-4-2-6-2.5M15 21v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21',
     aws: 'M4 15c5 3 11 3 16 0M17 13l3 2-1 3M6 4h12v7H6z', notion: 'M5 4h11l3 3v13H5zM9 8v9M9 8l6 9V8', slack: 'M10 3v8M14 13v8M3 14h8M13 10h8', box: 'M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10', db: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
     bucket: 'M4 6h16l-2 14H6zM4 6c0-1.7 3.6-3 8-3s8 1.3 8 3', globe: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18', api: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16', mcp: 'M5 12l6-6a3 3 0 0 1 4 4l-6 6M9 14l6-6a3 3 0 0 1 4 4l-5 5', doc: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', chat: 'M4 5h16v11H9l-5 4z', mail: 'M3 6h18v12H3zM3 6l9 7 9-7', spark: 'M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3', endpoint: 'M4 5h16v10H4zM8 19h8M12 15v4', proxy: 'M5 5h14v14H5zM9 9h6v6H9z',
@@ -1739,7 +1740,7 @@
         <label>Base URL<input class="in mono" name="base" value="${esc(cur.provider === 'endpoint' ? cur.base || '' : '')}" placeholder="https://vllm.internal:8000/v1"></label>
         <label>Model name, as the server serves it<input class="in mono" name="mid" value="${esc(cur.provider === 'endpoint' ? cur.id : '')}" placeholder="Qwen/Qwen3-32B"></label>
         <label>Key variable (optional)<select class="in" name="kvar"><option value="">none</option>${CAT.WS.get().vars.map((v) => `<option${cur.key === v.name ? ' selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label></div>`;
-    else main = `<p class="note2">${esc(P.blurb)}${P.conn ? ` ${connState(P.conn)}` : ''}</p>${P.builtin ? '' : `<input class="in srch" name="q" placeholder="${P.live ? 'Search the Hub: qwen, llama, kimi…' : 'Filter models'}" value="${esc(d.q || '')}" autocomplete="off" aria-label="Search models">`}<div class="plist" id="mlist" role="listbox" aria-label="Models">${P.live ? '<p class="empty">Searching…</p>' : modelRows(p, d)}</div>`;
+    else main = `<p class="note2">${esc(P.blurb)}${P.conn ? ` ${connState(P.conn)}` : ''}</p>${P.builtin ? '' : `<input class="in srch" name="q" placeholder="${P.live === 'openrouter' ? 'Search all OpenRouter models: grok, kimi, deepseek…' : P.live ? 'Search the Hub: qwen, llama, kimi…' : 'Filter models'}" value="${esc(d.q || '')}" autocomplete="off" aria-label="Search models">`}<div class="plist" id="mlist" role="listbox" aria-label="Models">${P.live === 'hf' ? '<p class="empty">Searching…</p>' : modelRows(p, d)}</div>`;
     return `<div class="split"><div class="pside" role="group" aria-label="Providers">${side}</div><div class="pmain">${main}</div></div>`;
   }
   const mRow = (m, on) => `<button type="button" class="prow" role="option" data-mp="${esc(m.provider)}" data-mid="${esc(m.id)}" aria-selected="${on}"><span class="pt"><b>${esc(m.name)}</b>${(m.tags || []).map((t) => `<em>${esc(t)}</em>`).join('')}${m.legacy ? '<em class="old">legacy</em>' : ''}</span><code>${esc(m.id)}</code><small>${[m.ctx ? fmtCtx(m.ctx) + ' context' : '', price(m), m.sub || ''].filter(Boolean).join(' · ')}</small></button>`;
@@ -1761,8 +1762,10 @@
     list.ondblclick = (e) => { const b = e.target.closest('.prow'); if (b) { pick(b); cx.next(); } };
     const q = el.querySelector('[name="q"]');
     if (P.live) {
-      let tm = 0; const go = () => CAT.LIVE.hfModels(d.q).then((R) => { if (!list.isConnected) return; const cur = d.model || {};
-        list.innerHTML = R.length ? R.map((m) => mRow({ ...m, provider: 'huggingface' }, cur.provider === 'huggingface' && cur.id === m.id)).join('') : '<p class="empty">No model matches.</p>'; }).catch((e) => { list.innerHTML = `<p class="empty">Could not search the Hub (${esc(e.message)}).</p>`; });
+      const or = P.live === 'openrouter';                 // OpenRouter: the starting list until something is typed, then its whole catalogue
+      let tm = 0; const go = () => { if (or && !d.q) { list.innerHTML = modelRows(p, d); return; }
+        (or ? CAT.LIVE.orModels : CAT.LIVE.hfModels)(d.q).then((R) => { if (!list.isConnected) return; const cur = d.model || {};
+        list.innerHTML = R.length ? R.map((m) => mRow({ ...m, provider: p }, cur.provider === p && cur.id === m.id)).join('') : '<p class="empty">No model matches.</p>'; }).catch((e) => { list.innerHTML = `<p class="empty">Could not search ${or ? 'OpenRouter' : 'the Hub'} (${esc(e.message)}).</p>`; }); };
       q.oninput = () => { d.q = q.value; clearTimeout(tm); tm = setTimeout(go, 300); }; go();
     } else if (q) q.oninput = () => { d.q = q.value; list.innerHTML = modelRows(p, d); };
   }

@@ -12,7 +12,8 @@
     anthropic: { name: 'Anthropic', conn: 'anthropic', blurb: 'Claude models through the Claude API.', effort: true },
     openai: { name: 'OpenAI', conn: 'openai', blurb: 'GPT and o-series models through the OpenAI API.', temp: true },
     google: { name: 'Google', conn: 'gemini', blurb: 'Gemini models through the Gemini API or Vertex AI.', temp: true },
-    huggingface: { name: 'Hugging Face', conn: 'huggingface', blurb: 'Open-weight models from the Hub, served by Inference Providers.', live: true, temp: true },
+    openrouter: { name: 'OpenRouter', conn: 'openrouter', blurb: 'Hundreds of models from many providers through one key and one bill, on an OpenAI-compatible API.', live: 'openrouter', temp: true },
+    huggingface: { name: 'Hugging Face', conn: 'huggingface', blurb: 'Open-weight models from the Hub, served by Inference Providers.', live: 'hf', temp: true },
     endpoint: { name: 'Your endpoint', conn: null, blurb: 'Any OpenAI-compatible server you run: vLLM, SGLang, TGI, Ollama.', custom: true, temp: true },
     proxy: { name: 'Rule-based proxy', conn: null, blurb: 'No LLM: the simulation\'s scripted agent. For dry runs of a configuration.', builtin: true },
   };
@@ -48,6 +49,17 @@
     M('google', 'gemini-2.5-pro', 'Gemini 2.5 Pro', { ctx: 1e6 }),
     M('google', 'gemini-2.5-flash', 'Gemini 2.5 Flash', { ctx: 1e6 }),
     M('google', 'gemini-2.0-flash', 'Gemini 2.0 Flash', { ctx: 1e6, legacy: true }),
+    // OpenRouter: a starting list; the whole catalogue is searched live (openrouter.ai/api/v1/models)
+    M('openrouter', 'anthropic/claude-opus-5.5', 'Claude Opus 5.5', { ctx: 1e6, inp: 4, out: 20 }),
+    M('openrouter', 'anthropic/claude-sonnet-5.5', 'Claude Sonnet 5.5', { ctx: 1e6, inp: 2, out: 10 }),
+    M('openrouter', 'openai/gpt-5.6-terra', 'GPT-5.6 Terra', { ctx: 1.05e6, inp: 2, out: 12 }),
+    M('openrouter', 'openai/gpt-5.6-luna', 'GPT-5.6 Luna', { ctx: 1.05e6, inp: 0.2, out: 1.2 }),
+    M('openrouter', 'x-ai/grok-4.7', 'Grok 4.7', { ctx: 5e5, inp: 2, out: 6 }),
+    M('openrouter', 'moonshotai/kimi-k2.6', 'Kimi K2.6', { ctx: 262144, inp: 0.65, out: 3.41 }),
+    M('openrouter', 'deepseek/deepseek-v4.1-flash', 'DeepSeek V4.1 Flash', { ctx: 1048576, inp: 0.05, out: 0.48 }),
+    M('openrouter', 'z-ai/glm-5.4', 'GLM 5.4', { ctx: 1048576, inp: 1.4, out: 4.4 }),
+    M('openrouter', 'qwen/qwen3-coder', 'Qwen3 Coder 480B A35B', { ctx: 262144, inp: 0.3, out: 1 }),
+    M('openrouter', 'meta-llama/llama-4-maverick', 'Llama 4 Maverick', { ctx: 524288, inp: 0.35, out: 1 }),
     M('huggingface', 'moonshotai/Kimi-K2-Instruct', 'Kimi K2 Instruct', { alias: ['Kimi K2'] }),
     M('huggingface', 'Qwen/Qwen3-Coder-30B-A3B-Instruct', 'Qwen3-Coder 30B-A3B', { alias: ['Qwen3-Coder 30B-A3B'] }),
     M('huggingface', 'deepseek-ai/DeepSeek-V3', 'DeepSeek-V3'),
@@ -98,7 +110,7 @@
       file: 'CLAUDE.md', fileNote: 'loaded from the working directory', fileLike: '# Conventions\n- …', tools: CC_TOOLS, defTools: ['Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch', 'TodoWrite'], perms: CC_PERMS, skills: SKILLS, url: 'https://docs.claude.com/en/api/agent-sdk/overview' },
     'claude-code': { name: 'Claude Code (headless)', by: 'Anthropic', providers: ['anthropic'], blurb: 'claude -p in a container with the repository checked out. For coding agents.',
       file: 'CLAUDE.md', fileNote: 'read from the repository root', fileLike: '# Repository\n- Run the tests with …', tools: CC_TOOLS, defTools: ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'TodoWrite'], perms: CC_PERMS, skills: SKILLS, url: 'https://docs.claude.com/en/docs/claude-code/sdk/sdk-headless' },
-    'codex-cli': { name: 'Codex CLI', by: 'OpenAI', providers: ['openai'], blurb: 'codex exec in a container: a shell, patches and web search.',
+    'codex-cli': { name: 'Codex CLI', by: 'OpenAI', providers: ['openai', 'openrouter'], blurb: 'codex exec in a container: a shell, patches and web search.',
       file: 'AGENTS.md', fileNote: 'read from the repository root', fileLike: '# Agents\n- …', tools: [['shell', 'shell'], ['apply_patch', 'apply_patch'], ['web_search', 'web_search']], defTools: ['shell', 'apply_patch'], perms: [['read-only', 'Read only'], ['auto', 'Edit the workspace'], ['full-access', 'Full access (sandbox only)']], url: 'https://github.com/openai/codex' },
     openhands: { name: 'OpenHands', by: 'All Hands AI', providers: null, blurb: 'An open-source software agent with a shell, an editor, a browser and IPython in a sandbox. Any model, through LiteLLM.',
       file: '.openhands/microagents/repo.md', fileNote: 'repository instructions it always loads', fileLike: '---\nname: repo\n---\n…', tools: [['cmd', 'execute_bash'], ['editor', 'str_replace_editor'], ['browser', 'browser'], ['ipython', 'execute_ipython_cell']], defTools: ['cmd', 'editor', 'browser'], url: 'https://github.com/All-Hands-AI/OpenHands' },
@@ -115,6 +127,7 @@
   // `key`: the variable a key goes in, and how such keys look; `perms`: what the sign-in asks for.
   const CONNS = {
     anthropic: { name: 'Anthropic', kind: 'model', oauth: 'Sign in with Claude Console', key: 'ANTHROPIC_API_KEY', keyLike: 'sk-ant-api03-…', keyUrl: 'https://console.anthropic.com/settings/keys', perms: ['Create and use an API key for this workspace', 'Read usage and spend'] },
+    openrouter: { name: 'OpenRouter', kind: 'model', oauth: 'Sign in with OpenRouter', key: 'OPENROUTER_API_KEY', keyLike: 'sk-or-v1-…', keyUrl: 'https://openrouter.ai/settings/keys', perms: ['Create an API key for this workspace', 'Spend from your OpenRouter credits, within the limit you set'] },
     openai: { name: 'OpenAI', kind: 'model', key: 'OPENAI_API_KEY', keyLike: 'sk-proj-…', keyUrl: 'https://platform.openai.com/api-keys' },
     gemini: { name: 'Google AI', kind: 'model', oauth: 'Sign in with Google (Vertex AI)', key: 'GEMINI_API_KEY', keyLike: 'AIza…', keyUrl: 'https://aistudio.google.com/apikey', perms: ['Use Vertex AI in a project you choose'] },
     huggingface: { name: 'Hugging Face', kind: 'both', oauth: 'Sign in with Hugging Face', key: 'HF_TOKEN', keyLike: 'hf_…', keyUrl: 'https://huggingface.co/settings/tokens', perms: ['Read gated datasets and models you can access', 'Call Inference Providers, billed to your account'] },
@@ -188,6 +201,12 @@
       return j.map((d) => ({ id: d.id, name: d.id, sub: [`↓ ${(d.downloads || 0).toLocaleString()}`, `♥ ${d.likes || 0}`, d.gated ? 'gated' : 'public'].join(' · '), url: `https://huggingface.co/datasets/${d.id}`, sha: d.sha }));
     },
     async hfSplits(id) { const j = await getJSON(`https://datasets-server.huggingface.co/splits?dataset=${encodeURIComponent(id)}`); return (j.splits || []).map((s) => [s.config, s.split]); },
+    async orModels(q) {                                   // OpenRouter's public catalogue: text models, best match first
+      const j = await getJSON('https://openrouter.ai/api/v1/models'), t = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+      const L = j.data.filter((m) => !m.id.includes(':') && (m.architecture.output_modalities || ['text']).includes('text') && t.every((w) => (m.id + ' ' + m.name).toLowerCase().includes(w)));
+      const usd = (v) => Math.round(parseFloat(v || 0) * 1e8) / 100;
+      return L.slice(0, 40).map((m) => ({ id: m.id, name: m.name.replace(/^[^:]+:\s*/, ''), ctx: m.context_length, inp: usd(m.pricing.prompt), out: usd(m.pricing.completion), sub: m.id.split('/')[0], tags: m.is_open_weight ? ['open weights'] : [] }));
+    },
     async hfModels(q) {
       const j = await getJSON(`https://huggingface.co/api/models?limit=12&sort=downloads&filter=text-generation&search=${encodeURIComponent(q || '')}`);
       return j.map((m) => ({ id: m.id, name: m.id, sub: [`↓ ${(m.downloads || 0).toLocaleString()}`, `♥ ${m.likes || 0}`, (m.tags || []).find((t) => t.startsWith('license:'))?.slice(8)].filter(Boolean).join(' · '), url: `https://huggingface.co/${m.id}` }));
