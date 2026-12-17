@@ -515,7 +515,16 @@ details.raw summary { cursor: pointer; font-size: 12.5px; color: var(--teal); } 
 .fh { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; } .fh span { font-weight: 400; font-size: 12px; }
 .hset textarea.mono { font-size: 12.5px; line-height: 1.45; } .hset textarea { resize: vertical; }
 .prov small.mute, .prov .mute { display: block; font-size: 11.5px; color: var(--muted); font-weight: 400; }
-.cfgsplit .pside { align-content: start; } .tcard button.lnk { font-size: 11.5px; }
+.cfgsplit .pside { align-content: start; align-self: start; position: sticky; top: 0; } .tcard button.lnk { font-size: 11.5px; }
+/* advanced agent settings, collapsed by default */
+details.adv { border: 1px solid var(--grid); border-radius: var(--r); background: var(--surface0); }
+details.adv > summary { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 10px 12px; cursor: pointer; list-style: none; font-size: 13px; }
+details.adv > summary::-webkit-details-marker { display: none; }
+details.adv > summary::before { content: "▸"; color: var(--muted); width: 10px; } details.adv[open] > summary::before { content: "▾"; }
+details.adv > summary .advs { color: var(--muted); font-size: 12px; flex: 1 1 200px; min-width: 0; }
+details.adv > .kv3 { padding: 4px 12px 14px; border-top: 1px solid var(--grid); }
+.needs.warnb { background: var(--st-warn); color: var(--on-warn); font-weight: 700; }
+.hset label.half { max-width: 260px; } .chk.miss code { opacity: 0.8; }
 </style>
 </head>
 <body>

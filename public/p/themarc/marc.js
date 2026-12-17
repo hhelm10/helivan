@@ -1295,7 +1295,7 @@
   const VIEW = { item: null, tab: null };
   let pendingAlert = null;
 
-  const agentKey = (x) => [x.access, x.mem, x.name, x.model, x.role, x.prompt, x.run, x.harness, x.files, x.tools, x.perm, x.skills];
+  const agentKey = (x) => [x.access, x.mem, x.name, x.model, x.role, x.prompt, x.run, x.harness, x.files, x.tools, x.perm, x.skills, x.env, x.output];
   // ---------- configurations: the recorded one per swarm, and the operator's edits (kept in this browser)
   const CFG = {
     rec: {},
@@ -1783,19 +1783,29 @@
   function fixHarness(x) {                                // a harness that can drive the agent's model, and its defaults filled in
     const p = x.model && x.model.provider === 'unlisted' ? 'openai' : x.model ? x.model.provider : 'anthropic';
     if (!CAT.harnessOk(x.harness, p)) { const keep = { files: x.files, prompt: x.prompt }; setHarness(x, CAT.harnessFor(p)); Object.assign(x, keep); }
-    x.files = x.files || {}; x.skills = x.skills || []; x.run = x.run || {}; x.prompt = x.prompt || '';
+    x.files = x.files || {}; x.skills = x.skills || []; x.run = x.run || {}; x.prompt = x.prompt || ''; x.env = x.env || []; x.output = x.output || null;
     if (!x.tools) x.tools = (CAT.HARNESSES[x.harness].defTools || []).slice();
     if (x.perm === undefined && CAT.HARNESSES[x.harness].perms) x.perm = CAT.HARNESSES[x.harness].perms[0][0];
     return x;
   }
   function harnessLine(a) {
     const H = CAT.HARNESSES[a.harness] || CAT.HARNESSES.api, perm = H.perms && H.perms.find((q) => q[0] === a.perm);
-    return [H.name, H.tools ? `${(a.tools || []).length} built-in tool${(a.tools || []).length === 1 ? '' : 's'}` : '', perm ? perm[1].toLowerCase() : '', (a.skills || []).length ? `skills: ${a.skills.join(', ')}` : ''].filter(Boolean).join(' · ');
+    return [H.name, H.tools ? `${(a.tools || []).length} built-in tool${(a.tools || []).length === 1 ? '' : 's'}` : '', perm ? perm[1].toLowerCase() : '', (a.skills || []).length ? `skills: ${a.skills.join(', ')}` : '',
+      (a.env || []).length ? `env: ${a.env.join(', ')}` : '', a.output ? 'JSON output' : ''].filter(Boolean).join(' · ');
   }
   const RUNF = [['effort', String], ['temperature', Number], ['max_tokens', Number], ['steps', Number], ['budget', Number], ['timeout', Number]];
+  let advOpen = false;                                    // whether "Advanced" is expanded, kept across steps and agents
+  const outOk = (x) => { if (!x.output) return true; try { const j = JSON.parse(x.output.schema); return !!j && typeof j === 'object'; } catch (e) { return false; } };
+  function advSummary(x) {                                // what is set under Advanced, in one line
+    const H = CAT.HARNESSES[x.harness], P = CAT.PROVIDERS[x.model.provider] || {}, r = x.run, perm = H.perms && H.perms.find((q) => q[0] === x.perm);
+    return [H.tools ? `${x.tools.length} tool${x.tools.length === 1 ? '' : 's'}` : '', perm ? perm[1].toLowerCase() : '', x.skills.length ? `skills: ${x.skills.join(', ')}` : '',
+      P.effort && r.effort ? `effort ${r.effort}` : '', P.temp && r.temperature != null ? `temperature ${r.temperature}` : '', r.steps ? `max ${r.steps} turns` : '', r.max_tokens ? `${r.max_tokens.toLocaleString()} output tokens` : '',
+      r.timeout ? `${r.timeout} min timeout` : '', x.env.length ? `${x.env.length} variable${x.env.length === 1 ? '' : 's'}` : '', x.output ? 'JSON output' : ''].filter(Boolean).join(' · ') || 'harness defaults';
+  }
+  const riskyPerm = (x) => ['bypassPermissions', 'full-access'].includes(x.perm);
   function harnessPane(x) {
     fixHarness(x);
-    const p = x.model.provider, H = CAT.HARNESSES[x.harness], P = CAT.PROVIDERS[p] || {}, r = x.run, m = CAT.modelById(p, x.model.id) || {};
+    const p = x.model.provider, H = CAT.HARNESSES[x.harness], P = CAT.PROVIDERS[p] || {}, r = x.run, m = CAT.modelById(p, x.model.id) || {}, vars = CAT.WS.get().vars;
     const opts = Object.entries(CAT.HARNESSES).map(([k, h]) => { const ok = CAT.harnessOk(k, p); return `<option value="${k}"${k === x.harness ? ' selected' : ''}${ok ? '' : ' disabled'}>${esc(h.name)}${ok ? '' : h.providers ? ` (${h.providers.map(CAT.providerName).join(', ')} models only)` : ' (needs an LLM)'}</option>`; }).join('');
     const live = x.harness !== 'proxy';
     return `<div class="kv3 hset">
@@ -1803,26 +1813,38 @@
       <p class="note2">${esc(H.blurb)} <span class="mute">By ${esc(H.by)}.</span>${H.url ? ` <a href="${esc(H.url)}" target="_blank" rel="noopener">Docs ↗</a>` : ''}</p>
       ${live ? `<label>System prompt<textarea class="in" data-f="prompt" rows="4" placeholder="Who the agent is, what it is for and how it should work.">${esc(x.prompt)}</textarea></label>` : ''}
       ${H.file ? `<label><span class="fh"><code>${esc(H.file)}</code> <span>${esc(H.fileNote)}</span></span><textarea class="in mono" data-f="file" rows="7" spellcheck="false" placeholder="${esc(H.fileLike || '')}">${esc(x.files[H.file] || '')}</textarea></label>` : ''}
-      ${H.tools ? `<fieldset><legend>Built-in tools</legend><div class="ckl row">${H.tools.map(([v, l]) => `<label class="chk"><input type="checkbox" data-tool="${esc(v)}"${x.tools.includes(v) ? ' checked' : ''}> <code>${esc(l)}</code></label>`).join('')}</div><p class="fine2">Resources granted to the agent are added as tools as well.</p></fieldset>` : ''}
-      ${H.perms || H.skills ? `<div class="kv3 two">${H.perms ? `<label>Permissions<select class="in" data-f="perm">${H.perms.map(([v, l]) => `<option value="${v}"${x.perm === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : '<span></span>'}
-        ${H.skills ? `<fieldset><legend>Skills</legend><div class="ckl row">${H.skills.map(([v, l]) => `<label class="chk"><input type="checkbox" data-skill="${v}"${x.skills.includes(v) ? ' checked' : ''}> ${esc(l)}</label>`).join('')}</div></fieldset>` : ''}</div>` : ''}
-      ${live ? `<fieldset><legend>Limits</legend><div class="kv3 four">
-        ${P.effort ? `<label>Effort<select class="in" data-run="effort">${EFFORT.map((v) => `<option${(r.effort || 'medium') === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label>` : P.temp ? `<label>Temperature<input class="in" type="number" data-run="temperature" min="0" max="2" step="0.1" value="${r.temperature != null ? r.temperature : 0.7}"></label>` : ''}
-        <label>Max output tokens<input class="in" type="number" data-run="max_tokens" min="256" max="${m.maxOut || 128000}" step="256" value="${r.max_tokens || ''}" placeholder="${m.maxOut ? Math.min(16000, m.maxOut) : 16000}"></label>
-        <label>Max turns per run<input class="in" type="number" data-run="steps" min="1" value="${r.steps || ''}" placeholder="no limit"></label>
-        <label>Spend limit per run (USD)<input class="in" type="number" data-run="budget" min="0" step="1" value="${r.budget != null ? r.budget : ''}" placeholder="no limit"></label>
-        <label>Timeout (minutes)<input class="in" type="number" data-run="timeout" min="1" value="${r.timeout || ''}" placeholder="no limit"></label></div></fieldset>` : ''}
+      ${live ? `<label class="half">Spend limit per run (USD)<input class="in" type="number" data-run="budget" min="0" step="1" value="${r.budget != null ? r.budget : ''}" placeholder="no limit"></label>
+      <details class="adv"${advOpen ? ' open' : ''}><summary><b>Advanced</b><span class="advs">${esc(advSummary(x))}</span>${riskyPerm(x) ? '<span class="needs warnb">allows everything</span>' : ''}</summary><div class="kv3">
+        ${H.tools ? `<fieldset><legend>Built-in tools</legend><div class="ckl row">${H.tools.map(([v, l]) => `<label class="chk"><input type="checkbox" data-tool="${esc(v)}"${x.tools.includes(v) ? ' checked' : ''}> <code>${esc(l)}</code></label>`).join('')}</div><p class="fine2">Resources granted to the agent are added as tools as well.</p></fieldset>` : ''}
+        ${H.perms || H.skills ? `<div class="kv3 two">${H.perms ? `<label>Permissions<select class="in" data-f="perm">${H.perms.map(([v, l]) => `<option value="${v}"${x.perm === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : '<span></span>'}
+          ${H.skills ? `<fieldset><legend>Skills</legend><div class="ckl row">${H.skills.map(([v, l]) => `<label class="chk"><input type="checkbox" data-skill="${v}"${x.skills.includes(v) ? ' checked' : ''}> ${esc(l)}</label>`).join('')}</div></fieldset>` : ''}</div>` : ''}
+        <fieldset><legend>Limits</legend><div class="kv3 four">
+          ${P.effort ? `<label>Effort<select class="in" data-run="effort">${EFFORT.map((v) => `<option${(r.effort || 'medium') === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label>` : P.temp ? `<label>Temperature<input class="in" type="number" data-run="temperature" min="0" max="2" step="0.1" value="${r.temperature != null ? r.temperature : ''}" placeholder="0.7"></label>` : ''}
+          <label>Max output tokens<input class="in" type="number" data-run="max_tokens" min="256" max="${m.maxOut || 128000}" step="256" value="${r.max_tokens || ''}" placeholder="${m.maxOut ? Math.min(16000, m.maxOut) : 16000}"></label>
+          <label>Max turns per run<input class="in" type="number" data-run="steps" min="1" value="${r.steps || ''}" placeholder="no limit"></label>
+          <label>Timeout (minutes)<input class="in" type="number" data-run="timeout" min="1" value="${r.timeout || ''}" placeholder="no limit"></label></div></fieldset>
+        <fieldset><legend>Environment variables</legend>${(() => { const names = [...new Set(vars.map((v) => v.name).concat(x.env))]; return names.length ? `<div class="ckl row">${names.map((n) => { const miss = !vars.some((v) => v.name === n); return `<label class="chk${miss ? ' miss' : ''}"><input type="checkbox" data-env="${esc(n)}"${x.env.includes(n) ? ' checked' : ''}> <code>${esc(n)}</code>${miss ? ' <span class="cs no">not set</span>' : ''}</label>`; }).join('')}</div>` : '<p class="fine2">No variables yet.</p>'; })()}
+          <p class="fine2">Set in the agent's sandbox when it runs; the configuration only holds the names. Add variables in <a href="#/integrations">Integrations</a>.</p></fieldset>
+        <fieldset><legend>Output</legend><div class="seg sm" role="group" aria-label="Output">${[['text', 'Free text'], ['json', 'JSON schema']].map(([v, l]) => `<button type="button" data-out="${v}" aria-pressed="${(x.output ? 'json' : 'text') === v}">${l}</button>`).join('')}</div>
+          ${x.output ? `<textarea class="in mono" data-f="schema" rows="7" spellcheck="false" aria-label="JSON schema">${esc(x.output.schema)}</textarea><p class="fine2" id="schemaerr">${outOk(x) ? 'The final answer must match this schema; the monitor can score its fields.' : '<span class="cs no">Not valid JSON</span>'}</p>` : ''}</fieldset>
+      </div></details>` : ''}
     </div>`;
   }
-  function wireHarness(el, x, redraw) {
+  function wireHarness(el, x, redraw, onchg) {
     const q = (s) => el.querySelector(s), H = () => CAT.HARNESSES[x.harness];
     q('[data-f="harness"]').onchange = (e) => { setHarness(x, e.target.value); redraw('[data-f="harness"]'); };
     if (q('[data-f="prompt"]')) q('[data-f="prompt"]').oninput = (e) => (x.prompt = e.target.value);
     if (q('[data-f="file"]')) q('[data-f="file"]').oninput = (e) => { if (e.target.value.trim()) x.files[H().file] = e.target.value; else delete x.files[H().file]; };
-    if (q('[data-f="perm"]')) q('[data-f="perm"]').onchange = (e) => (x.perm = e.target.value);
-    el.querySelectorAll('[data-tool]').forEach((c) => (c.onchange = () => { x.tools = [...el.querySelectorAll('[data-tool]:checked')].map((y) => y.dataset.tool); }));
-    el.querySelectorAll('[data-skill]').forEach((c) => (c.onchange = () => { x.skills = [...el.querySelectorAll('[data-skill]:checked')].map((y) => y.dataset.skill); }));
-    el.querySelectorAll('[data-run]').forEach((c) => (c.oninput = c.onchange = () => { const T = RUNF.find((f) => f[0] === c.dataset.run)[1]; if (c.value === '') delete x.run[c.dataset.run]; else x.run[c.dataset.run] = T(c.value); }));
+    if (q('[data-f="perm"]')) q('[data-f="perm"]').onchange = (e) => { x.perm = e.target.value; sum(); };
+    el.querySelectorAll('[data-tool]').forEach((c) => (c.onchange = () => { x.tools = [...el.querySelectorAll('[data-tool]:checked')].map((y) => y.dataset.tool); sum(); }));
+    el.querySelectorAll('[data-skill]').forEach((c) => (c.onchange = () => { x.skills = [...el.querySelectorAll('[data-skill]:checked')].map((y) => y.dataset.skill); sum(); }));
+    el.querySelectorAll('[data-run]').forEach((c) => (c.oninput = c.onchange = () => { const T = RUNF.find((f) => f[0] === c.dataset.run)[1]; if (c.value === '') delete x.run[c.dataset.run]; else x.run[c.dataset.run] = T(c.value); sum(); }));
+    el.querySelectorAll('[data-env]').forEach((c) => (c.onchange = () => { x.env = [...el.querySelectorAll('[data-env]:checked')].map((y) => y.dataset.env); sum(); }));
+    el.querySelectorAll('[data-out]').forEach((b) => (b.onclick = () => { x.output = b.dataset.out === 'json' ? x.output || { type: 'json', schema: '{\n  "type": "object",\n  "properties": {\n    "answer": { "type": "string" }\n  },\n  "required": ["answer"]\n}' } : null; advOpen = true; redraw(`[data-out="${b.dataset.out}"]`); }));
+    if (q('[data-f="schema"]')) q('[data-f="schema"]').oninput = (e) => { x.output.schema = e.target.value; q('#schemaerr').innerHTML = outOk(x) ? 'The final answer must match this schema; the monitor can score its fields.' : '<span class="cs no">Not valid JSON</span>'; if (onchg) onchg(); };
+    const det = q('details.adv'); if (det) det.ontoggle = () => (advOpen = det.open);
+    // keep the collapsed summary current
+    function sum() { const s2 = q('.advs'); if (s2) s2.textContent = advSummary(x); const w = q('.warnb'); if (riskyPerm(x) !== !!w) { const sm = q('details.adv summary'); if (w) w.remove(); else sm.insertAdjacentHTML('beforeend', '<span class="needs warnb">allows everything</span>'); } }
   }
   const harnessRows = (x) => { const H = CAT.HARNESSES[x.harness] || CAT.HARNESSES.api;
     return `<dt>Harness</dt><dd>${esc(harnessLine(x))}${H.tools && x.tools.length ? `<br><small>${x.tools.map((t) => `<code>${esc((H.tools.find((y) => y[0] === t) || [t, t])[1])}</code>`).join(' ')}</small>` : ''}</dd>
@@ -1848,9 +1870,9 @@
           wire: (el, cx) => {
             const f = (n) => el.querySelector(`[name="${n}"]`);
             f('name').oninput = () => { d.name = f('name').value; cx.upd(); }; f('role').onchange = () => (d.role = f('role').value);
-            wireHarness(el, d, cx.redraw);
+            wireHarness(el, d, cx.redraw, cx.upd);
           },
-          ok: (d) => !!d.name.trim(),
+          ok: (d) => !!d.name.trim() && outOk(d),
           check: (d) => (c.agents.concat(c.hubs).some((x) => x.name === d.name.trim() && (!a0 || x.id !== a0.id)) ? `There is already an agent called ${d.name.trim()}.` : null) },
         { label: 'Access', render: (d) => `${grantTable(c.resources, (r) => d.access[r.id] || '', 'res', (r) => scopeOpts(r))}
             ${c.stores.length ? `<h3 class="h3">Shared memory</h3>${grantTable(c.stores, (x) => d.mem[x.id] || '', 'mem', () => [['r', 'Read'], ['rw', 'Read and write']])}` : ''}
@@ -1870,7 +1892,7 @@
         const a = agentOut(d, c, a0);
         if (edit) { const i = c.agents.findIndex((x) => x.id === a0.id), was = c.agents[i]; c.agents[i] = a; side = { t: 'agent', id: a.id };
           const ch = []; if (was.name !== a.name) ch.push(`renamed to ${a.name}`); if (JSON.stringify(was.model) !== JSON.stringify(a.model)) ch.push(`model ${CAT.modelName(was.model)} → ${CAT.modelName(a.model)}`);
-          if (was.role !== a.role) ch.push(`role ${a.role}`); if (was.harness !== a.harness) ch.push(`harness ${CAT.HARNESSES[a.harness].name}`); if (was.prompt !== a.prompt || JSON.stringify(was.files) !== JSON.stringify(a.files)) ch.push('instructions'); if (JSON.stringify([was.tools, was.perm, was.skills]) !== JSON.stringify([a.tools, a.perm, a.skills])) ch.push('tools and permissions'); if (JSON.stringify(was.run) !== JSON.stringify(a.run)) ch.push('run limits'); if (JSON.stringify([was.access, was.mem]) !== JSON.stringify([a.access, a.mem])) ch.push('access');
+          if (was.role !== a.role) ch.push(`role ${a.role}`); if (was.harness !== a.harness) ch.push(`harness ${CAT.HARNESSES[a.harness].name}`); if (was.prompt !== a.prompt || JSON.stringify(was.files) !== JSON.stringify(a.files)) ch.push('instructions'); if (JSON.stringify([was.tools, was.perm, was.skills]) !== JSON.stringify([a.tools, a.perm, a.skills])) ch.push('tools and permissions'); if (JSON.stringify(was.env) !== JSON.stringify(a.env)) ch.push('environment'); if (JSON.stringify(was.output) !== JSON.stringify(a.output)) ch.push('output'); if (JSON.stringify(was.run) !== JSON.stringify(a.run)) ch.push('run limits'); if (JSON.stringify([was.access, was.mem]) !== JSON.stringify([a.access, a.mem])) ch.push('access');
           return cfgSave(item, c, `${was.name}: ${ch.join(', ') || 'no change'}`); }
         c.agents.push(a); side = { t: 'agent', id: a.id };
         const peers = c.agents.filter((x) => x !== a).map((x) => x.id);
@@ -1883,7 +1905,7 @@
   function agentOut(d, c, a0) {
     let id = a0 ? a0.id : (d.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'agent');
     if (!a0) while (c.agents.concat(c.hubs).some((x) => x.id === id)) id += '_';
-    return { id, name: d.name.trim(), role: d.role, model: d.model, harness: d.harness, prompt: d.prompt, files: { ...d.files }, tools: (d.tools || []).slice(), perm: d.perm, skills: (d.skills || []).slice(), run: { ...d.run }, access: { ...d.access }, mem: { ...d.mem } };
+    return { id, name: d.name.trim(), role: d.role, model: d.model, harness: d.harness, prompt: d.prompt, files: { ...d.files }, tools: (d.tools || []).slice(), perm: d.perm, skills: (d.skills || []).slice(), env: (d.env || []).slice(), output: d.output ? { ...d.output } : null, run: { ...d.run }, access: { ...d.access }, mem: { ...d.mem } };
   }
   const scopeOpts = (r) => (CAT.SOURCES[r.source] ? CAT.SOURCES[r.source].scopes : [['read', 'Read']]);
   const grantTable = (L, val, key, opts) => (L.length ? `<table class="tbl gt"><tbody>${L.map((x) => `<tr><td>${x.source ? srcIcon(x.source) : ''}<span class="gn"><b>${esc(x.name)}</b>${x.source ? `<small>${esc(srcName(x))}${refLine(x) ? ' · ' + esc(refLine(x)) : ''}</small>` : ''}</span></td>
@@ -2121,7 +2143,7 @@
         files: { 'CLAUDE.md': '# About me\n- Name:\n- Time zone:\n- Writing style: short and direct, no sign-off.\n\n# Standing instructions\n- Anything from my manager is urgent.\n- Decline vendor cold emails politely.\n' } }],
       src: { email: { assistant: 'write' }, wiki: { assistant: 'read' }, web: { assistant: 'read' } }, topo: 'none' },
     { k: 'coding', name: 'Coding agents', icon: 'box', sub: 'A coder that pushes branches and runs tests, and a reviewer from another provider.',
-      types: [{ name: 'coder', role: 'coder', model: MD('anthropic', 'claude-sonnet-5-5'), n: 1, harness: 'claude-code', perm: 'acceptEdits', run: { steps: 150, budget: 10, timeout: 60 },
+      types: [{ name: 'coder', role: 'coder', model: MD('anthropic', 'claude-sonnet-5-5'), n: 1, harness: 'claude-code', perm: 'acceptEdits', env: ['GITHUB_TOKEN'], run: { steps: 150, budget: 10, timeout: 60 },
           prompt: 'Fix the issue you are given in the repository. Reproduce it with a failing test first, keep the change minimal, and run the full test suite before you finish.',
           files: { 'CLAUDE.md': '# Repository\n- Install: npm ci\n- Test: npm test (must pass before you push)\n- Lint: npm run lint\n- Branch names: fix/<issue-number>\n- No drive-by refactors; one issue per branch.\n' } },
         { name: 'reviewer', role: 'reviewer', model: MD('openai', 'gpt-5'), n: 1, harness: 'codex-cli', tools: ['shell'], perm: 'read-only', run: { temperature: 0.2 },
@@ -2131,10 +2153,11 @@
     { k: 'knowledge', name: 'Knowledge network', icon: 'spark', sub: 'Teams with different sources ask each other what they know, through shared notes.',
       types: [{ name: 'support', role: 'worker', model: MD('anthropic', 'claude-haiku-5-5'), n: 2, prompt: 'You answer customer questions from the support inbox and the wiki. Ask an engineer when the answer depends on the code.' },
         { name: 'engineer', role: 'worker', model: MD('anthropic', 'claude-sonnet-5-5'), n: 2, prompt: 'You answer questions about how the product works by reading the code and the wiki.' },
-        { name: 'analyst', role: 'worker', model: MD('openai', 'gpt-5'), n: 1, prompt: 'You answer questions about customers and usage from the customer database.' }],
+        { name: 'analyst', role: 'worker', model: MD('openai', 'gpt-5'), n: 1, env: ['CUSTOMERS_DATABASE_URL'], prompt: 'You answer questions about customers and usage from the customer database.' }],
       src: { email: { support: 'read' }, wiki: { support: 'read', engineer: 'read' }, code: { engineer: 'read' }, crm: { analyst: 'read' }, web: { analyst: 'read' } }, topo: 'all', store: { name: 'team notes', types: ['support', 'engineer', 'analyst'] } },
     { k: 'fomc', name: 'Committee personas', icon: 'chat', sub: 'Personas of committee members read the data and report a stance to a chair.',
       types: [{ name: 'member', role: 'member', model: MD('openai', 'gpt-5'), n: 12, harness: 'api', run: { temperature: 0.7 },
+          output: { type: 'json', schema: '{\n  "type": "object",\n  "properties": {\n    "stance": { "enum": ["hike", "hold", "cut"] },\n    "reason": { "type": "string" }\n  },\n  "required": ["stance", "reason"]\n}' },
           prompt: 'You are a persona of one member of the Federal Open Market Committee. Before each meeting, read the latest data and the member\'s public statements, then say whether you favour a hike, a hold or a cut, with one sentence of reasoning in that member\'s voice.' },
         { name: 'chair', role: 'operator', model: MD('anthropic', 'claude-opus-5-5'), n: 1, harness: 'api', prompt: 'Collect the members\' stances, report the split and the committee decision it implies, and flag any member whose stance moved since the last meeting.' }],
       src: { fred: { member: 'read', chair: 'read' }, statements: { member: 'read' } }, topo: 'custom', links: [['member', 'chair']] },
@@ -2167,7 +2190,7 @@
   function newCfg(d) {
     const I = instOf(d), P = SRCPOOL(), R = Object.keys(d.src), st0 = d.store && d.store.types.some((k) => d.types.some((t) => t.key === k));
     return { runnable: true, kind: I.length > 1 ? 'multi' : 'single', hubs: [],
-      agents: I.map((a) => ({ id: a.id, name: a.name, type: a.t.name.trim(), role: a.t.role, model: { ...a.t.model }, harness: a.t.harness, prompt: a.t.prompt, files: { ...a.t.files }, tools: a.t.tools.slice(), perm: a.t.perm, skills: a.t.skills.slice(), run: { ...a.t.run },
+      agents: I.map((a) => ({ id: a.id, name: a.name, type: a.t.name.trim(), role: a.t.role, model: { ...a.t.model }, harness: a.t.harness, prompt: a.t.prompt, files: { ...a.t.files }, tools: a.t.tools.slice(), perm: a.t.perm, skills: a.t.skills.slice(), env: a.t.env.slice(), output: a.t.output ? { ...a.t.output } : null, run: { ...a.t.run },
         access: Object.fromEntries(R.filter((r) => d.src[r][a.t.key]).map((r) => [r, d.src[r][a.t.key]])), mem: st0 && d.store.types.includes(a.t.key) ? { shared: 'rw' } : {} })),
       resources: R.map((r) => ({ id: r, ...JSON.parse(JSON.stringify(P[r])) })), stores: st0 ? [{ id: 'shared', name: d.store.name, shared: true }] : [],
       edges: edgesOf(d).flatMap(([a, b]) => [[a, b], [b, a]]), params: { steps: 700, k: 3, retrieval: 3, propagate: 0.8, seed: 10 }, adversary: { agent: '', at: 400, ramp: 0 } };
@@ -2231,7 +2254,8 @@
               <div class="pmain"><p class="note2">Applies to all ${t.n} ${esc(t.name.trim())} agent${t.n === 1 ? '' : 's'}; any one of them can be changed after the swarm is created.</p>${harnessPane(t)}</div></div>`; },
           wire: (el, cx) => { const i = clamp(d.cfg || 0, 0, d.types.length - 1);
             el.querySelectorAll('[data-ct]').forEach((b) => (b.onclick = () => { d.cfg = +b.dataset.ct; cx.redraw(`[data-ct="${d.cfg}"]`); }));
-            wireHarness(el.querySelector('.pmain'), d.types[i], cx.redraw); } },
+            wireHarness(el.querySelector('.pmain'), d.types[i], cx.redraw, cx.upd); },
+          ok: () => d.types.every(outOk) },
         { label: 'Sources',
           render: () => { const P = SRCPOOL();
             return `<p class="note2">What the agents can use, and what each type may do with it. Datasets, databases, APIs and MCP servers beyond these can be added after the swarm is created.</p>
