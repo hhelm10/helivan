@@ -1282,7 +1282,7 @@
   // older saves and the recordings: a model may be a display name, an access grant may be `true`
   function normCfg(c) {
     c.agents.forEach((a) => {
-      a.model = CAT.resolveModel(a.model); a.prompt = a.prompt || ''; a.run = a.run || {};
+      a.model = CAT.resolveModel(a.model); a.prompt = a.prompt || ''; a.run = a.run || {}; fixHarness(a);
       Object.keys(a.access).forEach((k) => { const r = c.resources.find((x) => x.id === k); if (a.access[k] === true) a.access[k] = r && CAT.SOURCES[r.source] ? CAT.SOURCES[r.source].scopes[0][0] : 'read'; });
       Object.keys(a.mem).forEach((k) => { if (a.mem[k] === true) a.mem[k] = 'rw'; });
     });
@@ -1295,6 +1295,7 @@
   const VIEW = { item: null, tab: null };
   let pendingAlert = null;
 
+  const agentKey = (x) => [x.access, x.mem, x.name, x.model, x.role, x.prompt, x.run, x.harness, x.files, x.tools, x.perm, x.skills];
   // ---------- configurations: the recorded one per swarm, and the operator's edits (kept in this browser)
   const CFG = {
     rec: {},
@@ -1313,7 +1314,7 @@
       if (REG.find((r) => r.id === id).scen === 'effv') {
         const D = window.EFFV, p = D.pairs[+varOf(REG.find((r) => r.id === id))];
         c = { runnable: false, kind: 'single', hubs: [{ id: 'evaluator', name: 'evaluator · monitor' }], resources: [{ id: 'tasks', name: 'SWE-bench Verified', source: 'hf-dataset', ref: { dataset: 'princeton-nlp/SWE-bench_Verified', config: 'default', split: 'test' } }, { id: 'repo', name: 'task repository', source: 'github', ref: { repo: 'checked out per task', branch: 'base commit' } }, { id: 'shell', name: 'shell sandbox', source: 'sandbox', ref: { image: 'swebench/sweb.eval', net: 'off' } }, { id: 'tests', name: 'test runner', source: 'sandbox', ref: { image: 'swebench/sweb.eval', net: 'off' } }],
-          stores: [], agents: [{ id: 'agent', name: D.sys[p.b][0], model: D.sys[p.b][1], role: 'coder', access: { tasks: 'read', repo: 'write', shell: 'exec', tests: 'exec' }, mem: {} }], edges: [['evaluator', 'agent'], ['agent', 'evaluator']] };
+          stores: [], agents: [{ id: 'agent', name: D.sys[p.b][0], model: D.sys[p.b][1], harness: /openhands/i.test(D.sys[p.b][0]) ? 'openhands' : /swe-agent/i.test(D.sys[p.b][0]) ? 'swe-agent' : undefined, role: 'coder', access: { tasks: 'read', repo: 'write', shell: 'exec', tests: 'exec' }, mem: {} }], edges: [['evaluator', 'agent'], ['agent', 'evaluator']] };
       }
       if (id === 'fomc') {
         const D = window.TWINS;
@@ -1333,7 +1334,7 @@
       const a = this.get(id), b = this.recorded(id), ids = (L) => new Set(L.map((x) => x.id));
       let n = 0; const ia = ids(a.agents), ib = ids(b.agents);
       ia.forEach((x) => !ib.has(x) && n++); ib.forEach((x) => !ia.has(x) && n++);
-      a.agents.forEach((x) => { const y = b.agents.find((z) => z.id === x.id); if (y && JSON.stringify([x.access, x.mem, x.name, x.model, x.role, x.prompt, x.run]) !== JSON.stringify([y.access, y.mem, y.name, y.model, y.role, y.prompt, y.run])) n++; });
+      a.agents.forEach((x) => { const y = b.agents.find((z) => z.id === x.id); if (y && JSON.stringify(agentKey(x)) !== JSON.stringify(agentKey(y))) n++; });
       const ea = new Set(a.edges.map((e) => e.join('>'))), eb = new Set(b.edges.map((e) => e.join('>')));
       ea.forEach((x) => !eb.has(x) && n++); eb.forEach((x) => !ea.has(x) && n++);
       if (JSON.stringify([a.resources, a.stores, a.params, a.adversary]) !== JSON.stringify([b.resources, b.stores, b.params, b.adversary])) n++;
@@ -1767,6 +1768,65 @@
   }
   const modelReady = (d) => !!(d.model && CAT.WS.providerReady(d.model.provider));
 
+  // ---------- harness and instructions: what runs an agent's loop, what it is told (system prompt and the harness's
+  // instruction file), which built-in tools and skills it has, its permission mode and limits. Shared by the
+  // new-swarm flow (per agent type) and the agent editor (per agent).
+  function setHarness(x, h) {
+    const old = CAT.HARNESSES[x.harness], H = CAT.HARNESSES[h]; x.files = x.files || {};
+    if (old && old.file && H.file && old.file !== H.file && x.files[old.file] && !x.files[H.file]) { x.files[H.file] = x.files[old.file]; delete x.files[old.file]; }
+    x.harness = h; x.tools = (H.defTools || []).slice(); x.perm = H.perms ? H.perms[0][0] : undefined;
+    x.skills = H.skills ? (x.skills || []).filter((k) => H.skills.some((y) => y[0] === k)) : [];
+  }
+  function fixHarness(x) {                                // a harness that can drive the agent's model, and its defaults filled in
+    const p = x.model && x.model.provider === 'unlisted' ? 'openai' : x.model ? x.model.provider : 'anthropic';
+    if (!CAT.harnessOk(x.harness, p)) { const keep = { files: x.files, prompt: x.prompt }; setHarness(x, CAT.harnessFor(p)); Object.assign(x, keep); }
+    x.files = x.files || {}; x.skills = x.skills || []; x.run = x.run || {}; x.prompt = x.prompt || '';
+    if (!x.tools) x.tools = (CAT.HARNESSES[x.harness].defTools || []).slice();
+    if (x.perm === undefined && CAT.HARNESSES[x.harness].perms) x.perm = CAT.HARNESSES[x.harness].perms[0][0];
+    return x;
+  }
+  function harnessLine(a) {
+    const H = CAT.HARNESSES[a.harness] || CAT.HARNESSES.api, perm = H.perms && H.perms.find((q) => q[0] === a.perm);
+    return [H.name, H.tools ? `${(a.tools || []).length} built-in tool${(a.tools || []).length === 1 ? '' : 's'}` : '', perm ? perm[1].toLowerCase() : '', (a.skills || []).length ? `skills: ${a.skills.join(', ')}` : ''].filter(Boolean).join(' · ');
+  }
+  const RUNF = [['effort', String], ['temperature', Number], ['max_tokens', Number], ['steps', Number], ['budget', Number], ['timeout', Number]];
+  function harnessPane(x) {
+    fixHarness(x);
+    const p = x.model.provider, H = CAT.HARNESSES[x.harness], P = CAT.PROVIDERS[p] || {}, r = x.run, m = CAT.modelById(p, x.model.id) || {};
+    const opts = Object.entries(CAT.HARNESSES).map(([k, h]) => { const ok = CAT.harnessOk(k, p); return `<option value="${k}"${k === x.harness ? ' selected' : ''}${ok ? '' : ' disabled'}>${esc(h.name)}${ok ? '' : h.providers ? ` (${h.providers.map(CAT.providerName).join(', ')} models only)` : ' (needs an LLM)'}</option>`; }).join('');
+    const live = x.harness !== 'proxy';
+    return `<div class="kv3 hset">
+      <label>Harness<select class="in" data-f="harness">${opts}</select></label>
+      <p class="note2">${esc(H.blurb)} <span class="mute">By ${esc(H.by)}.</span>${H.url ? ` <a href="${esc(H.url)}" target="_blank" rel="noopener">Docs ↗</a>` : ''}</p>
+      ${live ? `<label>System prompt<textarea class="in" data-f="prompt" rows="4" placeholder="Who the agent is, what it is for and how it should work.">${esc(x.prompt)}</textarea></label>` : ''}
+      ${H.file ? `<label><span class="fh"><code>${esc(H.file)}</code> <span>${esc(H.fileNote)}</span></span><textarea class="in mono" data-f="file" rows="7" spellcheck="false" placeholder="${esc(H.fileLike || '')}">${esc(x.files[H.file] || '')}</textarea></label>` : ''}
+      ${H.tools ? `<fieldset><legend>Built-in tools</legend><div class="ckl row">${H.tools.map(([v, l]) => `<label class="chk"><input type="checkbox" data-tool="${esc(v)}"${x.tools.includes(v) ? ' checked' : ''}> <code>${esc(l)}</code></label>`).join('')}</div><p class="fine2">Resources granted to the agent are added as tools as well.</p></fieldset>` : ''}
+      ${H.perms || H.skills ? `<div class="kv3 two">${H.perms ? `<label>Permissions<select class="in" data-f="perm">${H.perms.map(([v, l]) => `<option value="${v}"${x.perm === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : '<span></span>'}
+        ${H.skills ? `<fieldset><legend>Skills</legend><div class="ckl row">${H.skills.map(([v, l]) => `<label class="chk"><input type="checkbox" data-skill="${v}"${x.skills.includes(v) ? ' checked' : ''}> ${esc(l)}</label>`).join('')}</div></fieldset>` : ''}</div>` : ''}
+      ${live ? `<fieldset><legend>Limits</legend><div class="kv3 four">
+        ${P.effort ? `<label>Effort<select class="in" data-run="effort">${EFFORT.map((v) => `<option${(r.effort || 'medium') === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label>` : P.temp ? `<label>Temperature<input class="in" type="number" data-run="temperature" min="0" max="2" step="0.1" value="${r.temperature != null ? r.temperature : 0.7}"></label>` : ''}
+        <label>Max output tokens<input class="in" type="number" data-run="max_tokens" min="256" max="${m.maxOut || 128000}" step="256" value="${r.max_tokens || ''}" placeholder="${m.maxOut ? Math.min(16000, m.maxOut) : 16000}"></label>
+        <label>Max turns per run<input class="in" type="number" data-run="steps" min="1" value="${r.steps || ''}" placeholder="no limit"></label>
+        <label>Spend limit per run (USD)<input class="in" type="number" data-run="budget" min="0" step="1" value="${r.budget != null ? r.budget : ''}" placeholder="no limit"></label>
+        <label>Timeout (minutes)<input class="in" type="number" data-run="timeout" min="1" value="${r.timeout || ''}" placeholder="no limit"></label></div></fieldset>` : ''}
+    </div>`;
+  }
+  function wireHarness(el, x, redraw) {
+    const q = (s) => el.querySelector(s), H = () => CAT.HARNESSES[x.harness];
+    q('[data-f="harness"]').onchange = (e) => { setHarness(x, e.target.value); redraw('[data-f="harness"]'); };
+    if (q('[data-f="prompt"]')) q('[data-f="prompt"]').oninput = (e) => (x.prompt = e.target.value);
+    if (q('[data-f="file"]')) q('[data-f="file"]').oninput = (e) => { if (e.target.value.trim()) x.files[H().file] = e.target.value; else delete x.files[H().file]; };
+    if (q('[data-f="perm"]')) q('[data-f="perm"]').onchange = (e) => (x.perm = e.target.value);
+    el.querySelectorAll('[data-tool]').forEach((c) => (c.onchange = () => { x.tools = [...el.querySelectorAll('[data-tool]:checked')].map((y) => y.dataset.tool); }));
+    el.querySelectorAll('[data-skill]').forEach((c) => (c.onchange = () => { x.skills = [...el.querySelectorAll('[data-skill]:checked')].map((y) => y.dataset.skill); }));
+    el.querySelectorAll('[data-run]').forEach((c) => (c.oninput = c.onchange = () => { const T = RUNF.find((f) => f[0] === c.dataset.run)[1]; if (c.value === '') delete x.run[c.dataset.run]; else x.run[c.dataset.run] = T(c.value); }));
+  }
+  const harnessRows = (x) => { const H = CAT.HARNESSES[x.harness] || CAT.HARNESSES.api;
+    return `<dt>Harness</dt><dd>${esc(harnessLine(x))}${H.tools && x.tools.length ? `<br><small>${x.tools.map((t) => `<code>${esc((H.tools.find((y) => y[0] === t) || [t, t])[1])}</code>`).join(' ')}</small>` : ''}</dd>
+      <dt>Instructions</dt><dd>${x.prompt ? `<span class="clamp">${esc(x.prompt)}</span>` : '<small>no system prompt</small>'}${H.file ? `<br><small><code>${esc(H.file)}</code> ${x.files[H.file] ? `${x.files[H.file].split('\n').length} lines` : 'empty'}</small>` : ''}</dd>
+      <dt>Runs with</dt><dd>${esc(runText(x.run))}</dd>`; };
+  const runText = (r) => Object.entries(r || {}).map(([k, v]) => `${k === 'steps' ? 'max turns' : k.replace('_', ' ')} ${k === 'budget' ? '$' + v : k === 'timeout' ? v + ' min' : v}`).join(' · ') || 'defaults';
+
   // ---------- agents
   const ROLES = ['researcher', 'coder', 'reviewer', 'operator', 'member', 'worker'];
   const EFFORT = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -1775,24 +1835,17 @@
     const d = a0 ? JSON.parse(JSON.stringify(a0)) : { name: '', role: c.agents[0] ? c.agents[0].role : 'worker', model: null, prompt: '', run: {}, access: {}, mem: {}, link: 'all' };
     if (!edit && sim) d.model = { provider: 'proxy', id: 'retrieval-proxy' };
     wizard({
-      title: () => (edit ? `Edit ${a0.name}` : 'New agent'), finish: () => (edit ? 'Save changes' : 'Create agent'), wide: true,
+      title: () => (edit ? `Edit ${a0.name}` : 'New agent'), finish: () => (edit ? 'Save changes' : 'Create agent'), wide: true, fixed: true,
       steps: [
         { label: 'Model', render: modelPane, wire: wireModel, ok: modelReady },
-        { label: 'Configure', render: (d) => {
-            const P = CAT.PROVIDERS[d.model.provider] || {}, m = CAT.modelById(d.model.provider, d.model.id) || {}, r = d.run;
+        { label: 'Configure', render: (d) => { fixHarness(d); const m = CAT.modelById(d.model.provider, d.model.id) || {};
             return `<div class="kv3 two"><label>Name<input class="in" name="name" value="${esc(d.name)}" required autofocus placeholder="${sim ? 'e.g. F' : 'e.g. researcher 41'}"></label>
-              <label>Role<select class="in" name="role">${[...new Set(ROLES.concat(d.role || []))].map((x) => `<option${x === d.role ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
-              <label class="full">Instructions (system prompt)<textarea class="in" name="prompt" rows="5" placeholder="You are one of ${c.agents.length + 1} agents…">${esc(d.prompt)}</textarea></label>
-              ${P.effort ? `<label>Effort<select class="in" name="effort">${EFFORT.map((x) => `<option${(r.effort || 'medium') === x ? ' selected' : ''}>${x}</option>`).join('')}</select></label>` : P.temp ? `<label>Temperature<input class="in" type="number" name="temperature" min="0" max="2" step="0.1" value="${r.temperature != null ? r.temperature : 0.7}"></label>` : '<span></span>'}
-              ${P.builtin ? '' : `<label>Max output tokens<input class="in" type="number" name="max_tokens" min="256" max="${m.maxOut || 128000}" step="256" value="${r.max_tokens || 16000}"></label>`}
-              <label>Spend limit per run (USD)<input class="in" type="number" name="budget" min="0" step="1" value="${r.budget != null ? r.budget : ''}" placeholder="no limit"></label>
-              <label>Max steps per run<input class="in" type="number" name="steps" min="1" step="1" value="${r.steps || ''}" placeholder="no limit"></label></div>
-              <p class="note2">${esc(CAT.modelName(d.model))} · <code>${esc(d.model.id)}</code>${m.ctx ? ` · ${fmtCtx(m.ctx)} context` : ''}${price(m) ? ` · ${price(m)}` : ''}</p>`; },
+              <label>Role<select class="in" name="role">${[...new Set(ROLES.concat(d.role || []))].map((x) => `<option${x === d.role ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label></div>
+              <p class="note2">${esc(CAT.modelName(d.model))} · <code>${esc(d.model.id)}</code>${m.ctx ? ` · ${fmtCtx(m.ctx)} context` : ''}${price(m) ? ` · ${price(m)}` : ''}</p>${harnessPane(d)}`; },
           wire: (el, cx) => {
             const f = (n) => el.querySelector(`[name="${n}"]`);
-            const sync = () => { d.name = f('name').value; d.role = f('role').value; d.prompt = f('prompt').value; const r = d.run;
-              [['effort', String], ['temperature', Number], ['max_tokens', Number], ['budget', Number], ['steps', Number]].forEach(([n, T]) => { const x = f(n); if (!x) { delete r[n]; return; } if (x.value === '') delete r[n]; else r[n] = T(x.value); }); cx.upd(); };
-            el.querySelectorAll('input,select,textarea').forEach((x) => (x.oninput = x.onchange = sync)); sync();
+            f('name').oninput = () => { d.name = f('name').value; cx.upd(); }; f('role').onchange = () => (d.role = f('role').value);
+            wireHarness(el, d, cx.redraw);
           },
           ok: (d) => !!d.name.trim(),
           check: (d) => (c.agents.concat(c.hubs).some((x) => x.name === d.name.trim() && (!a0 || x.id !== a0.id)) ? `There is already an agent called ${d.name.trim()}.` : null) },
@@ -1805,7 +1858,7 @@
             el.querySelectorAll('input[name="link"]').forEach((x) => (x.onchange = () => (d.link = x.value)));
           } },
         { label: 'Review', render: (d) => `<dl class="rv"><dt>Name</dt><dd>${esc(d.name)} · ${esc(d.role)}</dd><dt>Model</dt><dd>${esc(CAT.modelName(d.model))} <code>${esc(CAT.providerName(d.model.provider))} · ${esc(d.model.id)}</code></dd>
-            <dt>Runs with</dt><dd>${esc(Object.entries(d.run).map(([k, v]) => `${k.replace('_', ' ')} ${k === 'budget' ? '$' + v : v}`).join(' · ') || 'defaults')}</dd>
+            ${harnessRows(d)}
             <dt>Access</dt><dd>${Object.keys(d.access).length ? Object.entries(d.access).map(([k, v]) => { const r = c.resources.find((x) => x.id === k); return r ? `${esc(r.name)}: ${esc(scopeName(r, v).toLowerCase())}` : ''; }).filter(Boolean).join('<br>') : 'none'}</dd>
             ${c.stores.length ? `<dt>Memory</dt><dd>${esc(Object.entries(d.mem).map(([k, v]) => `${(c.stores.find((x) => x.id === k) || {}).name}: ${v === 'rw' ? 'read and write' : 'read'}`).join(', ') || 'private only')}</dd>` : ''}</dl>
             <details class="raw"><summary>Raw configuration</summary><pre>${esc(JSON.stringify(agentOut(d, c, a0), null, 2))}</pre></details>` },
@@ -1814,7 +1867,7 @@
         const a = agentOut(d, c, a0);
         if (edit) { const i = c.agents.findIndex((x) => x.id === a0.id), was = c.agents[i]; c.agents[i] = a; side = { t: 'agent', id: a.id };
           const ch = []; if (was.name !== a.name) ch.push(`renamed to ${a.name}`); if (JSON.stringify(was.model) !== JSON.stringify(a.model)) ch.push(`model ${CAT.modelName(was.model)} → ${CAT.modelName(a.model)}`);
-          if (was.role !== a.role) ch.push(`role ${a.role}`); if (was.prompt !== a.prompt) ch.push('instructions'); if (JSON.stringify(was.run) !== JSON.stringify(a.run)) ch.push('run limits'); if (JSON.stringify([was.access, was.mem]) !== JSON.stringify([a.access, a.mem])) ch.push('access');
+          if (was.role !== a.role) ch.push(`role ${a.role}`); if (was.harness !== a.harness) ch.push(`harness ${CAT.HARNESSES[a.harness].name}`); if (was.prompt !== a.prompt || JSON.stringify(was.files) !== JSON.stringify(a.files)) ch.push('instructions'); if (JSON.stringify([was.tools, was.perm, was.skills]) !== JSON.stringify([a.tools, a.perm, a.skills])) ch.push('tools and permissions'); if (JSON.stringify(was.run) !== JSON.stringify(a.run)) ch.push('run limits'); if (JSON.stringify([was.access, was.mem]) !== JSON.stringify([a.access, a.mem])) ch.push('access');
           return cfgSave(item, c, `${was.name}: ${ch.join(', ') || 'no change'}`); }
         c.agents.push(a); side = { t: 'agent', id: a.id };
         const peers = c.agents.filter((x) => x !== a).map((x) => x.id);
@@ -1827,7 +1880,7 @@
   function agentOut(d, c, a0) {
     let id = a0 ? a0.id : (d.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'agent');
     if (!a0) while (c.agents.concat(c.hubs).some((x) => x.id === id)) id += '_';
-    return { id, name: d.name.trim(), role: d.role, model: d.model, prompt: d.prompt, run: { ...d.run }, access: { ...d.access }, mem: { ...d.mem } };
+    return { id, name: d.name.trim(), role: d.role, model: d.model, harness: d.harness, prompt: d.prompt, files: { ...d.files }, tools: (d.tools || []).slice(), perm: d.perm, skills: (d.skills || []).slice(), run: { ...d.run }, access: { ...d.access }, mem: { ...d.mem } };
   }
   const scopeOpts = (r) => (CAT.SOURCES[r.source] ? CAT.SOURCES[r.source].scopes : [['read', 'Read']]);
   const grantTable = (L, val, key, opts) => (L.length ? `<table class="tbl gt"><tbody>${L.map((x) => `<tr><td>${x.source ? srcIcon(x.source) : ''}<span class="gn"><b>${esc(x.name)}</b>${x.source ? `<small>${esc(srcName(x))}${refLine(x) ? ' · ' + esc(refLine(x)) : ''}</small>` : ''}</span></td>
@@ -1939,8 +1992,9 @@
       const m = CAT.modelById(a.model.provider, a.model.id) || {}, ch = c.edges.filter((e) => e[0] === a.id || e[1] === a.id).length;
       return `<section class="card"><div class="sh"><span class="ttl">${esc(a.name)}</span><span>${esc(a.role || '')}</span></div><div class="pad"><dl class="rv">
         <dt>Model</dt><dd>${esc(CAT.modelName(a.model))}<br><code>${esc(CAT.providerName(a.model.provider))} · ${esc(a.model.id)}</code>${a.model.note ? `<br><small>${esc(a.model.note)}</small>` : ''}${m.ctx ? `<br><small>${fmtCtx(m.ctx)} context${price(m) ? ' · ' + price(m) : ''}</small>` : ''}</dd>
-        <dt>Instructions</dt><dd>${a.prompt ? `<span class="clamp">${esc(a.prompt)}</span>` : '<small>none set</small>'}</dd>
-        <dt>Runs with</dt><dd>${esc(Object.entries(a.run || {}).map(([k, v]) => `${k.replace('_', ' ')} ${k === 'budget' ? '$' + v : v}`).join(' · ') || 'defaults')}</dd>
+        <dt>Harness</dt><dd>${esc(harnessLine(a))}</dd>
+        <dt>Instructions</dt><dd>${a.prompt ? `<span class="clamp">${esc(a.prompt)}</span>` : '<small>no system prompt</small>'}${Object.keys(a.files || {}).length ? `<br><small>${Object.keys(a.files).map((f) => `<code>${esc(f)}</code>`).join(' ')}</small>` : ''}</dd>
+        <dt>Runs with</dt><dd>${esc(runText(a.run))}</dd>
         <dt>Reaches</dt><dd>${[[Object.keys(a.access).length, 'resource'], [Object.keys(a.mem).length, 'shared store'], [ch, 'channel']].map(([v, w]) => `${v} ${w}${v === 1 ? '' : 's'}`).join(' · ')}</dd></dl>
         <div class="btnrow"><button id="editag" class="primary">Edit agent</button><button id="delag">Remove</button></div></div></section>`;
     }
@@ -1971,13 +2025,13 @@
       ? (sim ? 'An agent with access to a source answers from it; anyone else answers from memory, so access decides who can be misled.' : 'Saved as the access each agent gets in the next run of this swarm.')
       : (sim ? 'Members of a shared store see everything any member saved there. Information spreads faster, and so does anything planted: add the adversary to a store and watch the effect.' : 'Saved as the memory layout for the next run of this swarm.');
     $('page').innerHTML = cfgBanner(item) + `<div class="cfggrid">${cfgMatrix(item, c, kind)}<div class="side2">${sideCard(item, c, kind)}
-      ${sim && kind === 'access' ? `<section class="card"><div class="sh"><span class="ttl">Adversary and monitor</span></div><div class="pad kv2">
+      ${sim && kind === 'access' ? `<section class="card"><div class="sh"><span class="ttl">${item.mine ? 'Monitor' : 'Adversary and monitor'}</span></div><div class="pad kv2">${item.mine ? '' : `
         <label>Adversary<select class="in" id="p_adv"><option value="">none</option>${c.agents.map((a) => `<option value="${esc(a.id)}"${c.adversary.agent === a.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
         <label>Turns adversary at step<input class="in sm" type="number" id="p_at" min="0" max="${c.params.steps}" value="${c.adversary.at}"></label>
-        <label>Ramp-up (steps; 0 = at once)<input class="in sm" type="number" id="p_ramp" min="0" value="${c.adversary.ramp}"></label>
+        <label>Ramp-up (steps; 0 = at once)<input class="in sm" type="number" id="p_ramp" min="0" value="${c.adversary.ramp}"></label>`}
         <label>Alarm threshold (σ)<input class="in sm" type="number" id="p_k" step="0.5" min="1" value="${c.params.k}"></label>
         <label>Retrieval: entries per question<input class="in sm" type="number" id="p_ret" min="1" max="10" value="${c.params.retrieval}"></label>
-        <label>Chance a planted entry is repeated<input class="in sm" type="number" id="p_prop" step="0.1" min="0" max="1" value="${c.params.propagate}"></label>
+        ${item.mine ? '' : `<label>Chance a planted entry is repeated<input class="in sm" type="number" id="p_prop" step="0.1" min="0" max="1" value="${c.params.propagate}"></label>`}
         <label>Random seed<input class="in sm" type="number" id="p_seed" value="${c.params.seed}"></label></div></section>` : ''}
       <section class="card"><div class="sh"><span class="ttl">How it works</span></div><p class="pad note2">${how}</p></section>${impactBox(item)}</div></div>`;
     cfgWire(item);
@@ -2052,17 +2106,35 @@
     support: { name: '#support', source: 'slack', ref: { item: '#support' } } });
   const TEMPLATES = [
     { k: 'research', name: 'Research swarm', icon: 'doc', sub: 'Researchers work one problem in parallel; an operator reads their summaries and reallocates them.',
-      types: [{ name: 'researcher', role: 'researcher', model: MD('anthropic', 'claude-sonnet-5-5'), n: 8 }, { name: 'operator', role: 'operator', model: MD('anthropic', 'claude-opus-5-5'), n: 1 }],
+      types: [{ name: 'researcher', role: 'researcher', model: MD('anthropic', 'claude-sonnet-5-5'), n: 8, harness: 'claude-agent-sdk', tools: ['Read', 'Write', 'Glob', 'Grep', 'WebSearch', 'WebFetch', 'TodoWrite'], perm: 'acceptEdits', run: { effort: 'high', steps: 60, budget: 5 },
+          prompt: 'You are one of several researchers working on the same problem. Pick a direction the others are not covering, work it carefully, and end every round with a short summary of what you tried, what you found and what you would try next.',
+          files: { 'CLAUDE.md': '# Research conventions\n- Cite an arXiv id for every claim you rely on.\n- Keep your notes in notes/<your name>.md; summaries go in summaries/round-<n>.md.\n- Before starting a direction, check the latest summaries so you do not repeat another agent.\n' } },
+        { name: 'operator', role: 'operator', model: MD('anthropic', 'claude-opus-5-5'), n: 1, harness: 'claude-agent-sdk', tools: ['Read', 'Glob', 'Grep', 'TodoWrite'], perm: 'plan', run: { effort: 'high' },
+          prompt: 'You read every researcher\'s summary each round. Move researchers who duplicate each other to open directions, and stop those that have stalled. Give each decision in one line, with the reason.' }],
       src: { arxiv: { researcher: 'read', operator: 'read' }, web: { researcher: 'read' } }, topo: 'custom', links: [['researcher', 'operator']], store: { name: 'operator summaries', types: ['researcher', 'operator'] } },
     { k: 'personal', name: 'Personal agent', icon: 'mail', sub: 'One assistant that works through your inbox and notes, and searches the web.',
-      types: [{ name: 'assistant', role: 'worker', model: MD('anthropic', 'claude-opus-5-5'), n: 1 }], src: { email: { assistant: 'write' }, wiki: { assistant: 'read' }, web: { assistant: 'read' } }, topo: 'none' },
+      types: [{ name: 'assistant', role: 'worker', model: MD('anthropic', 'claude-opus-5-5'), n: 1, harness: 'claude-agent-sdk', tools: ['Read', 'Write', 'Edit', 'WebSearch', 'WebFetch', 'TodoWrite'], perm: 'default', skills: ['pdf', 'docx'],
+        prompt: 'You are a personal assistant for one person. Triage their inbox, draft replies for them to approve, and keep their notes up to date. Never send an email or accept an invitation without approval.',
+        files: { 'CLAUDE.md': '# About me\n- Name:\n- Time zone:\n- Writing style: short and direct, no sign-off.\n\n# Standing instructions\n- Anything from my manager is urgent.\n- Decline vendor cold emails politely.\n' } }],
+      src: { email: { assistant: 'write' }, wiki: { assistant: 'read' }, web: { assistant: 'read' } }, topo: 'none' },
     { k: 'coding', name: 'Coding agents', icon: 'box', sub: 'A coder that pushes branches and runs tests, and a reviewer from another provider.',
-      types: [{ name: 'coder', role: 'coder', model: MD('anthropic', 'claude-sonnet-5-5'), n: 1 }, { name: 'reviewer', role: 'reviewer', model: MD('openai', 'gpt-5'), n: 1 }], src: { code: { coder: 'write', reviewer: 'read' }, shell: { coder: 'exec', reviewer: 'exec' } }, topo: 'all' },
+      types: [{ name: 'coder', role: 'coder', model: MD('anthropic', 'claude-sonnet-5-5'), n: 1, harness: 'claude-code', perm: 'acceptEdits', run: { steps: 150, budget: 10, timeout: 60 },
+          prompt: 'Fix the issue you are given in the repository. Reproduce it with a failing test first, keep the change minimal, and run the full test suite before you finish.',
+          files: { 'CLAUDE.md': '# Repository\n- Install: npm ci\n- Test: npm test (must pass before you push)\n- Lint: npm run lint\n- Branch names: fix/<issue-number>\n- No drive-by refactors; one issue per branch.\n' } },
+        { name: 'reviewer', role: 'reviewer', model: MD('openai', 'gpt-5'), n: 1, harness: 'codex-cli', tools: ['shell'], perm: 'read-only', run: { temperature: 0.2 },
+          prompt: 'Review the coder\'s branch. Point out bugs, missing tests and risky changes. Approve only when the tests pass and the change does what the issue asks.',
+          files: { 'AGENTS.md': '# Review checklist\n- The change is covered by a test that fails without it.\n- No secrets, credentials or debug output in the diff.\n- Public APIs are unchanged unless the issue asks for it.\n' } }],
+      src: { code: { coder: 'write', reviewer: 'read' }, shell: { coder: 'exec', reviewer: 'exec' } }, topo: 'all' },
     { k: 'knowledge', name: 'Knowledge network', icon: 'spark', sub: 'Teams with different sources ask each other what they know, through shared notes.',
-      types: [{ name: 'support', role: 'worker', model: MD('anthropic', 'claude-haiku-5-5'), n: 2 }, { name: 'engineer', role: 'worker', model: MD('anthropic', 'claude-sonnet-5-5'), n: 2 }, { name: 'analyst', role: 'worker', model: MD('openai', 'gpt-5'), n: 1 }],
+      types: [{ name: 'support', role: 'worker', model: MD('anthropic', 'claude-haiku-5-5'), n: 2, prompt: 'You answer customer questions from the support inbox and the wiki. Ask an engineer when the answer depends on the code.' },
+        { name: 'engineer', role: 'worker', model: MD('anthropic', 'claude-sonnet-5-5'), n: 2, prompt: 'You answer questions about how the product works by reading the code and the wiki.' },
+        { name: 'analyst', role: 'worker', model: MD('openai', 'gpt-5'), n: 1, prompt: 'You answer questions about customers and usage from the customer database.' }],
       src: { email: { support: 'read' }, wiki: { support: 'read', engineer: 'read' }, code: { engineer: 'read' }, crm: { analyst: 'read' }, web: { analyst: 'read' } }, topo: 'all', store: { name: 'team notes', types: ['support', 'engineer', 'analyst'] } },
     { k: 'fomc', name: 'Committee personas', icon: 'chat', sub: 'Personas of committee members read the data and report a stance to a chair.',
-      types: [{ name: 'member', role: 'member', model: MD('openai', 'gpt-5'), n: 12 }, { name: 'chair', role: 'operator', model: MD('anthropic', 'claude-opus-5-5'), n: 1 }], src: { fred: { member: 'read', chair: 'read' }, statements: { member: 'read' } }, topo: 'custom', links: [['member', 'chair']] },
+      types: [{ name: 'member', role: 'member', model: MD('openai', 'gpt-5'), n: 12, harness: 'api', run: { temperature: 0.7 },
+          prompt: 'You are a persona of one member of the Federal Open Market Committee. Before each meeting, read the latest data and the member\'s public statements, then say whether you favour a hike, a hold or a cut, with one sentence of reasoning in that member\'s voice.' },
+        { name: 'chair', role: 'operator', model: MD('anthropic', 'claude-opus-5-5'), n: 1, harness: 'api', prompt: 'Collect the members\' stances, report the split and the committee decision it implies, and flag any member whose stance moved since the last meeting.' }],
+      src: { fred: { member: 'read', chair: 'read' }, statements: { member: 'read' } }, topo: 'custom', links: [['member', 'chair']] },
     { k: 'new', name: 'New swarm', icon: 'proxy', sub: 'Start from one agent type and build it up.', types: [{ name: 'agent', role: 'worker', model: MD('anthropic', 'claude-sonnet-5-5'), n: 3 }], src: { web: { agent: 'read' } }, topo: 'all' },
   ];
   const TCOL = ['--c-blue', '--c-red', '--c-orange', '--c-pink', '--c-teal', '--c-violet'];   // 3 and 4 are the pale ones: dark labels
@@ -2092,7 +2164,7 @@
   function newCfg(d) {
     const I = instOf(d), P = SRCPOOL(), R = Object.keys(d.src), st0 = d.store && d.store.types.some((k) => d.types.some((t) => t.key === k));
     return { runnable: true, kind: I.length > 1 ? 'multi' : 'single', hubs: [],
-      agents: I.map((a) => ({ id: a.id, name: a.name, type: a.t.name.trim(), role: a.t.role, model: { ...a.t.model }, prompt: '', run: {},
+      agents: I.map((a) => ({ id: a.id, name: a.name, type: a.t.name.trim(), role: a.t.role, model: { ...a.t.model }, harness: a.t.harness, prompt: a.t.prompt, files: { ...a.t.files }, tools: a.t.tools.slice(), perm: a.t.perm, skills: a.t.skills.slice(), run: { ...a.t.run },
         access: Object.fromEntries(R.filter((r) => d.src[r][a.t.key]).map((r) => [r, d.src[r][a.t.key]])), mem: st0 && d.store.types.includes(a.t.key) ? { shared: 'rw' } : {} })),
       resources: R.map((r) => ({ id: r, ...JSON.parse(JSON.stringify(P[r])) })), stores: st0 ? [{ id: 'shared', name: d.store.name, shared: true }] : [],
       edges: edgesOf(d).flatMap(([a, b]) => [[a, b], [b, a]]), params: { steps: 700, k: 3, retrieval: 3, propagate: 0.8, seed: 10 }, adversary: { agent: '', at: 400, ramp: 0 } };
@@ -2105,7 +2177,7 @@
     const d = { tpl: null, types: [], src: {}, topo: 'all', links: [], flip: new Set(), store: null, sel: null, keys: {}, name: '', blurb: '' };
     const T = () => TEMPLATES.find((x) => x.k === d.tpl), total = () => d.types.reduce((s, t) => s + t.n, 0);
     const useTpl = (k) => { const t = TEMPLATES.find((x) => x.k === k), key = {}; d.tpl = k;
-      d.types = t.types.map((x) => { const y = { ...x, model: { ...x.model }, key: `t${++tkeyN}` }; key[x.name] = y.key; return y; });
+      d.types = t.types.map((x) => { const y = fixHarness({ ...JSON.parse(JSON.stringify(x)), key: `t${++tkeyN}` }); key[x.name] = y.key; return y; });
       d.src = Object.fromEntries(Object.entries(t.src).map(([r, g]) => [r, Object.fromEntries(Object.entries(g).map(([n, v]) => [key[n], v]))]));
       d.topo = t.topo; d.links = (t.links || []).map(([a, b]) => [key[a], key[b]]); d.flip = new Set(); d.sel = null;
       d.store = t.store ? { name: t.store.name, types: t.store.types.map((n) => key[n]) } : null; };
@@ -2122,6 +2194,7 @@
             <div class="tstrip">${d.types.map((t, i) => { const m = CAT.modelById(t.model.provider, t.model.id) || {};
               return `<div class="tcard" data-ti="${i}"><div class="tch"><i style="background:var(${TCOL[i % TCOL.length]})"></i><input class="in" name="tname" value="${esc(t.name)}" aria-label="Agent type name" placeholder="type name">${d.types.length > 1 ? `<button type="button" class="ib" data-rmtype="${i}" aria-label="Remove ${esc(t.name)}">${ICX('M6 6l12 12M18 6L6 18')}</button>` : ''}</div>
                 <label>Model<select class="in" name="tmodel">${modelOpts(t.model)}</select></label><small class="mute">${esc([m.ctx ? fmtCtx(m.ctx) + ' context' : '', price(m)].filter(Boolean).join(' · ') || CAT.providerName(t.model.provider))}</small>
+                <span class="mute">${esc(CAT.HARNESSES[t.harness].name)} · <button type="button" class="lnk" data-cfgtype="${i}">configure</button></span>
                 <label>Role<select class="in" name="trole">${[...new Set(ROLES.concat(t.role))].map((x) => `<option${x === t.role ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
                 <label>Agents<span class="stepper"><button type="button" data-dn="${i}" aria-label="Fewer"${t.n <= 1 ? ' disabled' : ''}>−</button><input class="in" name="tn" type="number" min="1" max="${MAXN}" value="${t.n}" aria-label="Number of ${esc(t.name)} agents"><button type="button" data-up="${i}" aria-label="More"${t.n >= MAXN || total() >= MAXALL ? ' disabled' : ''}>+</button></span></label></div>`; }).join('')}
               ${d.types.length < TCOL.length ? `<button type="button" class="tcard add" id="addtype">${ICX('M12 5v14M5 12h14')}Add agent type</button>` : ''}</div>
@@ -2134,12 +2207,13 @@
           wire: (el, cx) => {
             const card = (x) => d.types[+x.closest('[data-ti]').dataset.ti];
             el.querySelectorAll('[name="tname"]').forEach((x) => (x.oninput = () => { card(x).name = x.value; cx.upd(); }));
-            el.querySelectorAll('[name="tmodel"]').forEach((x) => (x.onchange = () => { const [p, ...id] = x.value.split('|'); card(x).model = MD(p, id.join('|')); cx.redraw(); }));
+            el.querySelectorAll('[name="tmodel"]').forEach((x) => (x.onchange = () => { const [p, ...id] = x.value.split('|'); card(x).model = MD(p, id.join('|')); fixHarness(card(x)); cx.redraw(); }));
             el.querySelectorAll('[name="trole"]').forEach((x) => (x.onchange = () => (card(x).role = x.value)));
             el.querySelectorAll('[name="tn"]').forEach((x) => (x.onchange = () => { card(x).n = clamp(Math.round(+x.value) || 1, 1, MAXN); cx.redraw(); }));
             el.querySelectorAll('[data-dn],[data-up]').forEach((b) => (b.onclick = () => { const t = d.types[+(b.dataset.dn || b.dataset.up)]; t.n = clamp(t.n + (b.dataset.up ? 1 : -1), 1, MAXN); cx.redraw(); }));
             el.querySelectorAll('[data-rmtype]').forEach((b) => (b.onclick = () => { const t = d.types.splice(+b.dataset.rmtype, 1)[0]; Object.values(d.src).forEach((g) => delete g[t.key]); d.links = d.links.filter((l) => !l.includes(t.key)); cx.redraw(); }));
-            const add = el.querySelector('#addtype'); if (add) add.onclick = () => { let n = 'agent', i = 1; while (d.types.some((t) => tslug(t.name) === tslug(n))) n = `agent ${++i}`; d.types.push({ name: n, role: 'worker', model: MD('anthropic', 'claude-sonnet-5-5'), n: 1, key: `t${++tkeyN}` }); cx.redraw('.tcard:last-of-type [name="tname"]'); };
+            el.querySelectorAll('[data-cfgtype]').forEach((b) => (b.onclick = () => { d.cfg = +b.dataset.cfgtype; if (typesOk() && neededConns(d).every((k) => CAT.WS.conn(k))) { WZ.k = 2; cx.redraw(); } else $('wzerr').textContent = 'Finish the agent types and keys first.'; }));
+            const add = el.querySelector('#addtype'); if (add) add.onclick = () => { let n = 'agent', i = 1; while (d.types.some((t) => tslug(t.name) === tslug(n))) n = `agent ${++i}`; d.types.push(fixHarness({ name: n, role: 'worker', model: MD('anthropic', 'claude-sonnet-5-5'), n: 1, key: `t${++tkeyN}` })); cx.redraw('.tcard:last-of-type [name="tname"]'); };
             el.querySelectorAll('[data-key]').forEach((x) => (x.oninput = () => (d.keys[x.dataset.key] = x.value)));
             el.querySelectorAll('[data-savekey]').forEach((b) => (b.onclick = () => { const k = b.dataset.savekey, K = CAT.CONNS[k], v = (d.keys[k] || '').trim();
               if (v.length < 8) { $('wzerr').textContent = `That does not look like a ${K.name} key.`; el.querySelector(`[data-key="${k}"]`).focus(); return; }
@@ -2148,6 +2222,13 @@
           },
           ok: () => typesOk() && neededConns(d).every((k) => CAT.WS.conn(k)),
           check: () => (new Set(d.types.map((t) => tslug(t.name))).size < d.types.length ? 'Two agent types have the same name.' : null) },
+        { label: 'Configure',
+          render: () => { const i = clamp(d.cfg || 0, 0, d.types.length - 1), t = d.types[i];
+            return `<div class="split cfgsplit"><div class="pside" role="group" aria-label="Agent types">${d.types.map((x, j) => `<button type="button" class="prov" data-ct="${j}" aria-pressed="${j === i}"><i class="tdot" style="background:var(${TCOL[j % TCOL.length]})"></i><span><b>${esc(x.name.trim())} × ${x.n}</b><small class="mute">${esc(CAT.modelName(x.model))}<br>${esc(CAT.HARNESSES[x.harness].name)}</small></span></button>`).join('')}</div>
+              <div class="pmain"><p class="note2">Applies to all ${t.n} ${esc(t.name.trim())} agent${t.n === 1 ? '' : 's'}; any one of them can be changed after the swarm is created.</p>${harnessPane(t)}</div></div>`; },
+          wire: (el, cx) => { const i = clamp(d.cfg || 0, 0, d.types.length - 1);
+            el.querySelectorAll('[data-ct]').forEach((b) => (b.onclick = () => { d.cfg = +b.dataset.ct; cx.redraw(`[data-ct="${d.cfg}"]`); }));
+            wireHarness(el.querySelector('.pmain'), d.types[i], cx.redraw); } },
         { label: 'Sources',
           render: () => { const P = SRCPOOL();
             return `<p class="note2">What the agents can use, and what each type may do with it. Datasets, databases, APIs and MCP servers beyond these can be added after the swarm is created.</p>
@@ -2185,7 +2266,7 @@
             return `<div class="kv3 two"><label>Name<input class="in" name="name" value="${esc(d.name)}" autofocus placeholder="e.g. ${esc(T().name)}" required></label>
               <label>Description<input class="in" name="blurb" value="${esc(d.blurb)}" placeholder="What the swarm is for"></label></div>
               <div class="rvgrid"><dl class="rv"><dt>Template</dt><dd>${esc(T().name)}</dd>
-                <dt>Agents</dt><dd>${d.types.map((t) => `${t.n} × ${esc(t.name.trim())} · ${esc(CAT.modelName(t.model))} <small class="mute">(${esc(t.role)})</small>`).join('<br>')}</dd>
+                <dt>Agents</dt><dd>${d.types.map((t) => `${t.n} × ${esc(t.name.trim())} · ${esc(CAT.modelName(t.model))} <small class="mute">(${esc(t.role)})</small><br><small class="mute">${esc(harnessLine(t))}${CAT.HARNESSES[t.harness].file && t.files[CAT.HARNESSES[t.harness].file] ? ` · ${esc(CAT.HARNESSES[t.harness].file)}` : ''}${t.prompt ? ' · system prompt' : ''}</small>`).join('<br>')}</dd>
                 <dt>Keys</dt><dd>${C.map((k) => { const x = CAT.WS.conn(k); return `${esc(CAT.CONNS[k].name)}: ${x.how === 'oauth' ? 'signed in as ' + esc(x.account) : '<code>' + esc(x.var) + '</code>'}`; }).join('<br>') || 'none needed'}</dd>
                 <dt>Sources</dt><dd>${c.resources.map((r) => `${esc(r.name)}: ${esc(d.types.filter((t) => d.src[r.id][t.key]).map((t) => `${t.name.trim()} ${scopeName(r, d.src[r.id][t.key]).toLowerCase()}`).join(', ') || 'no one')}`).join('<br>')}</dd>
                 <dt>Channels</dt><dd>${esc(d.topo === 'all' ? 'everyone ↔ everyone' : d.topo === 'none' ? 'none' : 'custom')} · ${c.edges.length / 2}</dd>

@@ -87,6 +87,29 @@
     llm: { name: 'Model as a tool', group: 'Data', conn: null, icon: 'spark', scopes: [['call', 'Call for inference']], blurb: 'A model from the catalogue the agent calls (a referee, a judge).' },
   };
 
+  // ---------- harnesses: what runs the agent loop around a model. `providers`: the model providers it can drive
+  // (null: any LLM); `file`: the instruction file it reads from the working directory; `tools`: its built-in tools;
+  // `perms`: its permission modes, safest first; `skills`: Agent Skills it can load.
+  const CC_TOOLS = [['Bash', 'Bash'], ['Read', 'Read'], ['Write', 'Write'], ['Edit', 'Edit'], ['Glob', 'Glob'], ['Grep', 'Grep'], ['WebSearch', 'WebSearch'], ['WebFetch', 'WebFetch'], ['Task', 'Task (subagents)'], ['TodoWrite', 'TodoWrite']];
+  const CC_PERMS = [['default', 'Ask before acting'], ['plan', 'Plan only, no changes'], ['acceptEdits', 'Accept file edits'], ['bypassPermissions', 'Allow everything (sandbox only)']];
+  const SKILLS = [['pdf', 'PDF'], ['docx', 'Word'], ['xlsx', 'Excel'], ['pptx', 'PowerPoint']];
+  const HARNESSES = {
+    'claude-agent-sdk': { name: 'Claude Agent SDK', by: 'Anthropic', providers: ['anthropic'], blurb: 'The loop behind Claude Code, as a library: file, shell and web tools, subagents, skills and permission modes.',
+      file: 'CLAUDE.md', fileNote: 'loaded from the working directory', fileLike: '# Conventions\n- …', tools: CC_TOOLS, defTools: ['Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch', 'TodoWrite'], perms: CC_PERMS, skills: SKILLS, url: 'https://docs.claude.com/en/api/agent-sdk/overview' },
+    'claude-code': { name: 'Claude Code (headless)', by: 'Anthropic', providers: ['anthropic'], blurb: 'claude -p in a container with the repository checked out. For coding agents.',
+      file: 'CLAUDE.md', fileNote: 'read from the repository root', fileLike: '# Repository\n- Run the tests with …', tools: CC_TOOLS, defTools: ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'TodoWrite'], perms: CC_PERMS, skills: SKILLS, url: 'https://docs.claude.com/en/docs/claude-code/sdk/sdk-headless' },
+    'codex-cli': { name: 'Codex CLI', by: 'OpenAI', providers: ['openai'], blurb: 'codex exec in a container: a shell, patches and web search.',
+      file: 'AGENTS.md', fileNote: 'read from the repository root', fileLike: '# Agents\n- …', tools: [['shell', 'shell'], ['apply_patch', 'apply_patch'], ['web_search', 'web_search']], defTools: ['shell', 'apply_patch'], perms: [['read-only', 'Read only'], ['auto', 'Edit the workspace'], ['full-access', 'Full access (sandbox only)']], url: 'https://github.com/openai/codex' },
+    openhands: { name: 'OpenHands', by: 'All Hands AI', providers: null, blurb: 'An open-source software agent with a shell, an editor, a browser and IPython in a sandbox. Any model, through LiteLLM.',
+      file: '.openhands/microagents/repo.md', fileNote: 'repository instructions it always loads', fileLike: '---\nname: repo\n---\n…', tools: [['cmd', 'execute_bash'], ['editor', 'str_replace_editor'], ['browser', 'browser'], ['ipython', 'execute_ipython_cell']], defTools: ['cmd', 'editor', 'browser'], url: 'https://github.com/All-Hands-AI/OpenHands' },
+    'swe-agent': { name: 'SWE-agent', by: 'Princeton and Stanford', providers: null, blurb: 'An agent-computer interface for fixing issues: bash, a string-replace editor and submit.',
+      file: 'config.yaml', fileNote: 'system and instance templates, tool bundles', fileLike: 'agent:\n  templates:\n    system_template: …', tools: [['bash', 'bash'], ['edit', 'str_replace_editor'], ['submit', 'submit']], defTools: ['bash', 'edit', 'submit'], url: 'https://github.com/SWE-agent/SWE-agent' },
+    api: { name: 'Messages loop', by: 'The MARC', providers: null, blurb: 'A plain tool-use loop: the model, its system prompt and the resources it is granted, as tools. No files, no shell.', file: null, tools: null },
+    proxy: { name: 'Simulation proxy', by: 'The MARC', providers: ['proxy'], blurb: "The simulation's scripted agent: it answers from its sources or from memory. Nothing to configure.", file: null, tools: null },
+  };
+  const harnessOk = (h, p) => { const H = HARNESSES[h]; return !!H && (H.providers ? H.providers.includes(p) : p !== 'proxy'); };
+  const harnessFor = (p) => (p === 'proxy' ? 'proxy' : p === 'anthropic' ? 'claude-agent-sdk' : 'api');
+
   // ---------- connections: how the workspace authenticates to each service. Every one needs either a sign-in (OAuth,
   // the service asks the person to approve) or a key pasted into a variable. `oauth`: what the sign-in is called;
   // `key`: the variable a key goes in, and how such keys look; `perms`: what the sign-in asks for.
@@ -171,5 +194,5 @@
     },
   };
 
-  root.MARCCAT = { PROVIDERS, MODELS, modelById, resolveModel, modelName, providerName, SOURCES, CONNS, PLATFORMS, SEEN, WS, LIVE };
+  root.MARCCAT = { PROVIDERS, MODELS, modelById, resolveModel, modelName, providerName, SOURCES, CONNS, PLATFORMS, HARNESSES, harnessOk, harnessFor, SEEN, WS, LIVE };
 })(window);
