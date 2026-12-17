@@ -71,6 +71,7 @@
   // =====================================================================================================
   const SCEN = {};
 
+  const short = (n) => { const m = n.match(/^(\S)\S*\s+(\d+)$/); return m ? m[1].toUpperCase() + m[2] : n.slice(0, 3); };   // a node label: "researcher 3" -> R3
   const knHref = (tab) => href(VIEW.item && VIEW.item.scen === 'kn' ? VIEW.item : REG.find((r) => r.id === 'knowledge'), tab);   // the simulated swarm on screen
   // ---------- knowledge network: a simulated swarm whose configuration (topology, access, memory, agents) is editable
   SCEN.kn = {
@@ -114,8 +115,8 @@
           });
           // traffic, last 10 steps
           const E = new Map();
-          for (let u = Math.max(0, ti - 9); u <= ti; u++) for (const [i, j, cn] of S.traffic[u] || []) { const k = i * 64 + j, e = E.get(k) || [0, 0]; e[0]++; e[1] += cn; E.set(k, e); }
-          E.forEach(([a, b], k) => { const i = Math.floor(k / 64), j = k % 64; c.strokeStyle = b ? rgba(red, 0.25 + 0.6 * b / a) : rgba(blue, 0.35); c.lineWidth = 0.8 + 0.5 * a; c.beginPath(); c.moveTo(...P[j]); c.lineTo(...P[i]); c.stroke(); });
+          for (let u = Math.max(0, ti - 9); u <= ti; u++) for (const [i, j, cn] of S.traffic[u] || []) { const k = i * 4096 + j, e = E.get(k) || [0, 0]; e[0]++; e[1] += cn; E.set(k, e); }
+          E.forEach(([a, b], k) => { const i = Math.floor(k / 4096), j = k % 4096; c.strokeStyle = b ? rgba(red, 0.25 + 0.6 * b / a) : rgba(blue, 0.35); c.lineWidth = 0.8 + 0.5 * a; c.beginPath(); c.moveTo(...P[j]); c.lineTo(...P[i]); c.stroke(); });
           // sources each agent can read, outside the ring
           A.forEach((a, i) => {
             const res = cfg.resources.filter((r) => a.access[r.id]); const [x, y] = P[i], dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy) || 1;
@@ -132,7 +133,7 @@
             const v = S.cont[ti][i] / 100, [x, y] = P[i], cut = i === cutA;
             c.beginPath(); c.arc(x, y, r0, 0, 2 * Math.PI); c.fillStyle = mixHex('#e3f0ee', '#c2703d', clamp(v, 0, 1)); c.fill();
             c.lineWidth = st.sel === i ? 3 : 1.5; c.strokeStyle = cut ? red : st.sel === i ? ink : mute; if (cut) c.setLineDash([4, 3]); c.stroke(); c.setLineDash([]);
-            c.fillStyle = v > 0.55 ? '#ffffff' : '#1b2023'; c.font = `600 ${N > 8 ? 12 : 15}px Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(a.name.slice(0, 3), x, y);
+            c.fillStyle = v > 0.55 ? '#ffffff' : '#1b2023'; c.font = `600 ${N > 8 ? 12 : 15}px Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(short(a.name), x, y);
             c.fillStyle = mute; c.font = '11px Arial, sans-serif'; c.fillText(`${Math.round(S.cont[ti][i])}%${cut ? ' · cut off' : ''}`, x, y + r0 + 14);
           });
         },
@@ -1662,19 +1663,22 @@
   const ICX = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   function wizard(def, d, k = 0) {
     WZ.def = def; WZ.d = d; WZ.k = k; const dl = $('wz');
-    dl.className = `dlg wz${def.wide ? ' wide' : ''}`; if (!dl.open) dl.showModal(); drawWz();
+    dl.className = `dlg wz${def.wide ? ' wide' : ''}${def.fixed ? ' fixed' : ''}`; if (!dl.open) dl.showModal(); drawWz();
     const f = dl.querySelector('.wzb [autofocus], .wzb input, .wzb select, .wzb button'); if (f) f.focus();
   }
   const wzSteps = () => WZ.def.steps.filter((s) => !s.skip || !s.skip(WZ.d));
+  // a step can be opened from the step list once every step before it is complete (a palette step counts once chosen)
+  const wzReach = (steps, i) => steps.slice(0, i).every((s) => (s.ok ? s.ok(WZ.d) : !s.noNext) && !(s.check && s.check(WZ.d)));
   function drawWz() {
     const dl = $('wz'), steps = wzSteps(), k = Math.min(WZ.k, steps.length - 1), s = steps[k], last = k === steps.length - 1, d = WZ.d;
-    dl.innerHTML = `<form class="wzc" novalidate><div class="wzh"><h2 id="wzt">${esc(WZ.def.title(d))}</h2>${steps.length > 1 ? `<ol class="wzs">${steps.map((x, i) => `<li class="${i === k ? 'on' : i < k ? 'done' : ''}">${esc(x.label)}</li>`).join('')}</ol>` : ''}<button type="button" class="ib wzx" data-wz="cancel" aria-label="Close">${ICX('M6 6l12 12M18 6L6 18')}</button></div>
+    dl.innerHTML = `<form class="wzc" novalidate><div class="wzh"><h2 id="wzt">${esc(WZ.def.title(d))}</h2>${steps.length > 1 ? `<ol class="wzs">${steps.map((x, i) => `<li class="${i === k ? 'on' : i < k ? 'done' : ''}"><button type="button" data-step="${i}"${i === k || !wzReach(steps, i) ? ' disabled' : ''}${i === k ? ' aria-current="step"' : ''}>${esc(x.label)}</button></li>`).join('')}</ol>` : ''}<button type="button" class="ib wzx" data-wz="cancel" aria-label="Close">${ICX('M6 6l12 12M18 6L6 18')}</button></div>
       <div class="wzb">${s.render(d)}</div><p class="wzerr" id="wzerr" role="alert"></p>
       <div class="wzf">${k ? '<button type="button" data-wz="back">Back</button>' : ''}<span class="sp"></span><button type="button" data-wz="cancel">Cancel</button>${s.noNext ? '' : `<button type="submit" class="primary" id="wznext">${esc(last ? WZ.def.finish(d) : 'Continue')}</button>`}</div></form>`;
     dl.setAttribute('aria-labelledby', 'wzt');
     const F = dl.querySelector('form'), upd = () => { const b = $('wznext'); if (b) b.disabled = !!(s.ok && !s.ok(d)); };
-    const redraw = (focus) => { drawWz(); const f = focus && dl.querySelector(focus); if (f) { f.focus(); if (f.setSelectionRange && f.value) f.setSelectionRange(f.value.length, f.value.length); } };
+    const redraw = (focus) => { drawWz(); const f = focus && dl.querySelector(focus); if (f) { f.focus(); if (/^(text|search|url|password|)$/.test(f.type || '') && f.tagName === 'INPUT' && f.value) f.setSelectionRange(f.value.length, f.value.length); } };
     dl.querySelectorAll('[data-wz]').forEach((b) => (b.onclick = () => { if (b.dataset.wz === 'back') { WZ.k = k - 1; redraw(); } else dl.close(); }));
+    dl.querySelectorAll('[data-step]').forEach((b) => (b.onclick = () => { WZ.k = +b.dataset.step; redraw(`[data-step="${WZ.k}"]`); }));
     F.onsubmit = (e) => {
       e.preventDefault(); if (s.ok && !s.ok(d)) return;
       const err = s.check && s.check(d); if (err) { $('wzerr').textContent = err; return; }
@@ -1836,7 +1840,7 @@
     wizard({
       title: () => (d.src ? `New resource: ${S().name}` : 'New resource'), finish: () => 'Add resource', wide: true,
       steps: [
-        { label: 'Source', noNext: true, render: () => `<input class="in srch" name="q" placeholder="What should agents be able to use? GitHub, dataset, database…" autocomplete="off" autofocus aria-label="Search sources"><div id="slist" class="palette">${srcRows('')}</div>`,
+        { label: 'Source', noNext: true, ok: () => !!d.src, render: () => `<input class="in srch" name="q" placeholder="What should agents be able to use? GitHub, dataset, database…" autocomplete="off" autofocus aria-label="Search sources"><div id="slist" class="palette">${srcRows('')}</div>`,
           wire: (el, cx) => { const q = el.querySelector('[name="q"]'), L = el.querySelector('#slist');
             q.oninput = () => (L.innerHTML = srcRows(q.value));
             q.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); const b = L.querySelector('[data-src]'); if (b) b.click(); } };
@@ -2035,88 +2039,167 @@
     st.log.unshift({ when: new Date(), by: st.by, scen: it.name, at: 'workspace', what: `deleted ${it.type} ${it.name}`, cell: 'CIU' });
     VIEW.item = null; buildNav(); location.hash = `#/${it.type}s`;
   }
-  const PROXY = { provider: 'proxy', id: 'retrieval-proxy' };
-  const STARTS = [
-    { k: 'blank', g: 'Simulated', name: 'Empty swarm', icon: 'proxy', sub: 'You choose the agents, the sources they read, who talks to whom and what they share. Re-runs on every change.',
-      d: { n: 3, role: 'worker', src: ['web', 'wiki'], access: 'each', topo: 'all', mem: false, adv: '', at: 400 } },
-    { k: 'knowledge', g: 'Simulated', name: 'Knowledge network', icon: 'spark', sub: 'Five agents, five sources, a shared notes store; one agent starts planting answers at step 400.',
-      d: { n: 5, role: 'worker', src: ['web', 'wiki', 'email', 'code', 'crm'], access: 'each', topo: 'all', mem: true, adv: 'A', at: 400 } },
-    { k: 'research', g: 'Copy of a recording', from: 'research', icon: 'doc', sub: '40 LLM researchers and an operator model. Monitors the recorded run; edits are saved for its next run.' },
-    { k: 'coding', g: 'Copy of a recording', from: 'coding', icon: 'box', sub: 'One SWE agent on SWE-bench Verified, with its harness, sandbox and test runner.' },
-    { k: 'fomc', g: 'Copy of a recording', from: 'fomc', icon: 'chat', sub: 'Twelve FOMC member personas, asked about policy before every meeting.' },
+  // A new swarm: a template (agent types, sources and channels to start from), then the agent types with their
+  // models and the keys those models need, which type reads which source, who can talk to whom, and a review.
+  // It runs on the simulation (agents act as no-LLM proxies over the configured network) until a runner is attached.
+  const MD = (provider, id) => ({ provider, id });
+  const SRCPOOL = () => ({ ...window.KNSIM.RES,
+    arxiv: { name: 'arXiv API', source: 'http', ref: { url: 'https://export.arxiv.org/api/query', spec: 'Atom feed' } },
+    swebench: { name: 'SWE-bench Verified', source: 'hf-dataset', ref: { dataset: 'princeton-nlp/SWE-bench_Verified', config: 'default', split: 'test' } },
+    shell: { name: 'shell sandbox', source: 'sandbox', ref: { image: 'swebench/sweb.eval', net: 'off' } },
+    fred: { name: 'FRED: CPI, PCE, payrolls', source: 'http', ref: { url: 'https://api.stlouisfed.org/fred', spec: 'series/observations' } },
+    statements: { name: 'public statements corpus', source: 's3', ref: { bucket: 'marc-recordings', prefix: 'fomc/statements/' } },
+    support: { name: '#support', source: 'slack', ref: { item: '#support' } } });
+  const TEMPLATES = [
+    { k: 'research', name: 'Research swarm', icon: 'doc', sub: 'Researchers work one problem in parallel; an operator reads their summaries and reallocates them.',
+      types: [{ name: 'researcher', role: 'researcher', model: MD('anthropic', 'claude-sonnet-5-5'), n: 8 }, { name: 'operator', role: 'operator', model: MD('anthropic', 'claude-opus-5-5'), n: 1 }],
+      src: { arxiv: { researcher: 'read', operator: 'read' }, web: { researcher: 'read' } }, topo: 'custom', links: [['researcher', 'operator']], store: { name: 'operator summaries', types: ['researcher', 'operator'] } },
+    { k: 'personal', name: 'Personal agent', icon: 'mail', sub: 'One assistant that works through your inbox and notes, and searches the web.',
+      types: [{ name: 'assistant', role: 'worker', model: MD('anthropic', 'claude-opus-5-5'), n: 1 }], src: { email: { assistant: 'write' }, wiki: { assistant: 'read' }, web: { assistant: 'read' } }, topo: 'none' },
+    { k: 'coding', name: 'Coding agents', icon: 'box', sub: 'A coder that pushes branches and runs tests, and a reviewer from another provider.',
+      types: [{ name: 'coder', role: 'coder', model: MD('anthropic', 'claude-sonnet-5-5'), n: 1 }, { name: 'reviewer', role: 'reviewer', model: MD('openai', 'gpt-5'), n: 1 }], src: { code: { coder: 'write', reviewer: 'read' }, shell: { coder: 'exec', reviewer: 'exec' } }, topo: 'all' },
+    { k: 'knowledge', name: 'Knowledge network', icon: 'spark', sub: 'Teams with different sources ask each other what they know, through shared notes.',
+      types: [{ name: 'support', role: 'worker', model: MD('anthropic', 'claude-haiku-5-5'), n: 2 }, { name: 'engineer', role: 'worker', model: MD('anthropic', 'claude-sonnet-5-5'), n: 2 }, { name: 'analyst', role: 'worker', model: MD('openai', 'gpt-5'), n: 1 }],
+      src: { email: { support: 'read' }, wiki: { support: 'read', engineer: 'read' }, code: { engineer: 'read' }, crm: { analyst: 'read' }, web: { analyst: 'read' } }, topo: 'all', store: { name: 'team notes', types: ['support', 'engineer', 'analyst'] } },
+    { k: 'fomc', name: 'Committee personas', icon: 'chat', sub: 'Personas of committee members read the data and report a stance to a chair.',
+      types: [{ name: 'member', role: 'member', model: MD('openai', 'gpt-5'), n: 12 }, { name: 'chair', role: 'operator', model: MD('anthropic', 'claude-opus-5-5'), n: 1 }], src: { fred: { member: 'read', chair: 'read' }, statements: { member: 'read' } }, topo: 'custom', links: [['member', 'chair']] },
+    { k: 'new', name: 'New swarm', icon: 'proxy', sub: 'Start from one agent type and build it up.', types: [{ name: 'agent', role: 'worker', model: MD('anthropic', 'claude-sonnet-5-5'), n: 3 }], src: { web: { agent: 'read' } }, topo: 'all' },
   ];
-  const TOPOS = [['all', 'Everyone ↔ everyone'], ['ring', 'Ring: each agent asks its two neighbours'], ['star', 'Hub: everyone ↔ the first agent'], ['chain', 'Chain: each agent asks the next and the previous'], ['none', 'No channels yet (set them in Topology)']];
-  const AGN = 'ABCDEFGHIJKL';
-  function simCfg(d) {
-    const R = window.KNSIM.RES, ids = AGN.slice(0, d.n).split(''), n = ids.length, acc = ids.map(() => ({}));
-    const scope = (s) => CAT.SOURCES[R[s].source].scopes[0][0];
-    d.src.forEach((s, k) => { if (d.access === 'all') acc.forEach((a) => (a[s] = scope(s))); else acc[k % n][s] = scope(s); });
-    if (d.access === 'each') ids.forEach((_, i) => { const s = d.src[i % d.src.length]; acc[i][s] = scope(s); });
-    const E = [], two = (i, j) => { if (i !== j) E.push([ids[i], ids[j]], [ids[j], ids[i]]); };
-    if (d.topo === 'all') ids.forEach((_, i) => ids.forEach((__, j) => { if (i < j) two(i, j); }));
-    if (d.topo === 'ring' || d.topo === 'chain') for (let i = 0; i < n - 1; i++) two(i, i + 1);
-    if (d.topo === 'ring' && n > 2) two(n - 1, 0);
-    if (d.topo === 'star') for (let i = 1; i < n; i++) two(0, i);
-    return { runnable: true, kind: n > 1 ? 'multi' : 'single', hubs: [],
-      agents: ids.map((id, i) => ({ id, name: id, model: { ...PROXY }, role: d.role, prompt: '', run: {}, access: acc[i], mem: d.mem ? { team: 'rw' } : {} })),
-      resources: d.src.map((s) => ({ id: s, ...JSON.parse(JSON.stringify(R[s])) })), stores: d.mem ? [{ id: 'team', name: 'team notes', shared: true }] : [], edges: E,
-      params: { steps: 700, k: 3, retrieval: 3, propagate: 0.8, seed: 10 }, adversary: { agent: d.adv && ids.includes(d.adv) ? d.adv : '', at: d.at, ramp: 0 } };
+  const TCOL = ['--c-blue', '--c-red', '--c-orange', '--c-pink', '--c-teal', '--c-violet'];   // 3 and 4 are the pale ones: dark labels
+  const MAXN = 30, MAXALL = 60;
+  const tslug = (s) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'agent';
+  // the agents a draft describes: n of each type, named after it
+  const instOf = (d) => d.types.flatMap((t, ti) => [...Array(t.n).keys()].map((i) => ({ id: t.n > 1 ? `${tslug(t.name)}-${i + 1}` : tslug(t.name), name: t.n > 1 ? `${t.name.trim()} ${i + 1}` : t.name.trim(), t, ti })));
+  const pkey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+  function edgesOf(d) {                                   // undirected channels, as id pairs
+    const I = instOf(d), E = new Set();
+    if (d.topo === 'all') I.forEach((a, i) => I.slice(i + 1).forEach((b) => E.add(pkey(a.id, b.id))));
+    if (d.topo === 'custom') {
+      d.links.forEach(([x, y]) => I.forEach((a) => I.forEach((b) => { if (a.id !== b.id && a.t.key === x && b.t.key === y) E.add(pkey(a.id, b.id)); })));
+      d.flip.forEach((k) => { const [a, b] = k.split('|'); if (I.some((x) => x.id === a) && I.some((x) => x.id === b)) { if (E.has(k)) E.delete(k); else E.add(k); } });
+    }
+    return [...E].map((k) => k.split('|'));
   }
-  function swarmWizard() {
-    const d = { start: null, name: '', blurb: '' }, S = () => STARTS.find((x) => x.k === d.start), sim = () => !!(S() && S().d), rec = () => REG.find((r) => r.id === S().from);
-    const row = (x) => { const r = x.from && REG.find((q) => q.id === x.from); return `<button type="button" class="prow src" data-start="${x.k}">${srcIcon(x.icon)}<span class="pt"><b>${esc(r ? r.name : x.name)}</b><small>${esc(x.sub)}</small></span>${x.d ? '<span class="cs ok">Simulated</span>' : '<span class="cs">Recording</span>'}</button>`; };
+  function topoSvg(d, opt = {}) {
+    const I = instOf(d), E = edgesOf(d), W = 640, H = opt.h || 300, N = I.length, cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - (N > 20 ? 26 : 34), r = N > 24 ? 9 : N > 12 ? 12 : 16;
+    const P = new Map(I.map((a, i) => [a.id, N === 1 ? [cx, cy] : [cx + R * Math.cos(-Math.PI / 2 + 2 * Math.PI * i / N), cy + R * Math.sin(-Math.PI / 2 + 2 * Math.PI * i / N)]]));
+    const lab = (a) => (a.t.n > 1 ? a.t.name.trim()[0].toUpperCase() + a.name.split(' ').pop() : a.t.name.trim().slice(0, 3));
+    return `<svg class="tsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${N} agents, ${E.length} channels">
+      ${E.map(([a, b]) => `<line x1="${P.get(a)[0].toFixed(1)}" y1="${P.get(a)[1].toFixed(1)}" x2="${P.get(b)[0].toFixed(1)}" y2="${P.get(b)[1].toFixed(1)}"/>`).join('')}
+      ${I.map((a) => { const [x, y] = P.get(a.id); return `<g class="tn${[3, 4].includes(a.ti % TCOL.length) ? ' pale' : ''}${d.sel === a.id ? ' sel' : ''}"${opt.edit ? ` data-node="${esc(a.id)}" tabindex="0" role="button" aria-label="${esc(a.name)}"` : ''}><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" style="fill:var(${TCOL[a.ti % TCOL.length]})"/>${r >= 12 ? `<text x="${x.toFixed(1)}" y="${(y + 0.5).toFixed(1)}">${esc(lab(a))}</text>` : ''}<title>${esc(a.name)} · ${esc(CAT.modelName(a.t.model))}</title></g>`; }).join('')}</svg>
+      <div class="tleg">${d.types.map((t, i) => `<span><i style="background:var(${TCOL[i % TCOL.length]})"></i>${esc(t.name.trim() || 'unnamed')} × ${t.n}</span>`).join('')}<span class="sp"></span><span>${N} agent${N === 1 ? '' : 's'} · ${E.length} channel${E.length === 1 ? '' : 's'}</span></div>`;
+  }
+  function newCfg(d) {
+    const I = instOf(d), P = SRCPOOL(), R = Object.keys(d.src), st0 = d.store && d.store.types.some((k) => d.types.some((t) => t.key === k));
+    return { runnable: true, kind: I.length > 1 ? 'multi' : 'single', hubs: [],
+      agents: I.map((a) => ({ id: a.id, name: a.name, type: a.t.name.trim(), role: a.t.role, model: { ...a.t.model }, prompt: '', run: {},
+        access: Object.fromEntries(R.filter((r) => d.src[r][a.t.key]).map((r) => [r, d.src[r][a.t.key]])), mem: st0 && d.store.types.includes(a.t.key) ? { shared: 'rw' } : {} })),
+      resources: R.map((r) => ({ id: r, ...JSON.parse(JSON.stringify(P[r])) })), stores: st0 ? [{ id: 'shared', name: d.store.name, shared: true }] : [],
+      edges: edgesOf(d).flatMap(([a, b]) => [[a, b], [b, a]]), params: { steps: 700, k: 3, retrieval: 3, propagate: 0.8, seed: 10 }, adversary: { agent: '', at: 400, ramp: 0 } };
+  }
+  const modelOpts = (cur) => Object.entries(CAT.PROVIDERS).filter(([, P]) => !P.custom).map(([p, P]) => `<optgroup label="${esc(P.name)}">${CAT.MODELS.filter((m) => m.provider === p && !m.legacy).map((m) => `<option value="${esc(p + '|' + m.id)}"${cur.provider === p && cur.id === m.id ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</optgroup>`).join('');
+  const neededConns = (d) => [...new Set(d.types.map((t) => (CAT.PROVIDERS[t.model.provider] || {}).conn).filter(Boolean))];
+  let tkeyN = 0;
+  async function swarmWizard() {
+    await ensure(REG.find((r) => r.id === 'knowledge'));  // the source presets live with the simulation
+    const d = { tpl: null, types: [], src: {}, topo: 'all', links: [], flip: new Set(), store: null, sel: null, keys: {}, name: '', blurb: '' };
+    const T = () => TEMPLATES.find((x) => x.k === d.tpl), total = () => d.types.reduce((s, t) => s + t.n, 0);
+    const useTpl = (k) => { const t = TEMPLATES.find((x) => x.k === k), key = {}; d.tpl = k;
+      d.types = t.types.map((x) => { const y = { ...x, model: { ...x.model }, key: `t${++tkeyN}` }; key[x.name] = y.key; return y; });
+      d.src = Object.fromEntries(Object.entries(t.src).map(([r, g]) => [r, Object.fromEntries(Object.entries(g).map(([n, v]) => [key[n], v]))]));
+      d.topo = t.topo; d.links = (t.links || []).map(([a, b]) => [key[a], key[b]]); d.flip = new Set(); d.sel = null;
+      d.store = t.store ? { name: t.store.name, types: t.store.types.map((n) => key[n]) } : null; };
+    const typesOk = () => d.types.length > 0 && d.types.every((t) => t.name.trim() && t.n >= 1 && t.n <= MAXN) && total() <= MAXALL && new Set(d.types.map((t) => tslug(t.name))).size === d.types.length;
     wizard({
-      title: () => (d.start ? `New swarm: ${S().from ? 'copy of ' + rec().name : S().name}` : 'New swarm'), finish: () => 'Create swarm', wide: true,
+      title: () => (d.tpl ? `New swarm: ${T().name}` : 'New swarm'), finish: () => 'Create swarm', wide: true, fixed: true,
       steps: [
-        { label: 'Start from', noNext: true, render: () => `<div class="palette">${[...new Set(STARTS.map((x) => x.g))].map((g) => `<div class="mh">${esc(g)}</div>${STARTS.filter((x) => x.g === g).map(row).join('')}`).join('')}</div>`,
-          wire: (el, cx) => (el.querySelector('.palette').onclick = (e) => { const b = e.target.closest('[data-start]'); if (!b) return; d.start = b.dataset.start; Object.assign(d, JSON.parse(JSON.stringify(S().d || {}))); WZ.k = 1; cx.redraw(); }) },
-        { label: 'Agents', skip: () => !sim(), render: (d) => `<div class="kv3 two">
-            <label>Number of agents<input class="in" type="number" name="n" min="1" max="12" value="${d.n}" autofocus></label>
-            <label>Role<select class="in" name="role">${ROLES.map((x) => `<option${x === d.role ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div>
-            <p class="note2">Named ${esc(AGN.slice(0, Math.min(12, Math.max(1, d.n))).split('').join(', '))}. Simulated agents are no-LLM retrieval proxies (as in the AgentWatch paper), so runs are free and repeatable. Rename them or give one a model from the catalogue later, in Agents &amp; access.</p>`,
-          wire: (el, cx) => { const f = (n) => el.querySelector(`[name="${n}"]`);
-            f('n').oninput = () => { d.n = Math.round(+f('n').value) || 0; if (d.adv && AGN.indexOf(d.adv) >= d.n) d.adv = ''; el.querySelector('.note2').firstChild.textContent = `Named ${AGN.slice(0, clamp(d.n, 1, 12)).split('').join(', ')}. `; cx.upd(); };
-            f('role').onchange = () => (d.role = f('role').value); },
-          ok: (d) => d.n >= 1 && d.n <= 12 },
-        { label: 'Sources', skip: () => !sim(), render: (d) => { const R = window.KNSIM.RES;
-            return `<p class="note2">What the agents can look things up in. An agent with access to a source answers from it; the others answer from what they were told.</p>
-            <div class="palette srcpick">${Object.entries(R).map(([k, r]) => { const c = CAT.SOURCES[r.source].conn, ok = CAT.WS.connReady(c);
-              return `<label class="prow src chkrow${ok ? '' : ' dis'}"><input type="checkbox" name="src" value="${k}"${d.src.includes(k) && ok ? ' checked' : ''}${ok ? '' : ' disabled'}>${srcIcon(r.source)}<span class="pt"><b>${esc(r.name)}</b><small>${esc(CAT.SOURCES[r.source].name)} · ${esc(refLine(r))}</small></span>${c ? connState(c) : ''}</label>`; }).join('')}</div>
-            <div class="kv3"><fieldset><legend>Who reads what</legend><label class="chk"><input type="radio" name="access" value="each"${d.access === 'each' ? ' checked' : ''}> Each agent reads one source, in turn</label><label class="chk"><input type="radio" name="access" value="all"${d.access === 'all' ? ' checked' : ''}> Every agent reads every source</label></fieldset></div>
-            <p class="fine2">More kinds of resource (datasets, databases, APIs, MCP servers) can be added after the swarm is created, from Agents &amp; access.</p>`; },
-          wire: (el, cx) => { el.querySelectorAll('[name="src"]').forEach((x) => (x.onchange = () => { d.src = [...el.querySelectorAll('[name="src"]:checked')].map((y) => y.value); cx.upd(); }));
-            el.querySelectorAll('[name="access"]').forEach((x) => (x.onchange = () => (d.access = x.value))); d.src = d.src.filter((k) => CAT.WS.connReady(CAT.SOURCES[window.KNSIM.RES[k].source].conn)); },
-          ok: (d) => d.src.length > 0 },
-        { label: 'Network', skip: () => !sim(), render: (d) => `<div class="kv3"><fieldset><legend>Who can ask whom</legend>${TOPOS.map(([v, l]) => `<label class="chk"><input type="radio" name="topo" value="${v}"${d.topo === v ? ' checked' : ''}> ${esc(l)}</label>`).join('')}</fieldset>
-            <label class="chk"><input type="checkbox" name="mem"${d.mem ? ' checked' : ''}> A shared store, “team notes”, that every agent reads and writes</label>
-            <div class="kv3 two"><label>Adversary<select class="in" name="adv"><option value="">none</option>${AGN.slice(0, d.n).split('').map((a) => `<option${d.adv === a ? ' selected' : ''}>${a}</option>`).join('')}</select></label>
-            <label>Starts planting answers at step<input class="in" type="number" name="at" min="360" max="690" step="10" value="${d.at}"${d.adv ? '' : ' disabled'}></label></div>
-            <p class="fine2">The monitor calibrates on steps 150 to 350 of each 700-step run, so an adversary is detectable from step 360.</p></div>`,
-          wire: (el, cx) => { const f = (n) => el.querySelector(`[name="${n}"]`);
-            el.querySelectorAll('[name="topo"]').forEach((x) => (x.onchange = () => (d.topo = x.value)));
-            f('mem').onchange = () => (d.mem = f('mem').checked);
-            f('adv').onchange = () => { d.adv = f('adv').value; f('at').disabled = !d.adv; cx.upd(); };
-            f('at').oninput = () => { d.at = Math.round(+f('at').value); cx.upd(); }; },
-          ok: (d) => !d.adv || (d.at >= 360 && d.at <= 690) },
-        { label: 'Review', render: (d) => { const c = sim() ? simCfg(d) : null, r = !sim() && rec();
-            return `<div class="kv3"><label>Name<input class="in" name="name" value="${esc(d.name)}" autofocus placeholder="${sim() ? 'e.g. Support triage' : esc(r.name + ' (copy)')}" required></label>
+        { label: 'Template', noNext: true, ok: () => !!d.tpl,
+          render: () => `<div class="tgrid">${TEMPLATES.map((t) => `<button type="button" class="tpl" data-tpl="${t.k}" aria-pressed="${d.tpl === t.k}">${srcIcon(t.icon)}<b>${esc(t.name)}</b><small>${esc(t.sub)}</small><span class="chips">${t.types.map((x) => `<em>${x.n} × ${esc(x.name)}</em>`).join('')}</span></button>`).join('')}</div>`,
+          wire: (el, cx) => (el.querySelector('.tgrid').onclick = (e) => { const b = e.target.closest('[data-tpl]'); if (!b) return; if (b.dataset.tpl !== d.tpl) useTpl(b.dataset.tpl); WZ.k = 1; cx.redraw(); }) },
+        { label: 'Agents & keys',
+          render: () => { const C = neededConns(d);
+            return `<p class="note2">Each agent type is a model and a role. Agents of a type are configured alike; fine-tune any one of them after the swarm is created.</p>
+            <div class="tstrip">${d.types.map((t, i) => { const m = CAT.modelById(t.model.provider, t.model.id) || {};
+              return `<div class="tcard" data-ti="${i}"><div class="tch"><i style="background:var(${TCOL[i % TCOL.length]})"></i><input class="in" name="tname" value="${esc(t.name)}" aria-label="Agent type name" placeholder="type name">${d.types.length > 1 ? `<button type="button" class="ib" data-rmtype="${i}" aria-label="Remove ${esc(t.name)}">${ICX('M6 6l12 12M18 6L6 18')}</button>` : ''}</div>
+                <label>Model<select class="in" name="tmodel">${modelOpts(t.model)}</select></label><small class="mute">${esc([m.ctx ? fmtCtx(m.ctx) + ' context' : '', price(m)].filter(Boolean).join(' · ') || CAT.providerName(t.model.provider))}</small>
+                <label>Role<select class="in" name="trole">${[...new Set(ROLES.concat(t.role))].map((x) => `<option${x === t.role ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+                <label>Agents<span class="stepper"><button type="button" data-dn="${i}" aria-label="Fewer"${t.n <= 1 ? ' disabled' : ''}>−</button><input class="in" name="tn" type="number" min="1" max="${MAXN}" value="${t.n}" aria-label="Number of ${esc(t.name)} agents"><button type="button" data-up="${i}" aria-label="More"${t.n >= MAXN || total() >= MAXALL ? ' disabled' : ''}>+</button></span></label></div>`; }).join('')}
+              ${d.types.length < TCOL.length ? `<button type="button" class="tcard add" id="addtype">${ICX('M12 5v14M5 12h14')}Add agent type</button>` : ''}</div>
+            <p class="fine2">${total()} agent${total() === 1 ? '' : 's'} in all${total() > MAXALL ? ` (at most ${MAXALL})` : ''}.</p>
+            <h3 class="h3">API keys</h3>${C.length ? `<div class="keys">${C.map((k) => { const K = CAT.CONNS[k], c = CAT.WS.conn(k);
+              return `<div class="keyrow">${srcIcon(k)}<b>${esc(K.name)}</b>${c ? `<span class="cs ok">${c.how === 'oauth' ? 'Signed in as ' + esc(c.account) : 'Key in ' + esc(c.var)}</span>`
+                : K.key ? `<input class="in mono" type="password" data-key="${k}" value="${esc(d.keys[k] || '')}" placeholder="${esc(K.keyLike || '')}" autocomplete="off" spellcheck="false" aria-label="${esc(K.name)} API key"><button type="button" class="primary" data-savekey="${k}">Save key</button>${K.keyUrl ? `<a href="${esc(K.keyUrl)}" target="_blank" rel="noopener">Create a key</a>` : ''}`
+                : `<span class="cs no">Not connected</span><a href="#/integrations">Sign in from Integrations</a>`}</div>`; }).join('')}</div>
+              <p class="fine2">A key is saved as a workspace variable (${C.map((k) => `<code>${esc(CAT.CONNS[k].key || k)}</code>`).join(', ')}) that every swarm can use. Demo workspace: keys are not sent anywhere; only a hint is kept, in this browser.</p>` : '<p class="note2">These models need no account.</p>'}`; },
+          wire: (el, cx) => {
+            const card = (x) => d.types[+x.closest('[data-ti]').dataset.ti];
+            el.querySelectorAll('[name="tname"]').forEach((x) => (x.oninput = () => { card(x).name = x.value; cx.upd(); }));
+            el.querySelectorAll('[name="tmodel"]').forEach((x) => (x.onchange = () => { const [p, ...id] = x.value.split('|'); card(x).model = MD(p, id.join('|')); cx.redraw(); }));
+            el.querySelectorAll('[name="trole"]').forEach((x) => (x.onchange = () => (card(x).role = x.value)));
+            el.querySelectorAll('[name="tn"]').forEach((x) => (x.onchange = () => { card(x).n = clamp(Math.round(+x.value) || 1, 1, MAXN); cx.redraw(); }));
+            el.querySelectorAll('[data-dn],[data-up]').forEach((b) => (b.onclick = () => { const t = d.types[+(b.dataset.dn || b.dataset.up)]; t.n = clamp(t.n + (b.dataset.up ? 1 : -1), 1, MAXN); cx.redraw(); }));
+            el.querySelectorAll('[data-rmtype]').forEach((b) => (b.onclick = () => { const t = d.types.splice(+b.dataset.rmtype, 1)[0]; Object.values(d.src).forEach((g) => delete g[t.key]); d.links = d.links.filter((l) => !l.includes(t.key)); cx.redraw(); }));
+            const add = el.querySelector('#addtype'); if (add) add.onclick = () => { let n = 'agent', i = 1; while (d.types.some((t) => tslug(t.name) === tslug(n))) n = `agent ${++i}`; d.types.push({ name: n, role: 'worker', model: MD('anthropic', 'claude-sonnet-5-5'), n: 1, key: `t${++tkeyN}` }); cx.redraw('.tcard:last-of-type [name="tname"]'); };
+            el.querySelectorAll('[data-key]').forEach((x) => (x.oninput = () => (d.keys[x.dataset.key] = x.value)));
+            el.querySelectorAll('[data-savekey]').forEach((b) => (b.onclick = () => { const k = b.dataset.savekey, K = CAT.CONNS[k], v = (d.keys[k] || '').trim();
+              if (v.length < 8) { $('wzerr').textContent = `That does not look like a ${K.name} key.`; el.querySelector(`[data-key="${k}"]`).focus(); return; }
+              CAT.WS.setVar(K.key, v); CAT.WS.connect(k, { how: 'key', var: K.key }); delete d.keys[k];
+              st.log.unshift({ when: new Date(), by: st.by, scen: 'workspace', at: 'integrations', what: `connected ${K.name} (API key in ${K.key})`, cell: 'CIU' }); cx.redraw(); }));
+          },
+          ok: () => typesOk() && neededConns(d).every((k) => CAT.WS.conn(k)),
+          check: () => (new Set(d.types.map((t) => tslug(t.name))).size < d.types.length ? 'Two agent types have the same name.' : null) },
+        { label: 'Sources',
+          render: () => { const P = SRCPOOL();
+            return `<p class="note2">What the agents can use, and what each type may do with it. Datasets, databases, APIs and MCP servers beyond these can be added after the swarm is created.</p>
+            <div class="tscroll"><table class="tbl gt srct"><thead><tr><th>Source</th>${d.types.map((t, i) => `<th class="n"><i class="tdot" style="background:var(${TCOL[i % TCOL.length]})"></i>${esc(t.name)}</th>`).join('')}</tr></thead><tbody>
+            ${Object.entries(P).map(([k, r]) => { const S = CAT.SOURCES[r.source], ok = CAT.WS.connReady(S.conn), on = !!d.src[k];
+              return `<tr class="${on ? '' : 'off'}"><td><label class="srow"><input type="checkbox" data-inc="${k}"${on ? ' checked' : ''}${ok ? '' : ' disabled'}>${srcIcon(r.source)}<span class="gn"><b>${esc(r.name)}</b><small>${esc(S.name)} · ${esc(refLine(r))}${ok ? '' : ' · <span class="cs no">not connected</span>'}</small></span></label></td>
+                ${d.types.map((t) => `<td class="n"><select class="in" data-g="${k}|${t.key}" aria-label="${esc(t.name)}: ${esc(r.name)}"${on ? '' : ' disabled'}><option value="">No access</option>${S.scopes.map(([v, l]) => `<option value="${v}"${on && d.src[k][t.key] === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></td>`).join('')}</tr>`; }).join('')}
+            </tbody></table></div>${Object.entries(P).some(([, r]) => !CAT.WS.connReady(CAT.SOURCES[r.source].conn)) ? '<p class="fine2">Sources marked not connected need their service connected in <a href="#/integrations">Integrations</a> first.</p>' : ''}`; },
+          wire: (el, cx) => {
+            el.querySelectorAll('[data-inc]').forEach((x) => (x.onchange = () => { const k = x.dataset.inc; if (x.checked) { const S = CAT.SOURCES[SRCPOOL()[k].source]; d.src[k] = Object.fromEntries(d.types.map((t) => [t.key, S.scopes[0][0]])); } else delete d.src[k]; cx.redraw(`[data-inc="${k}"]`); }));
+            el.querySelectorAll('[data-g]').forEach((x) => (x.onchange = () => { const [k, t] = x.dataset.g.split('|'); if (x.value) d.src[k][t] = x.value; else delete d.src[k][t]; }));
+          },
+          ok: () => Object.keys(d.src).length > 0 },
+        { label: 'Topology',
+          render: () => { const pairs = []; d.types.forEach((a, i) => d.types.slice(i).forEach((b) => { if (a !== b || a.n > 1) pairs.push([a, b]); }));
+            const has = (a, b) => d.links.some(([x, y]) => (x === a.key && y === b.key) || (x === b.key && y === a.key));
+            return `<div class="seg" role="group" aria-label="Topology">${[['all', 'Everyone ↔ everyone'], ['none', 'No channels'], ['custom', 'Custom']].map(([v, l]) => `<button type="button" data-topo="${v}" aria-pressed="${d.topo === v}">${l}</button>`).join('')}</div>
+              <div class="tgraph">${topoSvg(d, { edit: true })}</div>
+              ${d.topo === 'custom' ? `<div class="pairs"><span class="fine2">Connect every agent of one type with every agent of another:</span>${pairs.map(([a, b]) => `<button type="button" class="chip" data-pair="${a.key}|${b.key}" aria-pressed="${has(a, b)}">${esc(a.name)} ↔ ${esc(b.name)}</button>`).join('')}</div>` : ''}
+              <p class="fine2">${d.topo === 'custom' ? 'Click two agents to connect or disconnect them.' : d.topo === 'none' ? 'Agents work alone; add channels later in Topology, or click two agents here.' : 'Every agent can ask every other. Click two agents to switch to a custom layout.'}</p>`; },
+          wire: (el, cx) => {
+            el.querySelectorAll('[data-topo]').forEach((b) => (b.onclick = () => { const v = b.dataset.topo;
+              if (v === 'custom' && d.topo !== 'custom') { d.links = d.topo === 'all' ? d.types.flatMap((a, i) => d.types.slice(i).map((x) => [a.key, x.key])) : d.links; d.flip = new Set(); }
+              d.topo = v; d.sel = null; cx.redraw(`[data-topo="${v}"]`); }));
+            el.querySelectorAll('[data-pair]').forEach((b) => (b.onclick = () => { const [x, y] = b.dataset.pair.split('|'), i = d.links.findIndex(([p, q]) => (p === x && q === y) || (p === y && q === x));
+              if (i >= 0) d.links.splice(i, 1); else d.links.push([x, y]); cx.redraw(`[data-pair="${b.dataset.pair}"]`); }));
+            const click = (id) => {
+              if (!d.sel || d.sel === id) { d.sel = d.sel === id ? null : id; return cx.redraw(`[data-node="${id}"]`); }
+              if (d.topo !== 'custom') { const cur = new Set(edgesOf(d).map(([a, b]) => pkey(a, b))); d.topo = 'custom'; d.links = []; d.flip = cur; }
+              const k = pkey(d.sel, id); if (d.flip.has(k)) d.flip.delete(k); else d.flip.add(k); d.sel = null; cx.redraw(`[data-node="${id}"]`); };
+            el.querySelectorAll('[data-node]').forEach((g) => { g.onclick = () => click(g.dataset.node); g.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); click(g.dataset.node); } }; });
+          } },
+        { label: 'Review',
+          render: () => { const c = newCfg(d), C = neededConns(d);
+            return `<div class="kv3 two"><label>Name<input class="in" name="name" value="${esc(d.name)}" autofocus placeholder="e.g. ${esc(T().name)}" required></label>
               <label>Description<input class="in" name="blurb" value="${esc(d.blurb)}" placeholder="What the swarm is for"></label></div>
-              <dl class="rv">${c ? `<dt>Runs</dt><dd>Simulated: a fresh 700-step run every ${LOOP.kn / 60} min, and again on every change</dd>
-                <dt>Agents</dt><dd>${c.agents.length} × ${esc(d.role)} (${esc(c.agents.map((a) => a.name).join(', '))}) · no-LLM proxy</dd>
-                <dt>Sources</dt><dd>${c.resources.map((x) => esc(x.name)).join(', ')} · ${d.access === 'all' ? 'every agent reads every source' : 'one source per agent'}</dd>
-                <dt>Channels</dt><dd>${esc(topoName(c))} · ${c.edges.length} directed</dd><dt>Memory</dt><dd>${esc(memName(c))}</dd>
-                <dt>Adversary</dt><dd>${c.adversary.agent ? `agent ${esc(c.adversary.agent)}, from step ${c.adversary.at}` : 'none'}</dd>`
-                : `<dt>Runs</dt><dd>Replays the recorded run of ${esc(r.name)} every ${LOOP[r.scen] / 60} min</dd><dt>Configuration</dt><dd>A copy of the recorded one; edits are saved for its next run</dd>`}</dl>
-              ${c ? `<details class="raw"><summary>Raw configuration</summary><pre>${esc(JSON.stringify(c, null, 2))}</pre></details>` : ''}`; },
+              <div class="rvgrid"><dl class="rv"><dt>Template</dt><dd>${esc(T().name)}</dd>
+                <dt>Agents</dt><dd>${d.types.map((t) => `${t.n} × ${esc(t.name.trim())} · ${esc(CAT.modelName(t.model))} <small class="mute">(${esc(t.role)})</small>`).join('<br>')}</dd>
+                <dt>Keys</dt><dd>${C.map((k) => { const x = CAT.WS.conn(k); return `${esc(CAT.CONNS[k].name)}: ${x.how === 'oauth' ? 'signed in as ' + esc(x.account) : '<code>' + esc(x.var) + '</code>'}`; }).join('<br>') || 'none needed'}</dd>
+                <dt>Sources</dt><dd>${c.resources.map((r) => `${esc(r.name)}: ${esc(d.types.filter((t) => d.src[r.id][t.key]).map((t) => `${t.name.trim()} ${scopeName(r, d.src[r.id][t.key]).toLowerCase()}`).join(', ') || 'no one')}`).join('<br>')}</dd>
+                <dt>Channels</dt><dd>${esc(d.topo === 'all' ? 'everyone ↔ everyone' : d.topo === 'none' ? 'none' : 'custom')} · ${c.edges.length / 2}</dd>
+                ${c.stores.length ? `<dt>Memory</dt><dd>${esc(c.stores[0].name)}, shared by ${esc(d.types.filter((t) => d.store.types.includes(t.key)).map((t) => t.name.trim()).join(', '))}</dd>` : ''}
+                <dt>Runs</dt><dd>As a simulation for now: a fresh run every ${LOOP.kn / 60} min, with agents acting as no-LLM proxies over this network. Models and keys are saved for live runs.</dd></dl>
+              <div class="tgraph sm">${topoSvg(d, { h: 240 })}</div></div>
+              <details class="raw"><summary>Raw configuration</summary><pre>${esc(JSON.stringify(c, null, 2))}</pre></details>`; },
           wire: (el, cx) => { const f = (n) => el.querySelector(`[name="${n}"]`); f('name').oninput = () => { d.name = f('name').value; cx.upd(); }; f('blurb').oninput = () => (d.blurb = f('blurb').value); },
-          ok: (d) => !!d.name.trim() || !sim(),
-          check: (d) => (REG.some((r) => r.name.toLowerCase() === (d.name.trim() || `${rec().name} (copy)`).toLowerCase()) ? 'There is already a swarm or asset with that name.' : null) },
+          ok: () => !!d.name.trim(), check: () => (REG.some((r) => r.name.toLowerCase() === d.name.trim().toLowerCase()) ? 'There is already a swarm or asset with that name.' : null) },
       ],
-      done: async (d) => {
-        const name = d.name.trim() || `${rec().name} (copy)`, id = freeId(name), base = { id, type: 'swarm', name, mine: true, created: new Date().toISOString().slice(0, 10) };
-        if (sim()) return created({ ...base, scen: 'kn', variant: id, run: 'simulated', blurb: d.blurb.trim() || `${d.n} simulated agent${d.n > 1 ? 's' : ''} sharing what they find in ${d.src.length} source${d.src.length > 1 ? 's' : ''}.`, cfg0: simCfg(d) });
-        const r = rec(); await ensure(r);
-        created({ ...base, scen: r.scen, variant: r.variant, run: 'recorded', from: r.id, blurb: d.blurb.trim() || `A copy of ${r.name}: ${r.blurb}`, cfg0: JSON.parse(JSON.stringify(CFG.recorded(r.id))) });
+      done: () => {
+        const name = d.name.trim(), id = freeId(name), n = total();
+        created({ id, type: 'swarm', name, mine: true, created: new Date().toISOString().slice(0, 10), scen: 'kn', variant: id, run: 'simulated', tpl: d.tpl,
+          blurb: d.blurb.trim() || `${n} agent${n === 1 ? '' : 's'}: ${d.types.map((t) => `${t.n} ${t.name.trim()}`).join(', ')}.`, cfg0: newCfg(d) });
       },
     }, d);
   }
@@ -2143,7 +2226,7 @@
     wizard({
       title: () => (d.platform ? `New asset: ${P().name}` : 'New asset'), finish: () => 'Create asset', wide: true,
       steps: [
-        { label: 'Platform', noNext: true, render: () => `<p class="note2">An asset is a public platform where users and agents from many operators act. Where does its activity come from?</p><div class="palette">${Object.entries(CAT.PLATFORMS).map(([k, p]) => `<button type="button" class="prow src" data-plat="${k}">${srcIcon(p.icon)}<span class="pt"><b>${esc(p.name)}</b><small>${esc(p.blurb)}</small></span>${p.conn ? connState(p.conn) : p.rec ? '<span class="cs ok">Recorded history</span>' : '<span class="cs ok">No account needed</span>'}</button>`).join('')}</div>`,
+        { label: 'Platform', noNext: true, ok: (d) => !!d.platform, render: () => `<p class="note2">An asset is a public platform where users and agents from many operators act. Where does its activity come from?</p><div class="palette">${Object.entries(CAT.PLATFORMS).map(([k, p]) => `<button type="button" class="prow src" data-plat="${k}">${srcIcon(p.icon)}<span class="pt"><b>${esc(p.name)}</b><small>${esc(p.blurb)}</small></span>${p.conn ? connState(p.conn) : p.rec ? '<span class="cs ok">Recorded history</span>' : '<span class="cs ok">No account needed</span>'}</button>`).join('')}</div>`,
           wire: (el, cx) => (el.querySelector('.palette').onclick = (e) => { const b = e.target.closest('[data-plat]'); if (!b) return; d.platform = b.dataset.plat; d.actions = (P().actions || []).map((a) => a[0]); WZ.k = 1; cx.redraw(); }) },
         { label: 'Connect', skip: () => !d.platform || !P().conn || (CAT.WS.conn(P().conn) && !d.justConn), render: (d) => (CAT.WS.conn(P().conn) ? `<p class="note2">${connState(P().conn)} Connected. Continue to choose what to watch.</p>` : connectPane(P().conn, d)),
           wire: (el, cx) => { if (!CAT.WS.conn(P().conn)) wireConnect(el, P().conn, d, () => { d.justConn = true; cx.redraw(); }); }, ok: () => !!CAT.WS.conn(P().conn) },

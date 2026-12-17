@@ -402,10 +402,12 @@ button.lnk:hover:not(:disabled) { background: none; }
 .wzh .wzx { opacity: 1; order: 3; }
 .wzs { order: 4; flex-basis: 100%; display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; font-size: 12px; color: var(--muted); counter-reset: s; flex-wrap: wrap; }
 .wzs li { counter-increment: s; display: flex; align-items: center; gap: 6px; }
-.wzs li::before { content: counter(s); width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; box-shadow: inset 0 0 0 1.5px var(--line); }
-.wzs li + li::after { order: -1; content: ""; width: 14px; height: 1px; background: var(--line); }
-.wzs li.on { color: var(--ink0); font-weight: 700; } .wzs li.on::before { background: var(--teal); color: var(--on-teal); box-shadow: none; }
-.wzs li.done::before { content: "✓"; background: var(--raised2); box-shadow: none; }
+.wzs li + li::before { content: ""; width: 14px; height: 1px; background: var(--line); }
+.wzs button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 3px 4px; min-height: 0; font: inherit; color: inherit; border-radius: var(--r-sm); }
+.wzs button:not(:disabled):hover { background: var(--raised); color: var(--ink0); } .wzs button:disabled { cursor: default; opacity: 0.6; }
+.wzs button::before { content: counter(s); width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; box-shadow: inset 0 0 0 1.5px var(--line); }
+.wzs li.on button { color: var(--ink0); font-weight: 700; } .wzs li.on button::before { background: var(--teal); color: var(--on-teal); box-shadow: none; }
+.wzs li.done button::before { content: "✓"; background: var(--raised2); box-shadow: none; }
 .wzb { overflow: auto; padding: 14px 18px; display: grid; gap: 12px; align-content: start; min-height: 120px; }
 .wzerr { margin: 0 18px; color: var(--st-alarm); font-size: 13px; min-height: 0; } .wzerr:empty { display: none; }
 .wzf { display: flex; gap: 8px; padding: 12px 18px 16px; border-top: 1px solid var(--grid); } .wzf .sp { flex: 1; }
@@ -477,6 +479,37 @@ details.raw summary { cursor: pointer; font-size: 12.5px; color: var(--teal); } 
 .chkrow.dis { opacity: 0.55; cursor: default; } .palette.srcpick { max-height: 300px; margin: 8px 0 12px; }
 .kv3 .chk.top { align-items: flex-start; margin: 0; } .chk.top input { margin-top: 3px; } .chk.top span { display: grid; gap: 2px; } .chk.top small { color: var(--muted); font-size: 12px; }
 .kv3 .ind { padding-left: 26px; } .ckl.row { display: flex; flex-wrap: wrap; gap: 4px 18px; max-height: none; }
+/* the new-swarm dialog: a fixed size whatever the step; long content scrolls inside it, wide content sideways */
+.dlg.wz.fixed { width: min(920px, calc(100vw - 24px)); height: min(680px, calc(100vh - 32px)); }
+.dlg.wz.fixed .wzc { height: 100%; max-height: none; } .dlg.wz.fixed .wzb { grid-auto-rows: max-content; }
+.tsvg .tn.pale text { fill: var(--ink0); } .chip[aria-pressed="true"]:hover:not(:disabled) { background: var(--teal); }
+.tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.tpl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-content: start; text-align: left; padding: 12px; min-height: 0; border-radius: var(--r); }
+.tpl .sic { grid-row: span 2; } .tpl b { font-size: 14px; } .tpl small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.tpl .chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; } .tpl em, .tleg em { font-style: normal; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--raised2); }
+.tpl[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--teal); border-color: var(--teal); }
+.tstrip { display: flex; gap: 12px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x proximity; }
+.tcard { flex: 0 0 236px; scroll-snap-align: start; display: grid; gap: 8px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface0); }
+.tcard label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); } .tcard .in { width: 100%; max-width: none; font-weight: 400; color: var(--ink0); }
+.tcard .mute { color: var(--muted); font-size: 11.5px; margin-top: -4px; }
+.tch { display: flex; align-items: center; gap: 8px; } .tch i, .tdot { flex: none; width: 10px; height: 10px; border-radius: 50%; display: inline-block; } .tch .in { font-weight: 700; }
+.tdot { margin-right: 6px; vertical-align: -1px; }
+.tcard.add { place-content: center; justify-items: center; gap: 6px; border-style: dashed; color: var(--teal); font-weight: 700; background: transparent; min-height: 200px; }
+.tcard.add svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.stepper { display: grid; grid-template-columns: 34px minmax(0, 1fr) 34px; gap: 4px; } .stepper button { padding: 0; font-size: 16px; } .stepper .in { text-align: center; }
+.keys { display: grid; gap: 6px; } .keyrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; } .keyrow .in { flex: 1 1 200px; max-width: 320px; } .keyrow a { font-size: 12.5px; }
+.srct th.n { white-space: nowrap; } .srct tr.off .gn { opacity: 0.6; } .srct select.in { min-width: 160px; }
+.srow { display: flex; align-items: center; gap: 10px; cursor: pointer; } .srow input { margin: 0; }
+.tgraph { border: 1px solid var(--grid); border-radius: var(--r); background: var(--raised); padding: 6px 10px 8px; }
+.tsvg { display: block; width: 100%; height: auto; max-height: 300px; } .tgraph.sm .tsvg { max-height: 240px; }
+.tsvg line { stroke: var(--ink-mute); stroke-opacity: 0.45; stroke-width: 1.5; }
+.tsvg .tn circle { stroke: var(--surface0); stroke-width: 2; } .tsvg .tn text { fill: var(--surface0); font: 700 11px Arial, sans-serif; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+.tsvg [data-node] { cursor: pointer; } .tsvg [data-node]:focus { outline: none; } .tsvg [data-node]:focus-visible circle, .tsvg .tn.sel circle { stroke: var(--ink0); stroke-width: 3; }
+.tleg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); } .tleg i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; } .tleg .sp { flex: 1; }
+.pairs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .pairs .fine2 { flex-basis: 100%; }
+.chip { min-height: 0; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; } .chip[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: var(--on-teal); }
+.rvgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px); gap: 14px; align-items: start; }
+@media (max-width: 720px) { .rvgrid { grid-template-columns: minmax(0, 1fr); } }
 </style>
 </head>
 <body>
